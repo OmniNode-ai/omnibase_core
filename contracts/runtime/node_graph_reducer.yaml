@@ -27,6 +27,7 @@ state_transitions:
         - log_initialization_complete
       is_terminal: false
       metadata:
+        status: active
         ui_color: '#3B82F6'
         icon: loader
       version: {major: 1, minor: 0, patch: 0}
@@ -333,6 +334,7 @@ profile_tags:
   - lifecycle
 
 metadata:
+  status: active
   version: {major: 1, minor: 1, patch: 0}
   author: ONEX Framework Team
   description: Node graph lifecycle reducer using FSM pattern for ONEX runtime self-hosting

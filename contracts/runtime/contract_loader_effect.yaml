@@ -92,6 +92,7 @@ effect_operations:
 
       # Scanning configuration (metadata for handler)
       metadata:
+        status: active
         scan_mode: directory
         pattern: "**/*.yaml"
         exclude_patterns:
@@ -225,6 +226,7 @@ subscriptions:
 
 # Metadata
 metadata:
+  status: active
   version: {major: 1, minor: 1, patch: 0}
   author: ONEX Framework Team
   description: Contract loader effect node for scanning and discovering ONEX contract YAML files from

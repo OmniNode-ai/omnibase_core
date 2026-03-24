@@ -90,6 +90,7 @@ workflow_coordination:
           target_node_type: NodeContractLoaderEffect
           contract_ref: runtime/contract_loader_effect.yaml
           metadata:
+            status: active
             contracts_dir: "${env.ONEX_CONTRACTS_DIR:./contracts}"
             pattern: "**/*.yaml"
             exclude_patterns:
@@ -484,6 +485,7 @@ profile_tags:
 
 # Metadata
 metadata:
+  status: active
   version: {major: 1, minor: 1, patch: 0}
   author: ONEX Framework
   description: Self-hosted ONEX runtime orchestrator using 4-node architecture
