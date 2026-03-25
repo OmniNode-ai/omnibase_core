@@ -34,12 +34,27 @@ jobs:
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           echo "Detected version: $VERSION (tag: v$VERSION)"
 
-      - name: Check if tag already exists
+      - name: Validate tag matches pyproject.toml
+        id: validate
+        run: |
+          PYPROJECT_VERSION=$(grep -m1 '^version' "${{ inputs.pyproject_path }}" | sed 's/.*"\(.*\)".*/\1/')
+          if [ "v${PYPROJECT_VERSION}" != "${{ steps.version.outputs.tag }}" ]; then
+            echo "::error::Tag ${{ steps.version.outputs.tag }} does not match pyproject.toml version ${PYPROJECT_VERSION}"
+            exit 1
+          fi
+
+      - name: Check if tag already exists (stale detection)
         id: check
         run: |
-          if git rev-parse "refs/tags/${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Tag ${{ steps.version.outputs.tag }} already exists — skipping"
+          EXISTING_SHA=$(git rev-parse "refs/tags/${{ steps.version.outputs.tag }}" 2>/dev/null || echo "")
+          if [ -n "$EXISTING_SHA" ]; then
+            if [ "$EXISTING_SHA" = "${{ github.sha }}" ]; then
+              echo "exists=true" >> "$GITHUB_OUTPUT"
+              echo "Tag ${{ steps.version.outputs.tag }} already exists at current commit — skipping"
+            else
+              echo "::error::Stale tag ${{ steps.version.outputs.tag }} exists pointing to ${EXISTING_SHA}, expected ${{ github.sha }}"
+              exit 1
+            fi
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
