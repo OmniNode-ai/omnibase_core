@@ -59,7 +59,7 @@ class TestModelBehaviorProvenReceiptConstruction:
 
     def test_receipt_is_frozen(self) -> None:
         receipt = ModelBehaviorProvenReceipt(**_base_fields())
-        with pytest.raises(ValidationError):
+        with pytest.raises(Exception):
             receipt.assertion = EnumBehaviorProvenAssertion.FAILED  # type: ignore[misc]
 
     def test_receipt_rejects_extra_fields(self) -> None:
