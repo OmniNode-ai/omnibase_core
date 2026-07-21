@@ -379,6 +379,7 @@ ignore = [
 "scripts/ci/verify_flip_bundle.py" = ["T201", "BLE001"]  # CLI output + fail-closed ValidationError catch for the flip-bundle seam gate (OMN-14809)
 "scripts/ci/product_readiness.py" = ["T201"]  # CLI output for Product Readiness classifier (OMN-14705 Phase 3 shadow)
 "scripts/ci/product_reason_graph.py" = ["T201"]  # CLI output for Product Readiness reason-graph emitter (OMN-14705 Phase 3 shadow)
+"scripts/ci/verify_pypi_pin_resolvability.py" = ["T201"]  # CLI output for the pre-publish PyPI pin-resolvability gate (OMN-14070)
 "scripts/validation/validate_precommit_fail_loud.py" = ["T201"]  # CLI output for WS7 pre-commit fail-loud meta-gate (OMN-14671)
 "scripts/validation/validate_precommit_pin_parity.py" = ["T201"]  # CLI output for WS7 pre-commit pin-parity gate (OMN-14671)
 "src/omnibase_core/validation/validator_contracts.py" = ["T201"]
