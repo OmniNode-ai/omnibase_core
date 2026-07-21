@@ -38,11 +38,23 @@
 # failing loudly if a green+armed PR is not enqueued, so the gap surfaces
 # instead of stalling silently. The classify/verify decision logic is
 # unit-tested in scripts/ci/merge_queue_enqueue.py.
+#
+# OMN-14777 (F-24): DROP `reopened` and `ready_for_review` from the
+# pull_request trigger, mirroring OMN-14763 (seed fix landed in
+# omninode_infra). Marking a draft ready-for-review used to force-arm
+# auto-merge, forcing manual draft-holds on evidence-stamped PRs during the
+# 2026-07-16 sweep. This aligns with OMN-14151 (default = do NOT auto-arm on
+# open/ready). An actually-ready green PR is still armed by the
+# pull_request_review / check_suite re-attempt paths below and by
+# workflow_dispatch -- just not by the draft->ready transition itself. This
+# workflow is NOT a required status check on dev, so narrowing it cannot
+# wedge branch protection (verified live via required_status_checks readback
+# before landing).
 name: Auto-Merge
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened]
   pull_request_review:
     types: [submitted, dismissed]
   check_suite:
