@@ -348,3 +348,8 @@ dist/
 build/
 *.egg-info/
 # === end onex-managed: python ===
+
+# OMN-15055: stray git worktrees created nested inside this canonical clone
+# instead of at $OMNI_HOME/omni_worktrees/ (per CLAUDE.md worktree convention).
+# Untracked but not gitignored, so they inflated repo-wide sweeps.
+omni_worktrees/
