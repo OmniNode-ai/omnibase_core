@@ -247,6 +247,18 @@ requirements:
           workflow fails; a seam variable holding a lab label fails; a route the base revision lacks fails;
           a route for a moved job warns; a private repository passes. -- falsifier: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py
           -q -n0 --reruns 0"
+  - id: req-omn19998-compat-removed-omnibase-core
+    statement: 'RULING 2026-11-15T17:59:49Z retires omnibase_compat from every repository: omnibase_core''s
+      .github tree and .pre-commit-hooks.yaml names no omnibase_compat or omnibase-compat; the retirement
+      guards and history references stay.'
+    acceptance:
+      - id: AC30
+        statement: 'AC30: omnibase_core''s .github tree and .pre-commit-hooks.yaml name no omnibase_compat
+          or omnibase-compat outside a retirement guard -- falsifier: uv run python -c ''import pathlib,re;
+          roots=[".github", ".pre-commit-hooks.yaml"]; skip="none"; hits=[str(p) for r in roots for p
+          in (pathlib.Path(r).rglob("*") if pathlib.Path(r).is_dir() else [pathlib.Path(r)]) if p.is_file()
+          and str(p) != skip and re.search(r"omnibase[_-]compat", p.read_text(errors="ignore"), re.I)];
+          assert not hits, hits'' fails at the merge base, where those files still name it'
 evidence_requirements:
   - kind: tests
     description: "Every channel fails upward and same-layer references; negative controls pass."
@@ -288,6 +300,12 @@ evidence_requirements:
     description: "The cascade resolves and pins the newest dev merge tag and writes no release pin."
     command: "uv run pytest tests/scripts/test_dependency_cascade_dev_tag_omn19998.py tests/scripts/test_dependency_cascade_matrix.py
       tests/scripts/test_dependency_cascade_uv_index_omn17427.py -q -n 0 -o addopts="
+  - kind: tests
+    description: The files named by the compat-removal requirement name no omnibase_compat or omnibase-compat.
+    command: uv run python -c 'import pathlib,re; roots=[".github", ".pre-commit-hooks.yaml"]; skip="none";
+      hits=[str(p) for r in roots for p in (pathlib.Path(r).rglob("*") if pathlib.Path(r).is_dir() else
+      [pathlib.Path(r)]) if p.is_file() and str(p) != skip and re.search(r"omnibase[_-]compat", p.read_text(errors="ignore"),
+      re.I)]; assert not hits, hits'
 emergency_bypass:
   enabled: false
   justification: ''
@@ -705,3 +723,16 @@ dod_evidence:
           --reruns 0
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac: [AC29]
+  - id: dod-omn19998-compat-removed-omnibase-core
+    description: 'AC30: omnibase_core''s .github tree and .pre-commit-hooks.yaml name no omnibase_compat
+      or omnibase-compat'
+    source: manual
+    checks:
+      - check_type: command
+        check_value: uv run python -c 'import pathlib,re; roots=[".github", ".pre-commit-hooks.yaml"];
+          skip="none"; hits=[str(p) for r in roots for p in (pathlib.Path(r).rglob("*") if pathlib.Path(r).is_dir()
+          else [pathlib.Path(r)]) if p.is_file() and str(p) != skip and re.search(r"omnibase[_-]compat",
+          p.read_text(errors="ignore"), re.I)]; assert not hits, hits'
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC30
