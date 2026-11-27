@@ -16,7 +16,7 @@ INTERNAL: hidden from the default view, listed and resolvable with the operator
 switch on. Fail closed, so a customer never sees a group nobody classified.
 
 Seeded from the operator's customer-command-list proposal of 2026-11-23: 14
-customer groups, 33 internal groups, and 16 unclear groups that are INTERNAL only
+customer groups (17 since OMN-25070 added login, logout and settings), 33 internal groups, and 16 unclear groups that are INTERNAL only
 because the operator has not decided them yet (see
 :data:`UNCLEAR_PENDING_OPERATOR_DECISION`). The mechanism does not decide the
 list; changing a group's surface is a one-line edit to the table below.
@@ -27,6 +27,7 @@ or ``on`` lists and resolves every group.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, MutableMapping
 from typing import Any, Protocol
 
@@ -82,6 +83,10 @@ _CUSTOMER_GROUPS: list[str] = [
     "delegate",
     "node",
     "skill",
+    # A person's sign-in (OMN-25070).
+    "login",
+    "logout",
+    "settings",
     # omnimarket
     "metering",
     "cloud",
@@ -132,8 +137,17 @@ _INTERNAL_GROUPS: list[str] = [
     "trajectory-eval",
 ]
 
+#: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3).
+#: The group is CUSTOMER for its own no-subcommand view; these subcommands are
+#: operator-only: a customer's help never lists them, an operator lists them
+#: with the switch on. ``onex settings`` alone shows the signed-in account; its
+#: set, get, list and bootstrap-file manage the central settings store.
+OPERATOR_ONLY_SUBCOMMANDS: dict[str, frozenset[str]] = {
+    "settings": frozenset({"set", "get", "list", "bootstrap-file"}),
+}
+
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 14
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 17
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 16, undecided
     **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
 }
@@ -193,6 +207,44 @@ def command_is_visible(
     return declared_surface(command_name) is _C or operator_switch_on()
 
 
+def operator_only_subcommands(group_name: str) -> frozenset[str]:
+    """The subcommands of ``group_name`` a customer is never shown."""
+    return OPERATOR_ONLY_SUBCOMMANDS.get(group_name, frozenset())
+
+
+def subcommand_is_visible(group_name: str, subcommand_name: str) -> bool:
+    """Whether a group's help lists this subcommand: an operator-only one only
+    with the operator switch on, every other one always."""
+    if subcommand_name not in operator_only_subcommands(group_name):
+        return True
+    return operator_switch_on()
+
+
+def customer_view(
+    group_name: str, command: click.Command | None
+) -> click.Command | None:
+    """The command as this caller may use it (OMN-25070 amendment 3).
+
+    A group with operator-only subcommands is returned as a copy without them,
+    so a customer's help never lists them and ``get_command`` never resolves
+    them ("No such command"); with the operator switch on, or for any other
+    command, the command itself. The registered group is never changed. The
+    copy filters the group's ``commands``, which is where a plain
+    ``click.Group`` keeps them.
+    """
+    if command is None or not isinstance(command, click.Group):
+        return command
+    if not operator_only_subcommands(group_name) or operator_switch_on():
+        return command
+    view = copy.copy(command)
+    view.commands = {
+        name: sub
+        for name, sub in command.commands.items()
+        if subcommand_is_visible(group_name, name)
+    }
+    return view
+
+
 class _ExtensionHost(Protocol):
     """The lazy root group: advertised ``onex.cli`` extensions, and a resolver."""
 
@@ -241,13 +293,17 @@ __all__ = [
     "bare_onex_meta_key",
     "CLI_COMMAND_SURFACES",
     "EnumCliCommandSurface",
+    "OPERATOR_ONLY_SUBCOMMANDS",
     "OPERATOR_SWITCH_ENV",
     "UNCLEAR_PENDING_OPERATOR_DECISION",
     "command_is_visible",
+    "customer_view",
     "customer_command_names",
     "declared_surface",
     "internal_command_names",
+    "operator_only_subcommands",
     "operator_switch_on",
     "reply_to_hidden_command",
+    "subcommand_is_visible",
     "undeclared_command_names",
 ]
