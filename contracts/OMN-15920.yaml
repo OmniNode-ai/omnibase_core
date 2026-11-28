@@ -20,6 +20,13 @@ requirements:
         statement: "AC1: a fixture with two entries on one contract parses through the model and validates
           against the committed schema -- falsifier: at the merge base the model refuses the tools key
           as unknown, so the test fails there"
+  - id: req-omn15920-announcement-mcp
+    statement: A node announcement carries the contract's mcp block so the registry can list its tools.
+    acceptance:
+      - id: AC2
+        statement: "AC2: ModelNodeAnnouncement holds the contract's mcp block, round-trips through JSON
+          and refuses an exposed block with no tools -- falsifier: at the merge base the model refuses
+          the mcp key as unknown, so the test fails there"
 evidence_requirements:
   - kind: tests
     description: Fixture-backed test of the two-entry mcp block against the model and the committed schema.
@@ -40,5 +47,18 @@ dod_evidence:
       - check_type: command
         check_value: >-
           uv run --locked pytest tests/unit/models/contracts/test_contract_mcp_tools.py::test_two_entry_fixture_validates_against_model_and_committed_schema
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn15920-pr2-announcement-carries-mcp
+    description: 'AC2: the announcement model carries the contract mcp block and refuses an exposed block
+      with no tools.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: command
+        check_value: >-
+          uv run --locked pytest tests/unit/models/events/contract_registration/test_model_node_announcement.py::test_announcement_carries_the_contracts_mcp_block_and_round_trips
           -q -n 0 --reruns 0
         cwd: ${OMNI_HOME}/omnibase_core
