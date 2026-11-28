@@ -235,7 +235,8 @@ class TestHealthExitCodes:
         kafka_check = [c for c in data["checks"] if "kafka" in c["name"].lower()]
         assert len(kafka_check) == 1
         assert kafka_check[0]["healthy"] is False
-        assert "unexpected failure" in kafka_check[0]["message"]
+        assert "An unexpected problem occurred" in kafka_check[0]["message"]
+        assert "Fix:" in kafka_check[0]["message"]
 
 
 class TestHealthHermeticIsolation:
