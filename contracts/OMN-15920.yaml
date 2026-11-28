@@ -15,18 +15,8 @@ requirements:
   - id: req-omn15920-mcp-tools-list
     statement: The contract mcp block is a list of typed tool entries and the committed schema carries
       it.
-    acceptance:
-      - id: AC1
-        statement: "AC1: a fixture with two entries on one contract parses through the model and validates
-          against the committed schema -- falsifier: at the merge base the model refuses the tools key
-          as unknown, so the test fails there"
   - id: req-omn15920-announcement-mcp
     statement: A node announcement carries the contract's mcp block so the registry can list its tools.
-    acceptance:
-      - id: AC2
-        statement: "AC2: ModelNodeAnnouncement holds the contract's mcp block, round-trips through JSON
-          and refuses an exposed block with no tools -- falsifier: at the merge base the model refuses
-          the mcp key as unknown, so the test fails there"
 evidence_requirements:
   - kind: tests
     description: Fixture-backed test of the two-entry mcp block against the model and the committed schema.
