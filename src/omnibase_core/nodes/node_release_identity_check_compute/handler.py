@@ -54,7 +54,8 @@ class NodeReleaseIdentityCheckCompute:
             version = Version(str(request.pyproject_version_raw))
             latest = latest_published_version(request.published_tags)
             if (
-                latest is not None
+                request.context == "release"
+                and latest is not None
                 and packaged_source_changed(request.changed_files)
                 and version <= latest
             ):
