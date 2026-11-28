@@ -62,3 +62,30 @@ dod_evidence:
           uv run --locked pytest tests/unit/models/events/contract_registration/test_model_node_announcement.py::test_announcement_carries_the_contracts_mcp_block_and_round_trips
           -q -n 0 --reruns 0
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn15920-retire-unticketed-criteria
+    description: >-
+      The live OMN-15920 ticket carries no AC1 or AC2 line. This item retires the two bindings that named
+      them and keeps the retirement test running; it binds no criterion, and the two retired items stay
+      as written.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run --locked pytest tests/ci/test_contract_omn15920_criteria.py -q -n 0 --reruns
+          0
+        cwd: ${OMNI_HOME}/omnibase_core
+    supersedes_ac_binding:
+      - item: dod-omn15920-pr1-two-entry-fixture-validates
+        label: AC1
+        reason_kind: no_longer_applicable
+        reason: AC1 is not on the live ticket, so the item that bound it no longer proves a criterion
+          the ticket carries.
+        retired_by: q-drift2385-062000n
+        retired_at: '2026-11-28T19:25:00Z'
+      - item: dod-omn15920-pr2-announcement-carries-mcp
+        label: AC2
+        reason_kind: no_longer_applicable
+        reason: AC2 is not on the live ticket, so the item that bound it no longer proves a criterion
+          the ticket carries.
+        retired_by: q-drift2385-062000n
+        retired_at: '2026-11-28T19:25:00Z'
