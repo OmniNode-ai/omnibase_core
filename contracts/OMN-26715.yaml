@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-26715"
+title: "A runtime integration branch carries every open launch change, builds one image, and runs on the
+  stability lane for testing"
+summary: "The omnibase_core integration branch for the launch build is kept current with dev, so the one
+  runtime image pins core to a branch that holds dev."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26715-core-integration-current
+    statement: "The core integration branch holds every commit of origin/dev."
+    acceptance:
+      - id: AC1
+        statement: "AC1: an integration branch exists in each of the three repositories off current dev,
+          holding every in-scope pull request head that merges cleanly or with a recorded conflict resolution
+          -- falsifier: a listing of the branch's merge commits matches the in-scope list minus the named
+          exclusions"
+evidence_requirements:
+  - kind: command
+    description: Dev is an ancestor of the integration head.
+    command: git merge-base --is-ancestor d1821601ec86 HEAD
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26715-core-dev-ancestor
+    description: "AC1: dev commit d1821601ec86 is an ancestor of the core integration head."
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: command
+        check_value: git merge-base --is-ancestor d1821601ec86 HEAD
+        cwd: .
