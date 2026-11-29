@@ -3,6 +3,21 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.82 (2026-11-29)
+
+### Release
+- Cut omnibase-core from dev at 0.47.82 by the scheduled release train.
+- 6 release-relevant commit(s) merged since v0.47.81.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.81
+- : add the overlay_pr_needed lane work event kind (#2386)
+- fix: skip unrelated checks and explain missing Kafka in plain words (#2382)
+- : node_release_identity_check_compute takes a context (#2383)
+- perf: onex --help reads extension help from entry-point metadata (#2369)
+- : contract mcp block holds a list of tool entries (one-MCP-server plan, PR 1) (#2376)
+- : the lane work types (lane work orchestrator task 1) (#2381)
+
 ## v0.47.81 (2026-11-26)
 
 ### Release
