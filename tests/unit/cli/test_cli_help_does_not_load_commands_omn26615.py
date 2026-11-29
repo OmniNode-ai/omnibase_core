@@ -240,6 +240,9 @@ def test_without_a_terminal_help_is_under_one_second(
     with_entry = statistics.median(_timed_help(ext, monkeypatch) for _ in range(5))
     _make_dist(ext, declare_help=False)
     without_entry = statistics.median(_timed_help(ext, monkeypatch) for _ in range(3))
+    assert with_entry < 1.0, (
+        f"median with help entry {with_entry:.2f}s, expected under 1.0s"
+    )
     assert with_entry < without_entry - 0.75, (
         f"with a help entry {with_entry:.2f}s, without {without_entry:.2f}s"
     )
