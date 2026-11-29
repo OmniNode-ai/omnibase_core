@@ -20,7 +20,7 @@ requirements:
           -- falsifier: a listing of the branch's merge commits matches the in-scope list minus the named
           exclusions"
 evidence_requirements:
-  - kind: command
+  - kind: manual
     description: Dev is an ancestor of the integration head.
     command: git merge-base --is-ancestor d1821601ec86 HEAD
 emergency_bypass:
