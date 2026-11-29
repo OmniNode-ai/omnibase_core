@@ -751,3 +751,36 @@ dod_evidence:
           -k LabProofFields
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac: [AC31]
+  - id: dod-omn19998-retire-unticketed-ac4-ac5
+    description: >-
+      AC4 and AC5 are not on the OMN-19998 ticket, which now carries AC1 to AC3 only. This item carries
+      the retirement of the three bindings on those labels and keeps the receipt model tests running;
+      it binds no criterion.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py -q -n 0 -o addopts=
+        cwd: ${OMNI_HOME}/omnibase_core
+    supersedes_ac_binding:
+      - item: dod-omn-19998-floor-ahead-of-consumers
+        label: AC4
+        reason_kind: no_longer_applicable
+        reason: AC4 is not on the ticket, so the item that bound it no longer proves a criterion the ticket
+          carries.
+        retired_by: q-drift19998-182500s
+        retired_at: '2026-11-29T05:25:00Z'
+      - item: dod-omn-19998-merge-queue-parity
+        label: AC5
+        reason_kind: no_longer_applicable
+        reason: AC5 is not on the ticket, so the item that bound it no longer proves a criterion the ticket
+          carries.
+        retired_by: q-drift19998-182500s
+        retired_at: '2026-11-29T05:25:00Z'
+      - item: dod-omn-19998-deploy-hosted-merge-queue-parity
+        label: AC5
+        reason_kind: no_longer_applicable
+        reason: AC5 is not on the ticket, so the item that bound it no longer proves a criterion the ticket
+          carries.
+        retired_by: q-drift19998-182500s
+        retired_at: '2026-11-29T05:25:00Z'
