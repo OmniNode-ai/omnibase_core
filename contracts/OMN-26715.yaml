@@ -37,7 +37,7 @@ dod_evidence:
       - check_type: command
         check_value: git merge-base --is-ancestor d1821601ec86 HEAD
         cwd: .
-  - id: dod-omn26715-integration-proof-consumer-probe-skips-help-group
+  - id: dod-omn26715-consumer-probe-skips-help-group
     description: "AC1: the consumer-install probe skips onex.cli.help help-text entries."
     source: manual
     binds_ac:
