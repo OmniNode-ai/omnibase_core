@@ -228,16 +228,11 @@ def test_without_a_terminal_help_is_under_one_second(
 ) -> None:
     """The extension's 1.5 s import is not paid on the help page.
 
-    Two bounds: the median of five help-entry runs must be under 1.0 s
-    (the AC1 acceptance criterion), and the help-entry median must be at
-    least 0.75 s faster than the no-entry median (proving the extension
-    is not loaded).
-
-    The 1.0 s bound is known to fail on a slow two-core CI runner under
-    ``-n 4`` (median 1.07 s) because interpreter start-up alone exceeds
-    1 s on that hardware.  A failure there means the runner is too slow
-    for the absolute bound, not that the help page loads the extension;
-    the 0.75 s gap check still passes and still proves the fix works.
+    Two bounds, checked in this order: the help-entry median must be
+    more than 0.75 s faster than the no-entry median (proving the
+    extension is not loaded), and the help-entry median must be under
+    1.0 s.  The gap assert runs first, so a failure at the 1.0 s
+    assert means the gap assert has already passed.
     """
     with_entry = statistics.median(_timed_help(ext, monkeypatch) for _ in range(5))
     _make_dist(ext, declare_help=False)
