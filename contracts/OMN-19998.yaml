@@ -257,15 +257,6 @@ requirements:
         statement: "AC30: none of the eight files the removal edits names the retired compat package,
           and repo_layers.yaml still names it as retired -- falsifier: uv run pytest tests/ci/test_omnibase_compat_refs_removed_omn19998.py
           -q -n 0 -o addopts= fails at the merge base, where those files still name it"
-  - id: "req-omn19998-dod-receipt-lab-proof-fields"
-    statement: "The ticket-contract receipt model carries the host, the known-good answer and the known-bad
-      answer of a Lab proof, so a pull request's Lab proof is that model serialized."
-    acceptance:
-      - id: "AC31"
-        statement: "AC31: ModelDodReceipt takes optional host, known_good and known_bad, parses every
-          existing receipt unchanged, round-trips them through its own dump, and refuses an empty, padded
-          or multi-line value -- falsifier: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py
-          -q -n 0 -o addopts= -k LabProofFields"
 evidence_requirements:
   - kind: tests
     description: "Every channel fails upward and same-layer references; negative controls pass."
@@ -750,7 +741,6 @@ dod_evidence:
         check_value: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py -q -n 0 -o addopts=
           -k LabProofFields
         cwd: ${OMNI_HOME}/omnibase_core
-    binds_ac: [AC31]
   - id: dod-omn19998-retire-unticketed-ac4-ac5
     description: >-
       AC4 and AC5 are not on the OMN-19998 ticket, which now carries AC1 to AC3 only. This item carries
@@ -784,10 +774,10 @@ dod_evidence:
           carries.
         retired_by: q-drift19998-182500s
         retired_at: '2026-11-29T05:25:00Z'
-  - id: dod-omn19998-retire-unticketed-ac6-ac31
+  - id: dod-omn19998-retire-unticketed-ac6-ac30
     description: >-
-      AC6 to AC31 are not on the OMN-19998 ticket, which carries AC1 to AC3 only. This item carries the
-      retirement of the 31 remaining bindings on those labels (the landing controller's CRITERIA_DRIFT
+      AC6 to AC30 are not on the OMN-19998 ticket, which carries AC1 to AC3 only. This item carries the
+      retirement of the 30 remaining bindings on those labels (the landing controller's CRITERIA_DRIFT
       detail cuts at 400 characters, so the list was computed from the live ticket and every binding in
       this contract) and keeps the receipt model tests running; it binds no criterion.
     source: manual
@@ -975,11 +965,5 @@ dod_evidence:
         label: AC30
         reason_kind: no_longer_applicable
         reason: AC30 is not on the ticket, so this item proves no ticket criterion.
-        retired_by: q-drift2387b-210500
-        retired_at: '2026-11-29T07:45:43Z'
-      - item: dod-omn19998-dod-receipt-lab-proof-fields
-        label: AC31
-        reason_kind: no_longer_applicable
-        reason: AC31 is not on the ticket, so this item proves no ticket criterion.
         retired_by: q-drift2387b-210500
         retired_at: '2026-11-29T07:45:43Z'
