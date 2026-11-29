@@ -741,6 +741,7 @@ dod_evidence:
         check_value: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py -q -n 0 -o addopts=
           -k LabProofFields
         cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac: [AC1]
   - id: dod-omn19998-retire-unticketed-ac4-ac5
     description: >-
       AC4 and AC5 are not on the OMN-19998 ticket, which now carries AC1 to AC3 only. This item carries
