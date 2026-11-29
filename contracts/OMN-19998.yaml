@@ -257,6 +257,15 @@ requirements:
         statement: "AC30: none of the eight files the removal edits names the retired compat package,
           and repo_layers.yaml still names it as retired -- falsifier: uv run pytest tests/ci/test_omnibase_compat_refs_removed_omn19998.py
           -q -n 0 -o addopts= fails at the merge base, where those files still name it"
+  - id: "req-omn19998-dod-receipt-lab-proof-fields"
+    statement: "The ticket-contract receipt model carries the host, the known-good answer and the known-bad
+      answer of a Lab proof, so a pull request's Lab proof is that model serialized."
+    acceptance:
+      - id: "AC31"
+        statement: "AC31: ModelDodReceipt takes optional host, known_good and known_bad, parses every
+          existing receipt unchanged, round-trips them through its own dump, and refuses an empty, padded
+          or multi-line value -- falsifier: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py
+          -q -n 0 -o addopts= -k LabProofFields"
 evidence_requirements:
   - kind: tests
     description: "Every channel fails upward and same-layer references; negative controls pass."
@@ -730,3 +739,15 @@ dod_evidence:
         check_value: uv run pytest tests/ci/test_omnibase_compat_refs_removed_omn19998.py -q -n 0 -o addopts=
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac: [AC30]
+  - id: dod-omn19998-dod-receipt-lab-proof-fields
+    description: "A receipt without the three fields parses as before; with them it round-trips through
+      model_dump and model_validate; an empty, padded or multi-line value is refused. At the merge base
+      the fields do not exist and the extra-forbid model refuses them."
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py -q -n 0 -o addopts=
+          -k LabProofFields
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac: [AC31]
