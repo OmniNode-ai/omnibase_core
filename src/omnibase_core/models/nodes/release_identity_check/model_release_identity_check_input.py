@@ -41,3 +41,6 @@ class ModelReleaseIdentityCheckInput(BaseModel):
     # A fallback version configured for the git-derived source. It would name
     # every code state without git metadata alike (the OMN-13402 aliasing).
     vcs_fallback_setting: str | None = None
+    # OMN-26770: "branch" (commit, feature PR) never refuses the version;
+    # "release" (release PR, tag) does. Default is the strict one.
+    context: Literal["branch", "release"] = "release"

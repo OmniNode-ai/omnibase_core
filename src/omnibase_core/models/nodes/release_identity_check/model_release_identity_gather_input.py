@@ -19,3 +19,7 @@ class ModelReleaseIdentityGatherInput(BaseModel):
     # OMN-23834: the version source the repository's gate demands; None keeps
     # the legacy static-version rule.
     required_version_source: Literal["static", "vcs"] | None = None
+    # OMN-26770: where the check runs. "release" (the release PR and the tag) is
+    # the only context that refuses a version not ahead of the latest published
+    # one; a branch commit or feature PR is never refused for its version.
+    context: Literal["branch", "release"] = "release"

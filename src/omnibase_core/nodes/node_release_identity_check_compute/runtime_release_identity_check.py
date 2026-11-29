@@ -69,6 +69,16 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--context",
+        choices=("branch", "release"),
+        default="release",
+        help=(
+            "Where the check runs (OMN-26770). branch: a commit or feature PR, "
+            "never refused for its version. release: the release PR or tag, "
+            "refused when the version is not ahead of the latest published one."
+        ),
+    )
+    parser.add_argument(
         "--root",
         default=str(Path(__file__).resolve().parents[4]),
         help="Repository root containing pyproject.toml.",
@@ -90,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             base=args.base,
             explicit_paths=tuple(explicit),
             required_version_source=args.require_version_source,
+            context=args.context,
         )
     )
     code: int
