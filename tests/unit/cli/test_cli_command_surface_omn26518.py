@@ -16,8 +16,9 @@ Failure modes pinned here, one test family per ticket falsifier:
       The customer-surface parameter audit reads the same declaration as the
       listing, so a group declared internal is never audited as customer.
   command_surface_seed
-      The seeded customer set is exactly the operator proposal's 14 groups, and
-      the 16 unclear groups are internal until the operator decides.
+      The customer set is exactly the operator proposal's 14 groups plus the six
+      the operator decided on 2026-11-29 (OMN-26615), and the 11 still unclear
+      groups are internal until the operator decides.
 """
 
 from __future__ import annotations
@@ -61,7 +62,15 @@ CUSTOMER_14 = frozenset(
     }
 )
 
-UNCLEAR_16 = frozenset(
+# The operator's decision of 2026-11-29 (OMN-26615): five unclear groups and the
+# undeclared stack group, all registered by omnimarket, are customer groups.
+DECIDED_CUSTOMER_6 = frozenset(
+    {"setup", "tui", "models", "delegation", "plugins", "stack"}
+)
+
+CUSTOMER_20 = CUSTOMER_14 | DECIDED_CUSTOMER_6
+
+UNCLEAR_11 = frozenset(
     {
         "contract",
         "demo",
@@ -74,11 +83,6 @@ UNCLEAR_16 = frozenset(
         "auth",
         "profile",
         "market",
-        "tui",
-        "models",
-        "setup",
-        "delegation",
-        "plugins",
     }
 )
 
@@ -177,8 +181,8 @@ def test_command_surface_default_customer_list_commands_hides_internal_groups(
 ) -> None:
     listed = set(_listed(cli))
     assert listed, "the default view must not be empty"
-    assert listed <= CUSTOMER_14, (
-        f"internal groups in the default view: {listed - CUSTOMER_14}"
+    assert listed <= CUSTOMER_20, (
+        f"internal groups in the default view: {listed - CUSTOMER_20}"
     )
     # the core-registered customer groups are all present
     assert {"validate", "info", "health", "doctor", "init", "new"} <= listed
@@ -205,8 +209,8 @@ def test_command_surface_default_customer_shell_completion_lists_only_customer_g
     completer = ShellComplete(cli, {}, "onex", "_ONEX_COMPLETE")
     names = {item.value for item in completer.get_completions([], "")}
     assert names, "completion must offer the customer groups"
-    assert names <= CUSTOMER_14, (
-        f"internal groups offered by completion: {names - CUSTOMER_14}"
+    assert names <= CUSTOMER_20, (
+        f"internal groups offered by completion: {names - CUSTOMER_20}"
     )
 
 
@@ -229,7 +233,7 @@ def test_command_surface_default_customer_invocation_by_name_fails_without_switc
 def test_command_surface_default_customer_bare_onex_still_finds_the_tui(
     switch_off: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Bare `onex` in a terminal opens tui (OMN-23413 AC16) though tui is not a listed group."""
+    """Bare `onex` in a terminal opens tui (OMN-23413 AC16); tui is a customer group since OMN-26615."""
     from omnibase_core.cli import cli_commands
 
     opened: list[bool] = []
@@ -240,8 +244,8 @@ def test_command_surface_default_customer_bare_onex_still_finds_the_tui(
 
     monkeypatch.setitem(cli.commands, "tui", fake_tui)
     monkeypatch.setattr(cli_commands, "_interactive_terminal", lambda: True)
-    assert "tui" not in _listed(cli)
-    assert cli.get_command(click.Context(cli), "tui") is None
+    assert "tui" in _listed(cli)
+    assert cli.get_command(click.Context(cli), "tui") is fake_tui
     result = CliRunner().invoke(cli, [])
     assert result.exit_code == 0, result.output
     assert opened == [True]
@@ -284,7 +288,7 @@ def test_command_surface_operator_switch_off_values_keep_the_default_view(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv(SWITCH, value)
-    assert set(_listed(cli)) <= CUSTOMER_14
+    assert set(_listed(cli)) <= CUSTOMER_20
 
 
 # --------------------------------------------------------------------------
@@ -331,30 +335,41 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 # --------------------------------------------------------------------------
 
 
-def test_command_surface_seed_customer_set_is_exactly_the_proposals_14() -> None:
-    assert _surface().customer_command_names() == CUSTOMER_14
+def test_command_surface_seed_customer_set_is_the_proposals_14_plus_the_decided_6() -> (
+    None
+):
+    assert _surface().customer_command_names() == CUSTOMER_20
     assert len(CUSTOMER_14) == 14
+    assert len(CUSTOMER_20) == 20
 
 
-def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides() -> (
+def test_command_surface_seed_decided_six_are_customer_and_visible_without_switch(
+    switch_off: None,
+) -> None:
+    """OMN-26615: setup, tui, models, delegation, plugins and stack are customer groups."""
+    surface = _surface()
+    customer = surface.customer_command_names()
+    for name in sorted(DECIDED_CUSTOMER_6):
+        assert name in customer, f"{name} is not a customer group"
+        assert surface.command_is_visible(name) is True, f"{name} is hidden"
+
+
+def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides() -> (
     None
 ):
     surface = _surface()
-    assert surface.UNCLEAR_PENDING_OPERATOR_DECISION == UNCLEAR_16
-    assert len(UNCLEAR_16) == 16
-    assert surface.internal_command_names() >= UNCLEAR_16
-    assert not UNCLEAR_16 & surface.customer_command_names()
+    assert surface.UNCLEAR_PENDING_OPERATOR_DECISION == UNCLEAR_11
+    assert len(UNCLEAR_11) == 11
+    assert surface.internal_command_names() >= UNCLEAR_11
+    assert not UNCLEAR_11 & surface.customer_command_names()
 
 
-def test_command_surface_seed_declares_all_63_groups_of_the_clean_install() -> None:
+def test_command_surface_seed_declares_all_64_groups_of_the_clean_install() -> None:
     surface = _surface()
-    assert len(surface.CLI_COMMAND_SURFACES) == 63
-    assert len(surface.internal_command_names()) == 49  # 33 internal + 16 unclear
+    assert len(surface.CLI_COMMAND_SURFACES) == 64  # 63 seeded + stack (OMN-26615)
+    assert len(surface.internal_command_names()) == 44  # 33 internal + 11 unclear
 
 
-def test_command_surface_seed_setup_is_internal_so_a_customer_listing_lacks_it(
-    switch_off: None,
-) -> None:
+def test_command_surface_seed_setup_is_customer_after_the_operator_decision() -> None:
     surface = _surface()
-    assert surface.declared_surface("setup") is surface.EnumCliCommandSurface.INTERNAL
-    assert "setup" not in _listed(cli)
+    assert surface.declared_surface("setup") is surface.EnumCliCommandSurface.CUSTOMER

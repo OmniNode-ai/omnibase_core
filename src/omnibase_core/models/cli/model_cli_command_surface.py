@@ -18,8 +18,14 @@ switch on. Fail closed, so a customer never sees a group nobody classified.
 Seeded from the operator's customer-command-list proposal of 2026-11-23: 14
 customer groups, 33 internal groups, and 16 unclear groups that are INTERNAL only
 because the operator has not decided them yet (see
-:data:`UNCLEAR_PENDING_OPERATOR_DECISION`). The mechanism does not decide the
-list; changing a group's surface is a one-line edit to the table below.
+:data:`UNCLEAR_PENDING_OPERATOR_DECISION`). The operator's decision of
+2026-11-29 (OMN-26615; Lakshman in chat, about 15:45Z, "yes mark setup tui
+models delegation plugins customer", then stack at about 15:55Z, which
+OMN-26689 needs for ``onex stack status`` and ``stop``) moved five of the
+unclear groups (``setup``, ``tui``, ``models``, ``delegation``, ``plugins``) to
+CUSTOMER and added ``stack``, which omnimarket registers, as CUSTOMER: 20
+customer groups, 33 internal groups, and 11 unclear groups. The mechanism does not decide the list; changing a group's
+surface is a one-line edit to the table below.
 
 Operator switch: ``ONEX_CLI_SHOW_ALL_COMMANDS`` set to ``1``, ``true``, ``yes``
 or ``on`` lists and resolves every group.
@@ -48,7 +54,7 @@ _TRUTHY: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 _C = EnumCliCommandSurface.CUSTOMER
 _I = EnumCliCommandSurface.INTERNAL
 
-# The 16 groups the operator has not decided. INTERNAL until they do.
+# The 11 groups the operator has not decided. INTERNAL until they do.
 UNCLEAR_PENDING_OPERATOR_DECISION: frozenset[str] = frozenset(
     {
         "contract",
@@ -62,11 +68,6 @@ UNCLEAR_PENDING_OPERATOR_DECISION: frozenset[str] = frozenset(
         "auth",
         "profile",
         "market",
-        "tui",
-        "models",
-        "setup",
-        "delegation",
-        "plugins",
     }
 )
 
@@ -88,6 +89,14 @@ _CUSTOMER_GROUPS: list[str] = [
     "local",
     "dashboard",
     "secret",
+    # Operator decision of 2026-11-29 (OMN-26615): five formerly unclear groups,
+    # and stack, which was undeclared.
+    "setup",  # omnimarket
+    "tui",  # omnimarket
+    "models",  # omnimarket
+    "delegation",  # omnimarket
+    "plugins",  # omnimarket
+    "stack",  # omnimarket
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -133,8 +142,8 @@ _INTERNAL_GROUPS: list[str] = [
 ]
 
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 14
-    **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 16, undecided
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 20
+    **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 11, undecided
     **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
 }
 
@@ -156,7 +165,7 @@ def customer_command_names() -> frozenset[str]:
 
 
 def internal_command_names() -> frozenset[str]:
-    """Every group declared INTERNAL (the unclear 16 included)."""
+    """Every group declared INTERNAL (the unclear 11 included)."""
     return frozenset(
         name for name, surface in CLI_COMMAND_SURFACES.items() if surface is _I
     )
