@@ -626,3 +626,38 @@ class TestModelDodReceiptGoalContract:
         fields["goal_id"] = goal_id
         with pytest.raises(ValidationError):
             ModelDodReceipt(**fields)
+
+
+@pytest.mark.unit
+class TestModelDodReceiptLabProofFields:
+    """OMN-19998: host, known_good and known_bad serialize a Lab proof."""
+
+    def test_existing_receipts_parse_unchanged(self) -> None:
+        receipt = ModelDodReceipt(**_base_fields())
+        assert (receipt.host, receipt.known_good, receipt.known_bad) == (
+            None,
+            None,
+            None,
+        )
+
+    def test_lab_proof_fields_round_trip_through_the_model(self) -> None:
+        fields = _base_fields()
+        fields.update(host="h053", known_good="good passes", known_bad="bad fails")
+        receipt = ModelDodReceipt(**fields)
+        again = ModelDodReceipt.model_validate(receipt.model_dump(mode="json"))
+        assert again == receipt
+        assert (again.host, again.known_good, again.known_bad) == (
+            "h053",
+            "good passes",
+            "bad fails",
+        )
+
+    @pytest.mark.parametrize("name", ["host", "known_good", "known_bad"])
+    @pytest.mark.parametrize("value", ["", " padded", "two\nlines"])
+    def test_lab_proof_fields_refuse_empty_padded_or_multiline(
+        self, name: str, value: str
+    ) -> None:
+        fields = _base_fields()
+        fields[name] = value
+        with pytest.raises(ValidationError):
+            ModelDodReceipt(**fields)
