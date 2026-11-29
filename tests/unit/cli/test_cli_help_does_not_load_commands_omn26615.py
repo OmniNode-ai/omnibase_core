@@ -228,14 +228,17 @@ def test_without_a_terminal_help_is_under_one_second(
 ) -> None:
     """The extension's 1.5 s import is not paid on the help page.
 
-    The page time is compared with the same command run with no help entry,
-    measured back to back on the same machine. A fixed 1.0 s bound failed on a
-    two-core CI runner under ``-n 4`` (median 1.07 s, and 1.64 s with the
-    process pinned to two cores) because interpreter start-up alone then costs
-    more than that; the 1.5 s the extension adds does not depend on the load. A defect
-    gives a gap of about 0 and the fix about 1.5, so the bound sits at the
-    midpoint, 0.75 s; a 1.0 s bound failed twice in twelve runs pinned to two
-    cores (gaps of 0.94 s).
+    Two bounds: the median of five help-entry runs must be under 1.0 s
+    (the AC1 acceptance criterion), and faster than the loading path by
+    at least 0.75 s (a relative check that is robust to slow CI runners).
+
+    The relative check exists because the absolute 1.0 s bound alone
+    failed on a two-core CI runner under ``-n 4`` (median 1.07 s) where
+    interpreter start-up cost more than 1 s; the 0.75 s gap catches the
+    defect regardless of machine speed. Both checks run because neither
+    alone covers every environment: the absolute bound catches a
+    regression that stays just under the gap, and the relative bound
+    catches a machine where start-up alone exceeds 1 s.
     """
     with_entry = statistics.median(_timed_help(ext, monkeypatch) for _ in range(5))
     _make_dist(ext, declare_help=False)
