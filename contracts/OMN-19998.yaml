@@ -784,3 +784,202 @@ dod_evidence:
           carries.
         retired_by: q-drift19998-182500s
         retired_at: '2026-11-29T05:25:00Z'
+  - id: dod-omn19998-retire-unticketed-ac6-ac31
+    description: >-
+      AC6 to AC31 are not on the OMN-19998 ticket, which carries AC1 to AC3 only. This item carries the
+      retirement of the 31 remaining bindings on those labels (the landing controller's CRITERIA_DRIFT
+      detail cuts at 400 characters, so the list was computed from the live ticket and every binding in
+      this contract) and keeps the receipt model tests running; it binds no criterion.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/contracts/test_model_dod_receipt.py -q -n 0 -o addopts=
+        cwd: ${OMNI_HOME}/omnibase_core
+    supersedes_ac_binding:
+      - item: dod-omn-19998-version-drift-cli
+        label: AC6
+        reason_kind: no_longer_applicable
+        reason: AC6 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-ci-summary-ghost-row
+        label: AC7
+        reason_kind: no_longer_applicable
+        reason: AC7 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-public-runner-placement
+        label: AC8
+        reason_kind: no_longer_applicable
+        reason: AC8 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-deploy-public-runner-placement
+        label: AC8
+        reason_kind: no_longer_applicable
+        reason: AC8 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-dep-direction-wiring
+        label: AC9
+        reason_kind: no_longer_applicable
+        reason: AC9 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-runner-placement-module-call
+        label: AC8
+        reason_kind: no_longer_applicable
+        reason: AC8 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-core-hosted-fallbacks
+        label: AC10
+        reason_kind: no_longer_applicable
+        reason: AC10 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn-19998-full-suite-once
+        label: AC11
+        reason_kind: no_longer_applicable
+        reason: AC11 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-omnibase_core-dev-merge-tag
+        label: AC12
+        reason_kind: no_longer_applicable
+        reason: AC12 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-core-dev-tag-deploy-probe
+        label: AC12
+        reason_kind: no_longer_applicable
+        reason: AC12 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-propagate-config-no-pr-run
+        label: AC13
+        reason_kind: no_longer_applicable
+        reason: AC13 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-internal-sibling-pins
+        label: AC14
+        reason_kind: no_longer_applicable
+        reason: AC14 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-deploy-internal-sibling-release-refs
+        label: AC15
+        reason_kind: no_longer_applicable
+        reason: AC15 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-canonical-file-shape-no-base
+        label: AC16
+        reason_kind: no_longer_applicable
+        reason: AC16 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-auto-merge-transient-retry
+        label: AC17
+        reason_kind: no_longer_applicable
+        reason: AC17 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-evidence-selector-node-ids
+        label: AC18
+        reason_kind: no_longer_applicable
+        reason: AC18 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-cascade-dev-tags-cause
+        label: AC19
+        reason_kind: no_longer_applicable
+        reason: AC19 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-cascade-dev-tags-pin
+        label: AC20
+        reason_kind: no_longer_applicable
+        reason: AC20 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-cascade-dev-tags-lock
+        label: AC21
+        reason_kind: no_longer_applicable
+        reason: AC21 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-cascade-dev-tags-no-release-pin
+        label: AC22
+        reason_kind: no_longer_applicable
+        reason: AC22 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-cascade-dev-tags-no-gate-widened
+        label: AC23
+        reason_kind: no_longer_applicable
+        reason: AC23 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-cascade-dev-tags-never-closes
+        label: AC24
+        reason_kind: no_longer_applicable
+        reason: AC24 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-deploy-refusal-legal-home
+        label: AC25
+        reason_kind: no_longer_applicable
+        reason: AC25 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-shadow-harvest-push-recovery
+        label: AC26
+        reason_kind: no_longer_applicable
+        reason: AC26 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-shadow-harvest-push-exhaustion
+        label: AC27
+        reason_kind: no_longer_applicable
+        reason: AC27 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-deploy-shadow-harvest-push-retry
+        label: AC26
+        reason_kind: no_longer_applicable
+        reason: AC26 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-deploy-shadow-harvest-push-retry
+        label: AC27
+        reason_kind: no_longer_applicable
+        reason: AC27 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-error-rule-table-schema
+        label: AC28
+        reason_kind: no_longer_applicable
+        reason: AC28 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-public-lab-selection
+        label: AC29
+        reason_kind: no_longer_applicable
+        reason: AC29 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-compat-removal-core
+        label: AC30
+        reason_kind: no_longer_applicable
+        reason: AC30 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
+      - item: dod-omn19998-dod-receipt-lab-proof-fields
+        label: AC31
+        reason_kind: no_longer_applicable
+        reason: AC31 is not on the ticket, so this item proves no ticket criterion.
+        retired_by: q-drift2387b-210500
+        retired_at: '2026-11-29T07:45:43Z'
