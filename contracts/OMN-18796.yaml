@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-18796"
+title: "Advisory-job gate called and required in the five remaining repos"
+summary: "The omnibase_core advisory-job-gate caller is a ci.yml job, so the pull-request workflow ratchet
+  holds no waiver for it."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn18796-core-gate-caller
+    statement: "omnibase_core calls the advisory-job gate reusable workflow from ci.yml."
+    acceptance:
+      - id: AC1
+        statement: "AC1: omnibase_core calls the reusable workflow pinned to the merged SHA, the gate
+          is green on that repo's committed baseline, and `advisory-job-gate / advisory-job-gate` is registered
+          on its enforcement surface -- falsifier: a live read of the surface after merge that does not
+          contain the context, or a green claim citing a run that did not execute the validator"
+evidence_requirements:
+  - kind: manual
+    description: The pull-request workflow ratchet passes with the advisory-job-gate waiver closed.
+    command: uv run pytest tests/validation/test_pull_request_workflow_ratchet.py -q -n 0
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn18796-core-advisory-gate-in-ci-yml
+    description: "AC1: the advisory-job-gate caller is a ci.yml job, the producer map of the CI Summary
+      gate names ci.yml, and the pull-request workflow ratchet passes with its waiver closed."
+    source: manual
+    binds_ac:
+      - AC1
+    execution_scope: local_done_gate
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/scripts/ci/test_ci_summary_gate.py tests/validation/test_pull_request_workflow_ratchet.py
+          -q -n 0
+        cwd: .
