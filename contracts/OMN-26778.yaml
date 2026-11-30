@@ -4,12 +4,19 @@ ticket_id: OMN-26778
 title: 'OMN-26778: a node announcement carries its contract''s mcp block, and the block round-trips through
   the announcement model'
 summary: Core part of the one MCP server. ModelNodeAnnouncement gains an optional mcp field holding the
-  contract's own mcp block, so the registry can list a node's tools. This contract carries the announcement
-  criterion that moved here from the umbrella ticket OMN-15920.
+  contract's own mcp block, so the registry can list a node's tools. This contract carries the two criteria
+  that moved here from the umbrella ticket OMN-15920.
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
 requirements:
+  - id: req-omn26778-mcp-tools-list
+    statement: The contract mcp block is a list of typed tool entries.
+    acceptance:
+      - id: AC1
+        statement: "AC1: a two-entry contract fixture with an mcp block validates against the core contract
+          model -- falsifier: uv run pytest tests -q -k two_entry_fixture_validates fails at the merge
+          base and passes on the change"
   - id: req-omn26778-announcement-mcp
     statement: A node announcement carries the contract's mcp block so the registry can list its tools.
     acceptance:
@@ -19,7 +26,7 @@ requirements:
           fails at the merge base with extra_forbidden and passes on the change"
 evidence_requirements:
   - kind: tests
-    description: The announcement mcp test.
+    description: The announcement mcp tests.
     command: >-
       uv run --locked pytest tests/unit/models/events/contract_registration/test_model_node_announcement.py
       -q -n 0 --reruns 0
@@ -28,12 +35,37 @@ emergency_bypass:
   justification: ''
   follow_up_ticket_id: ''
 dod_evidence:
+  - id: dod-omn26778-pr1-two-entry-fixture-validates
+    description: 'AC1: the two-entry fixture validates against the core contract model and both entries
+      reach the announcement model, which refuses an mcp block at the merge base.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    ac_bindings:
+      - label: AC1
+        criterion_hash: b523d784ececfbcb35ca16854be69cdd8eaf5cb5914ffa5b7950c89c7687b566
+        proposed_by: lane=q-tkt26778-1728
+        accepted_by: lane=q-accept26778-1900c
+        accepted_at: '2026-11-29T18:48:12Z'
+    checks:
+      - check_type: command
+        check_value: >-
+          uv run --locked pytest tests/unit/models/events/contract_registration/test_model_node_announcement.py::test_announcement_two_entry_fixture_validates_against_core_contract_model
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn26778-pr2-announcement-carries-mcp
     description: 'AC2: the announcement model carries the contract mcp block and round-trips it.'
     source: manual
     execution_scope: hosted_and_local
     binds_ac:
       - AC2
+    ac_bindings:
+      - label: AC2
+        criterion_hash: 7731482c836030a8d648e4c67b00580a7d98ec25e68ec5717958fbd832b93df3
+        proposed_by: lane=q-tkt26778-1728
+        accepted_by: lane=q-accept26778-1900c
+        accepted_at: '2026-11-29T18:48:12Z'
     checks:
       - check_type: command
         check_value: >-

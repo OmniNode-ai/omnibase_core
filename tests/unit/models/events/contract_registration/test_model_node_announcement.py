@@ -102,3 +102,26 @@ def test_announcement_carries_the_contracts_mcp_block_and_round_trips() -> None:
         ModelNodeAnnouncement.model_validate(
             {**GOOD_FIELDS, "mcp": {"expose": True, "tools": []}}
         )
+
+
+@pytest.mark.unit
+def test_announcement_two_entry_fixture_validates_against_core_contract_model() -> None:
+    """OMN-26778 AC1: the two-entry fixture validates against the core contract model
+    and both of its entries reach the announcement model, which refuses an mcp block
+    before it carries one (extra_forbidden at the merge base)."""
+    from pathlib import Path
+
+    import yaml
+
+    from omnibase_core.models.contracts.model_contract_mcp_config import (
+        ModelContractMcpConfig,
+    )
+
+    fixture = (
+        Path(__file__).parents[2] / "contracts" / "fixtures" / "mcp_tools"
+    ) / "two_entries.yaml"
+    mcp_block = yaml.safe_load(fixture.read_text())["mcp"]
+    contract_side = ModelContractMcpConfig.model_validate(mcp_block)
+    assert len(contract_side.tools) == 2
+    announced = ModelNodeAnnouncement.model_validate({**GOOD_FIELDS, "mcp": mcp_block})
+    assert announced.mcp == contract_side
