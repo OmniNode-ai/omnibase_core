@@ -57,8 +57,9 @@ def ran(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def test_customer_install_skips_developer_only_checks(
-    ran: list[str], monkeypatch: pytest.MonkeyPatch
+    ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.delenv("OMNI_HOME", raising=False)
     result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
     assert result.exit_code == 0, result.output
@@ -73,17 +74,29 @@ def test_customer_install_skips_developer_only_checks(
     assert "CheckPythonVersion" in ran
 
 
-def test_missing_omni_home_directory_is_still_a_customer_install(
+def test_omni_home_does_not_select_developer_mode(
     ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("OMNI_HOME", str(tmp_path / "does-not-exist"))
-    CliRunner().invoke(cli_doctor.doctor, ["--json"])
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OMNI_HOME", str(tmp_path / "existing-developer-registry"))
+    (tmp_path / "existing-developer-registry").mkdir()
+
+    result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
+
+    assert result.exit_code == 0, result.output
     assert not set(ran) & {cls.__name__ for cls in DEVELOPER_ONLY}
 
 
 def test_developer_install_still_runs_developer_only_checks(
     ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("OMNI_HOME", str(tmp_path))
-    CliRunner().invoke(cli_doctor.doctor, ["--json"])
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("OMNI_HOME", raising=False)
+    config_path = tmp_path / ".onex" / "config.yaml"
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text("install:\n  mode: developer\n")
+
+    result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
+
+    assert result.exit_code == 0, result.output
     assert {cls.__name__ for cls in DEVELOPER_ONLY} <= set(ran)

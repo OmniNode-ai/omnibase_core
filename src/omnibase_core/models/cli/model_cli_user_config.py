@@ -28,6 +28,9 @@ from omnibase_core.enums.enum_user_config_mode import EnumUserConfigMode
 from omnibase_core.models.cli.model_cli_user_config_credentials import (
     ModelCliUserConfigCredentials,
 )
+from omnibase_core.models.cli.model_cli_user_config_install import (
+    ModelCliUserConfigInstall,
+)
 from omnibase_core.models.cli.model_cli_user_config_kafka import (
     ModelCliUserConfigKafka,
 )
@@ -71,6 +74,9 @@ class ModelCliUserConfig(BaseModel):
     kafka: ModelCliUserConfigKafka = Field(default_factory=ModelCliUserConfigKafka)
     logging: ModelCliUserConfigLogging = Field(
         default_factory=ModelCliUserConfigLogging
+    )
+    install: ModelCliUserConfigInstall = Field(
+        default_factory=ModelCliUserConfigInstall
     )
 
 

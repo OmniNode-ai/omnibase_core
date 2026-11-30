@@ -69,11 +69,11 @@ paths:
   log_dir: ~/.onex/logs
   worktrees_root: ~/omni_worktrees
 
-kafka:
-  bootstrap_servers: localhost:19092
+kafka: {bootstrap_servers: "localhost:19092"}
 
-logging:
-  level: INFO
+logging: {level: INFO}
+
+install: {mode: customer}
 """
 
 _SECTION_MODELS: dict[str, type[BaseModel]] = {
