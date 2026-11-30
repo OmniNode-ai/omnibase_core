@@ -11,6 +11,19 @@ summary: The imperative contract guard reusable workflow named a validator ref t
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn23527-tests:
+      - label: AC1
+        criterion_hash: sha256:cb6afab4c24ade4b0fda9fcfa12efdf66332cf1b7b95d5feb1922e1ffec6ca35
+        proposed_by: lane=dod-closeout-bind-2026-11-30T0745Z-c3
+        accepted_by: lane=dod-closeout-accept-2026-11-30T0745Z-c3
+        accepted_at: '2026-11-30T08:25:06Z'
+      - label: AC2
+        criterion_hash: sha256:f6bc940b254e107067b6eed8eccadfbb589ec616f56a5fe19dc41d0cf4808970
+        proposed_by: lane=dod-closeout-bind-2026-11-30T0745Z-c3
+        accepted_by: lane=dod-closeout-accept-2026-11-30T0745Z-c3
+        accepted_at: '2026-11-30T08:25:06Z'
 requirements:
   - id: req-omn23527-rate-limit
     statement: A GitHub rate limit or server error on the checker's input fetch is retried and named,
@@ -48,6 +61,7 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_imperative_contract_guard_fetch_retry_omn23527.py tests/ci/test_imperative_contract_guard_workflow_omn20918.py
           -q
+        cwd: .
   - id: dod-omn23527-integration-proof
     description: Run the focused tests on a lab host at the pushed head. Hosted CI cannot reach the lab,
       so only the local Done gate runs this unbound check.
@@ -59,3 +73,4 @@ dod_evidence:
           --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-23527 --kind test -- env PYTHONDONTWRITEBYTECODE=1
           uv run --frozen pytest tests/ci/test_imperative_contract_guard_fetch_retry_omn23527.py tests/ci/test_imperative_contract_guard_workflow_omn20918.py
           -q --no-cov
+        cwd: .
