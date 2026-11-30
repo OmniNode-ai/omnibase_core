@@ -55,8 +55,8 @@ dod_evidence:
       - "AC3"
     checks:
       - check_type: "test_passes"
-        check_value: "uv run pytest tests/unit/cli/test_omn26616_ac3_health_kafka_unset.py tests/unit/doctor/test_omn26616_extra5_customer_wording.py
-          -q -n 0 --no-cov -p no:cacheprovider"
+        check_value: "uv run pytest tests/unit/cli/test_omn26616_ac3_health_kafka_unset.py tests/unit/cli/test_omn26616_ac3_health_no_raw_text.py
+          tests/unit/doctor/test_omn26616_extra5_customer_wording.py -q -n 0 --no-cov -p no:cacheprovider"
         cwd: "."
   - id: "dod-omn26616-integration-proof"
     description: "AC4: on a working customer install both onex doctor and onex health exit 0 (in-process
