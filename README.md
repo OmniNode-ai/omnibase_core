@@ -3,6 +3,77 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.82 (2026-11-29)
+
+### Release
+- Cut omnibase-core from dev at 0.47.82 by the scheduled release train.
+- 6 release-relevant commit(s) merged since v0.47.81.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.81
+- : add the overlay_pr_needed lane work event kind (#2386)
+- fix: skip unrelated checks and explain missing Kafka in plain words (#2382)
+- : node_release_identity_check_compute takes a context (#2383)
+- perf: onex --help reads extension help from entry-point metadata (#2369)
+- : contract mcp block holds a list of tool entries (one-MCP-server plan, PR 1) (#2376)
+- : the lane work types (lane work orchestrator task 1) (#2381)
+
+## v0.47.81 (2026-11-26)
+
+### Release
+- Cut omnibase-core from dev at 0.47.81 by the scheduled release train.
+- 3 release-relevant commit(s) merged since v0.47.80.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.80
+- : delegation terminal carries provider_generation_id (#2379)
+- : a topology database declares its migration ledger shape (#2378)
+- : a contract-only change is not docs-only, so the contract-shape tests run (#2374)
+
+## v0.47.80 (2026-11-25)
+
+### Release
+- Cut omnibase-core from dev at 0.47.80 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.79.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.79
+- : CI Summary poll counts a concluded job as done, pages 30 then 10, stall bound (#2371)
+- : Name hidden extension load failures in get_command (#2365)
+
+## v0.47.79 (2026-11-25)
+
+### Release
+- Cut omnibase-core from dev at 0.47.79 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.78.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.78
+- : extend hook-rev exemption for 1c9566e2c249 to 2026-12-04 (#2367)
+- : Match bare local-qwen alias in hardcoded model config guard (#2364)
+
+## v0.47.78 (2026-11-24)
+
+### Release
+- Cut omnibase-core from dev at 0.47.78 by the scheduled release train.
+- 1 release-relevant commit(s) merged since v0.47.77.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.77
+- : the ledger render reads through the bus-backed ledger client (#2360)
+
+## v0.47.77 (2026-11-23)
+
+### Release
+- Cut omnibase-core from dev at 0.47.77 by the scheduled release train.
+- 3 release-relevant commit(s) merged since v0.47.76.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.76
+- fix: resolve YAML merge keys in the precommit interpreter matcher independent of pyyaml version (#2358)
+- fix: resolve dod_verify receipt arm by type name instead of full module path (#2351)
+- feat: typed public-surface models and Python extraction rules (#2350)
+
 ## v0.47.76 (2026-11-20)
 
 ### Release

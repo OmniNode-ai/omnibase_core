@@ -101,6 +101,7 @@ class NodeReleaseIdentityGatherEffect:
             version_source=source,
             required_version_source=request.required_version_source,
             vcs_fallback_setting=fallback,
+            context=request.context,
         )
         if request.required_version_source == "vcs":
             # OMN-23834: a git-derived version is judged on its declaration
@@ -134,6 +135,7 @@ class NodeReleaseIdentityGatherEffect:
                 version_source=source,
                 required_version_source=request.required_version_source,
                 vcs_fallback_setting=fallback,
+                context=request.context,
             )
         except OSError as exc:
             return ModelReleaseIdentityCheckInput(

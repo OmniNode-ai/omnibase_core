@@ -12,6 +12,7 @@ Compliance" job must be ignored).
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -49,9 +50,32 @@ FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 EXTERNAL_CONTEXT_PRODUCER_WORKFLOWS: dict[str, str] = {
     "DB ownership CI twin (B1)": "check-db-ownership.yml",
-    "advisory-job-gate / advisory-job-gate": "advisory-job-gate.yml",
+    "advisory-job-gate / advisory-job-gate": "ci.yml",
     "repo-evidence / dod-verify": "call-repo-evidence-gate.yml",
 }
+
+
+def _producer_events(
+    document: dict[object, object], context: str, filename: str
+) -> set[str]:
+    """Events on which the producer of ``context`` can emit it.
+
+    A standalone producer fires on its workflow's ``on:`` events. A producer
+    folded into ci.yml as a job (advisory-job-gate, OMN-18796) fires only on the
+    events its job-level ``if: github.event_name == '<event>'`` names, because
+    ci.yml's own ``on:`` block is wider than that job.
+    """
+
+    events = set(_on_block(document))
+    if filename != "ci.yml":
+        return {str(e) for e in events}
+    job_key = context.split(" / ")[0]
+    jobs = document["jobs"]
+    assert isinstance(jobs, dict)
+    condition = str(jobs[job_key].get("if", ""))
+    named = set(re.findall(r"github\.event_name == '([a-z_]+)'", condition))
+    assert named, f"{job_key} must pin its events with a job-level if:"
+    return {str(e) for e in events} & named
 
 
 def _job(
@@ -146,11 +170,20 @@ class TestGhostRunningRowWithConclusionOmn19998:
         assert code == EXIT_FAILURE, report
         assert "default-deny sweep failures: Doc-Content Scan" in report
 
-    def test_success_without_completed_at_stays_pending(self) -> None:
+    def test_job_success_without_completed_at_is_done_omn24562(self) -> None:
+        # OMN-24562: a job whose conclusion is set is done even with no
+        # completed_at; only a job with no conclusion waits.
         jobs = _all_good() + [_job("Doc-Content Scan", "success", status="in_progress")]
         code, report = evaluate(jobs, external_check_runs=_ALL_EXTERNAL_GREEN)
+        assert code == EXIT_SUCCESS, report
+
+    def test_check_run_success_without_completed_at_stays_pending(self) -> None:
+        name = EXPECTED_EXTERNAL_CONTEXTS[0]
+        checks = [row for row in _ALL_EXTERNAL_GREEN if row["name"] != name] + [
+            _check_run(name, "success", status="in_progress")
+        ]
+        code, report = evaluate(_all_good(), external_check_runs=checks)
         assert code == EXIT_PENDING, report
-        assert "default-deny sweep rows still running" in report
 
     def test_completed_at_without_conclusion_stays_pending(self) -> None:
         jobs = _all_good() + [
@@ -719,7 +752,7 @@ class TestExternalContextEventContracts:
             emitted = []
             for context, filename in EXTERNAL_CONTEXT_PRODUCER_WORKFLOWS.items():
                 document = yaml.safe_load((WORKFLOWS_DIR / filename).read_text())
-                if event_name in _on_block(document):
+                if event_name in _producer_events(document, context, filename):
                     emitted.append(context)
             actual[event_name] = tuple(emitted)
         assert actual == EXTERNAL_CONTEXTS_BY_EVENT
@@ -877,10 +910,6 @@ class TestContractComplianceAdvisory:
 EXTERNAL_CONTEXT_FILES: frozenset[str] = frozenset(
     {
         "check-db-ownership.yml",
-        # OMN-18796: the advisory-job gate's caller. Its job resolves to the L4
-        # context "advisory-job-gate / advisory-job-gate", so it is classified
-        # by EXPECTED_EXTERNAL_CONTEXTS and not by a direct-required row.
-        "advisory-job-gate.yml",
         "call-repo-evidence-gate.yml",
     }
 )
