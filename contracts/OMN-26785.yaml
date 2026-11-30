@@ -10,18 +10,6 @@ summary: >
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
-requirements:
-  - id: req-omn26785-describe-abbrev
-    statement: "The built version string carries the same hex length on every host."
-    acceptance:
-      - id: "AC1"
-        statement: "AC1: a pre-PR slot build of an omnibase_infra branch installs the omnibase-core version
-          its lock or pin names, with a test that fails on the base -- falsifier: uv run pytest on the
-          new slot-build test at the base exits 0, or at the fix head exits non-zero"
-      - id: "AC2"
-        statement: "AC2: one real pre-PR slot run on .201 from the fix branch installs that core version
-          and starts -- falsifier: the slot run log shows a different omnibase-core version installed
-          or the slot fails to start"
 evidence_requirements:
   - kind: tests
     description: "The describe abbreviation test passes"
