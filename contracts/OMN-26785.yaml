@@ -10,6 +10,14 @@ summary: >
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+requirements:
+  - id: req-omn26785-describe-abbrev
+    statement: "The built version string carries the same hex length on every host."
+    acceptance:
+      - id: "AC1"
+        statement: "AC1: the configured git_describe_command renders an eight-digit hex suffix whatever
+          the host's core.abbrev. -- falsifier: uv run pytest tests/ci/test_describe_abbrev_pinned_omn26785.py
+          -q at the base exits 0, or at the fix head exits non-zero"
 evidence_requirements:
   - kind: tests
     description: "The describe abbreviation test passes"
@@ -28,3 +36,5 @@ dod_evidence:
       - check_type: test_passes
         check_value: "uv run pytest tests/ci/test_describe_abbrev_pinned_omn26785.py -q"
         cwd: "."
+    binds_ac:
+      - AC1
