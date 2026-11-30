@@ -230,7 +230,7 @@ SOFT_ALLOWLIST: frozenset[str] = frozenset(
 EXPECTED_EXTERNAL_CONTEXTS: tuple[str, ...] = (
     "DB ownership CI twin (B1)",
     # OMN-18796 (epic OMN-18775): the no-new-advisory-job gate, called from
-    # .github/workflows/advisory-job-gate.yml against the omniclaude reusable
+    # the ci.yml `advisory-job-gate` job against the omniclaude reusable
     # pinned by commit. Registered HERE rather than in live branch protection
     # because this repository's own committed snapshot records that no agent
     # may mutate required_status_checks

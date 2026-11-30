@@ -92,60 +92,43 @@ allowlisted_workflows:
 # + justification + `retires` (the surface/manual step it removes, per the
 # net-negative rule). A past-expiry waiver fails the gate. Empty at baseline —
 # the sanctioned default is retire-one, not waive.
-waivers:
-  # OMN-20074: cr-thread-gate-caller.yml retired (its `gate` job was later removed with CodeRabbit, OMN-17427); budget 30 -> 29.
-  # OMN-20074: call-receipt-gate.yml retired with the OCC callers; budget 29 -> 28.
-  # OMN-19998: propagate-config.yml dropped its pull_request and push triggers (the dry-run lives in ci.yml); budget 28 -> 27.
-  # OMN-20074: call-occ-autobind.yml deleted; its OMN-14160 waiver permanently closed.
-  # OMN-20074: occ-companion-merge-heal.yml deleted (not PR-triggered; no budget slot).
-  # OMN-20074: the ci.yml occ-companion-effect job is also retired; its closed waiver stays closed.
-  # validator-no-unguarded-git-subprocess.yml waiver (OMN-14891 original,
-  # OMN-16280 renewal) PERMANENTLY CLOSED by OMN-16281: the workflow was
-  # migrated into ci.yml as the `no-unguarded-git-subprocess` job (Option 1,
-  # the OMN-14877 migration pattern). Budget stays flat at 31 -- ci.yml was
-  # already an allowlisted_workflows entry, so no new slot was needed. The
-  # standalone file is retired to workflow_dispatch-only. The
-  # "no-unguarded-git-subprocess" required-context row stays in
-  # .github/required-checks.yaml, repointed to `workflow: ci.yml` -- the
-  # ci.yml job keeps the byte-identical job name, so the same directly-
-  # required dev branch-protection context fires from ci.yml instead, with
-  # zero branch-protection mutation. See
-  # architecture-handshakes/standalone-validator-debt.yaml
-  # (migrated_into_ci_yml).
-  # call-occ-companion-effect.yml waiver (OMN-14990 origin, OMN-16359 renewals)
-  # PERMANENTLY CLOSED by OMN-16359: #1730 (0e051b49) migrated the caller into
-  # ci.yml as the `occ-companion-effect` job, keeping the byte-identical required
-  # context "occ-companion-effect / Publish occ-companion-effect command"; its
-  # required-checks.yaml row was repointed to ci.yml. ci.yml already carries the
-  # same five pull_request activity types with no branches filter, so the trigger-
-  # surface gap that blocked migration no longer exists. The 2026-09-21 "restore"
-  # (#1731, e2fabbea) misread that migration as collateral deletion and re-added
-  # the standalone file, which duplicated the same context in the same
-  # concurrency group and cancelled against ci.yml (runs 36236317013 and
-  # 36232360053 on omnibase_core#1784). The standalone file is deleted outright, not retired to
-  # workflow_dispatch, because this repository's companion caller has no manual
-  # replay. Budget stays flat at 30 because ci.yml was already allowlisted. Do NOT
-  # restore the standalone file: re-adding it recreates the duplicate producer.
-  - workflow_file: advisory-job-gate.yml
-    ticket: OMN-18796
-    expires: "2026-11-30"
-    justification: >-
-      The no-new-advisory-job gate (OMN-18777, epic OMN-18775), fanned out to this repository. Thin `uses:`
-      caller of an omniclaude-hosted reusable pinned by full commit sha -- own concurrency group, no interaction
-      with ci.yml's job graph -- exactly the shape of the two waivers above. It refuses a new `continue-on-error:
-      true` that neither the committed census baseline nor a `# advisory-ok:` annotation names, and a
-      new pull-request-reachable verification job that sits in neither of this repository's enforcement
-      surfaces. Its context is asserted in EXPECTED_EXTERNAL_CONTEXTS in the same change, so it blocks
-      a merge rather than reporting advisory-green, which is the failure class the epic exists to close.
-      Waived rather than budget-bumped so the count lock stays flat. The natural closure is the OMN-16281
-      pattern -- fold the caller into ci.yml as a job -- which is available here because the reusable
-      needs no trigger surface wider than ci.yml's own; it is not taken in this change only because the
-      fan-out lands the identical caller shape in five repositories at once.
-    retires: >-
-      The status quo in which a new advisory setting or a new never-enforced verification job lands in
-      this repository with nothing naming it and no gate reading it -- the OMN-18775 inventory counted
-      5 advisory settings and 1 unenforced pull-request-reachable verification job here, none of which
-      any check could have refused.
+# OMN-20074: cr-thread-gate-caller.yml retired (its `gate` job was later removed with CodeRabbit, OMN-17427); budget 30 -> 29.
+# OMN-20074: call-receipt-gate.yml retired with the OCC callers; budget 29 -> 28.
+# OMN-19998: propagate-config.yml dropped its pull_request and push triggers (the dry-run lives in ci.yml); budget 28 -> 27.
+# OMN-20074: call-occ-autobind.yml deleted; its OMN-14160 waiver permanently closed.
+# OMN-20074: occ-companion-merge-heal.yml deleted (not PR-triggered; no budget slot).
+# OMN-20074: the ci.yml occ-companion-effect job is also retired; its closed waiver stays closed.
+# validator-no-unguarded-git-subprocess.yml waiver (OMN-14891 original,
+# OMN-16280 renewal) PERMANENTLY CLOSED by OMN-16281: the workflow was
+# migrated into ci.yml as the `no-unguarded-git-subprocess` job (Option 1,
+# the OMN-14877 migration pattern). Budget stays flat at 31 -- ci.yml was
+# already an allowlisted_workflows entry, so no new slot was needed. The
+# standalone file is retired to workflow_dispatch-only. The
+# "no-unguarded-git-subprocess" required-context row stays in
+# .github/required-checks.yaml, repointed to `workflow: ci.yml` -- the
+# ci.yml job keeps the byte-identical job name, so the same directly-
+# required dev branch-protection context fires from ci.yml instead, with
+# zero branch-protection mutation. See
+# architecture-handshakes/standalone-validator-debt.yaml
+# (migrated_into_ci_yml).
+# advisory-job-gate.yml waiver (OMN-18796) PERMANENTLY CLOSED: the caller was
+# folded into ci.yml as the `advisory-job-gate` job (OMN-16281 pattern) and the
+# standalone file deleted. Budget stays flat -- ci.yml was already allowlisted.
+# call-occ-companion-effect.yml waiver (OMN-14990 origin, OMN-16359 renewals)
+# PERMANENTLY CLOSED by OMN-16359: #1730 (0e051b49) migrated the caller into
+# ci.yml as the `occ-companion-effect` job, keeping the byte-identical required
+# context "occ-companion-effect / Publish occ-companion-effect command"; its
+# required-checks.yaml row was repointed to ci.yml. ci.yml already carries the
+# same five pull_request activity types with no branches filter, so the trigger-
+# surface gap that blocked migration no longer exists. The 2026-09-21 "restore"
+# (#1731, e2fabbea) misread that migration as collateral deletion and re-added
+# the standalone file, which duplicated the same context in the same
+# concurrency group and cancelled against ci.yml (runs 36236317013 and
+# 36232360053 on omnibase_core#1784). The standalone file is deleted outright, not retired to
+# workflow_dispatch, because this repository's companion caller has no manual
+# replay. Budget stays flat at 30 because ci.yml was already allowlisted. Do NOT
+# restore the standalone file: re-adding it recreates the duplicate producer.
+waivers: []
 metadata:
   generated_by: "C7 / OMN-14907, 2026-07-21"
   baseline_ref: "origin/dev@d09128fc"
