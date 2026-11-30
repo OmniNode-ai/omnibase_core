@@ -572,3 +572,12 @@ def test_release_changelog_retains_version_0_47_81_in_root_readme() -> None:
     assert "### Included Since v0.47.80" in readme
     assert "- : delegation terminal carries provider_generation_id (#2379)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_82_in_root_readme() -> None:
+    """Keep the 0.47.82 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.82 (2026-11-29)" in readme
+    assert "### Included Since v0.47.81" in readme
+    assert "- : add the overlay_pr_needed lane work event kind (#2386)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()

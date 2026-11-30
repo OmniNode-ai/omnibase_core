@@ -50,6 +50,9 @@ _AC_LABEL_RE = re.compile(r"^(AC|DOD)[-_ .]?(\d+)([a-zA-Z]?)$", re.IGNORECASE)
 #: sha256, lowercase hex. Not a prefix and not a truncation: a short hash is a
 #: hash that collides sooner and reads as if it did not.
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+#: OMN-26783: a digest may be written ``sha256:<64hex>`` (the secret scan flags
+#: a bare 64-hex string). Readers compare on the bare digest.
+_SHA256_PREFIX = "sha256:"
 #: RFC 3339 UTC, seconds precision, `Z` suffix. One spelling so two records are
 #: comparable without a parser.
 _UTC_TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -121,6 +124,9 @@ class ModelAcBinding(BaseModel):
     @field_validator("criterion_hash")
     @classmethod
     def _hash_is_a_full_sha256(cls, value: str) -> str:
+        """Accept bare hex or ``sha256:<64hex>``; store the bare digest."""
+        if value.startswith(_SHA256_PREFIX):
+            value = value[len(_SHA256_PREFIX) :]
         if not _SHA256_HEX_RE.match(value):
             msg = (
                 "criterion_hash must be a full lowercase sha256 hex digest (64 "
