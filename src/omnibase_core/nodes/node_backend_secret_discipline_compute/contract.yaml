@@ -83,7 +83,7 @@ shared_token_policy:
       count: 1
       reason: Org runner inventory is outside the caller repository; the reusable probes organization
         runner capacity.
-    - workflow: .github/workflows/advisory-job-gate.yml
+    - workflow: .github/workflows/ci.yml
       location: /jobs/advisory-job-gate/secrets
       reference: SECRETS_INHERIT
       count: 1

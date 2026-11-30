@@ -3298,6 +3298,26 @@ jobs:
         run: |
           .venv/bin/python -m omnibase_core.validators.no_noncanonical_lifecycle_classes --check-stale src/omnibase_core
 
+  # OMN-18796 (epic OMN-18775): the no-new-advisory-job gate, folded into ci.yml
+  # from the standalone advisory-job-gate.yml caller (the OMN-16281 migration
+  # pattern; its pull-request-workflow-budget waiver expired 2026-11-30). The job
+  # id and the reusable's job name are unchanged, so the context stays byte-identical
+  # ("advisory-job-gate / advisory-job-gate") and L4 EXPECTED_EXTERNAL_CONTEXTS
+  # keeps asserting it. The `if:` pins the event to pull_request, the only event
+  # the standalone caller fired on (EXTERNAL_CONTEXTS_BY_EVENT lists it for
+  # pull_request alone); no `needs:`, `paths:` or `branches:` filter, so it
+  # reports on every pull-request shape. `secrets: inherit` is load-bearing --
+  # reading a branch's required status checks needs `administration: read`, so
+  # the reusable mints an installation token from the organisation App. The pin
+  # is by full commit sha: the reusable checks its validator and census baseline
+  # out at `github.job_workflow_sha`, so one pin fixes all three together.
+  advisory-job-gate:
+    if: github.event_name == 'pull_request'
+    uses: OmniNode-ai/omniclaude/.github/workflows/advisory-job-gate-reusable.yml@dev-20261023162355-3e657bae8f91
+    secrets: inherit
+    permissions:
+      contents: read
+
   # Pydantic extra="forbid" ratchet (OMN-14515, parent OMN-14208)
   # Asserts the POSITIVE: every Pydantic model must resolve to an explicit
   # extra="forbid" (inheriting it counts). ABSENCE IS A VIOLATION — Pydantic's default
