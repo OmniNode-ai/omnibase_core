@@ -8,7 +8,6 @@ from __future__ import annotations
 import importlib
 import json as _json
 import os
-import socket
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -159,6 +158,22 @@ class _LazyCoreCommandGroup(click.Group):
         if _surface.command_is_visible(cmd_name, ctx.meta):
             return self._load(ctx, cmd_name)
         return _surface.reply_to_hidden_command(self, ctx, cmd_name)
+
+    def format_commands(
+        self, ctx: click.Context, formatter: click.HelpFormatter
+    ) -> None:
+        """List commands; a declared help line replaces importing the extension (OMN-26615)."""
+        helps = {
+            e.name: click.Command(e.name, help=e.value)
+            for e in _entry_points(group=_HELP_GROUP)
+            if e.name in self._lazy_extensions and hasattr(e, "value")
+        }
+        self.commands.update(helps)
+        try:
+            super().format_commands(ctx, formatter)
+        finally:
+            for name in helps:
+                del self.commands[name]
 
     def _load(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         command = super().get_command(ctx, cmd_name)
@@ -572,24 +587,23 @@ def health(ctx: click.Context, component: str | None, as_json: bool) -> None:
         try:
             is_healthy, message = check_func()
             if not as_json:
-                status = (
-                    click.style("OK", fg="green")
-                    if is_healthy
-                    else click.style("FAIL", fg="red")
+                status = click.style(
+                    "OK" if is_healthy else "FAIL", fg="green" if is_healthy else "red"
                 )
                 click.echo(f"  [{status}] {check_name}")
-                if verbose or not is_healthy:
+                if verbose or not is_healthy or _KAFKA_SKIPPED_PREFIX in message:
                     click.echo(f"       {message}")
             results.append(
                 {"name": check_name, "healthy": is_healthy, "message": message}
             )
             if not is_healthy:
                 all_healthy = False
-        except Exception as e:  # noqa: BLE001  # catch-all-ok: health checks must not crash CLI
+        except Exception:  # noqa: BLE001  # catch-all-ok: health checks must not crash CLI
+            message = _plain_failure(check_name)
             if not as_json:
                 click.echo(f"  [{click.style('FAIL', fg='red')}] {check_name}")
-                click.echo(f"       Error: {e}")
-            results.append({"name": check_name, "healthy": False, "message": str(e)})
+                click.echo(f"       {message}")
+            results.append({"name": check_name, "healthy": False, "message": message})
             all_healthy = False
 
     if as_json:
@@ -675,8 +689,8 @@ def _check_core_imports() -> tuple[bool, str]:
         _ = ModelOnexError
 
         return True, "Core imports successful"
-    except ImportError as e:
-        return False, f"Import error: {e}"
+    except ImportError:
+        return False, _plain_failure("Core imports")
 
 
 def _check_validation_system() -> tuple[bool, str]:
@@ -690,14 +704,14 @@ def _check_validation_system() -> tuple[bool, str]:
 
         suite = ServiceValidationSuite()
         validator_count = len(suite.validators)
-        return True, f"Validation suite loaded with {validator_count} validators"
-    except ImportError as e:
-        return False, f"Import error: {e}"
-    except PYDANTIC_MODEL_ERRORS as e:
+        return True, "Validation system ready"
+    except ImportError:
+        return False, _plain_failure("Validation system")
+    except PYDANTIC_MODEL_ERRORS:
         # AttributeError: suite missing .validators attribute
         # TypeError: validators not iterable
         # ValueError: validation configuration error
-        return False, f"Error: {e}"
+        return False, _plain_failure("Validation system")
 
 
 def _check_error_handling() -> tuple[bool, str]:
@@ -720,36 +734,31 @@ def _check_error_handling() -> tuple[bool, str]:
             pass
 
         return True, "Error handling system operational"
-    except (AttributeError, ImportError, TypeError) as e:
+    except (AttributeError, ImportError, TypeError):
         # ImportError: module not available
         # AttributeError: missing expected enum value or class attribute
         # TypeError: error class instantiation failure
-        return False, f"Error: {e}"
+        return False, _plain_failure("Error handling")
+
+
+_HEALTH_EFFECT = importlib.import_module(
+    "omnibase_core.nodes.node_cli_commands_effect.handler"
+)
+
+_KAFKA_SKIPPED_PREFIX = _HEALTH_EFFECT.kafka_skipped_prefix
+
+
+def _plain_failure(check_name: str) -> str:
+    """Fixed plain words and a Fix line; never the exception text."""
+    return str(_HEALTH_EFFECT.plain_failure(check_name))
 
 
 def _check_kafka_reachable() -> tuple[bool, str]:
-    """Check Kafka/Redpanda TCP reachability.
-
-    Returns:
-        Tuple of (is_healthy, message).
-    """
-    raw = os.environ["KAFKA_BOOTSTRAP_SERVERS"]
-    first = raw.split(",")[0].strip()
-    host, sep, port_str = first.rpartition(":")
-    if not sep:
-        host, port = first, 19092
-    else:
-        try:
-            port = int(port_str)
-        except ValueError:
-            return False, f"Invalid port in KAFKA_BOOTSTRAP_SERVERS: {port_str!r}"
-
-    try:
-        conn = socket.create_connection((host, port), timeout=3)
-        conn.close()
-        return True, f"Kafka reachable at {host}:{port}"
-    except (TimeoutError, OSError):
-        return False, f"Kafka not reachable at {host}:{port}"
+    """Delegate the health check to its contract-bound EFFECT handler."""
+    healthy, message = _HEALTH_EFFECT.check_kafka_reachable(
+        os.environ.get("KAFKA_BOOTSTRAP_SERVERS")
+    )
+    return bool(healthy), str(message)
 
 
 # Every built-in core command above (compliance, composition-report,
@@ -803,14 +812,19 @@ from importlib.metadata import EntryPoint
 from importlib.metadata import entry_points as _entry_points
 
 _CLI_EXTENSION_GROUP = "onex.cli"
+# A package declares its command's one-line help here (entry name = command name,
+# value = the help text) so ``--help`` reads metadata instead of importing it.
+_HELP_GROUP = "onex.cli.help"
 
 
 def _origin_of(entry_point: EntryPoint) -> str:
-    return (
-        entry_point.dist.name
-        if entry_point.dist is not None
-        else "an unknown distribution"
-    )
+    dist = entry_point.dist
+    return dist.name if dist is not None else "an unknown distribution"
+
+
+def _label(entry_point: EntryPoint) -> str:
+    group = getattr(entry_point, "group", _CLI_EXTENSION_GROUP)
+    return f"the '{group}' entry point '{entry_point.name}' (from {_origin_of(entry_point)})"
 
 
 def _load_extension_command(entry_point: EntryPoint) -> click.Command:
@@ -819,25 +833,21 @@ def _load_extension_command(entry_point: EntryPoint) -> click.Command:
     Raises:
         ModelOnexError: If the target fails to load or is not a click command.
     """
-    origin = _origin_of(entry_point)
     try:
         command = entry_point.load()
         # boundary-ok: entry points are provided by pip-installed packages.
     except Exception as exc:
         raise ModelOnexError(
-            f"the '{getattr(entry_point, 'group', _CLI_EXTENSION_GROUP)}' entry point "
-            f"'{entry_point.name}' (from {origin}) points at "
+            f"{_label(entry_point)} points at "
             f"'{entry_point.value}', which failed to load: "
             f"{type(exc).__name__}: {exc}. The command it advertises does "
-            f"not exist, so this is a packaging defect in {origin}, not a "
+            f"not exist, so this is a packaging defect in {_origin_of(entry_point)}, not a "
             f"CLI fault.",
             error_code=EnumCoreErrorCode.IMPORT_ERROR,
         ) from exc
-
     if not isinstance(command, (click.Command, click.Group)):
         raise ModelOnexError(
-            f"the '{getattr(entry_point, 'group', _CLI_EXTENSION_GROUP)}' entry point "
-            f"'{entry_point.name}' (from {origin}) resolved to "
+            f"{_label(entry_point)} resolved to "
             f"{type(command).__name__}, not a click.Command or click.Group. "
             f"'{entry_point.value}' must name a click command object.",
             error_code=EnumCoreErrorCode.REGISTRY_VALIDATION_FAILED,
@@ -847,8 +857,7 @@ def _load_extension_command(entry_point: EntryPoint) -> click.Command:
 
 def _collision_error(entry_point: EntryPoint) -> ModelOnexError:
     return ModelOnexError(
-        f"the '{getattr(entry_point, 'group', _CLI_EXTENSION_GROUP)}' entry point "
-        f"'{entry_point.name}' (from {_origin_of(entry_point)}) collides with a "
+        f"{_label(entry_point)} collides with a "
         f"command that is already registered. Entry points have no defined "
         f"order across distributions, so allowing this would make which "
         f"'onex {entry_point.name}' runs depend on the machine. Rename "
@@ -857,27 +866,18 @@ def _collision_error(entry_point: EntryPoint) -> ModelOnexError:
     )
 
 
+# load_cli_extensions: ``group`` is the root CLI the extensions attach to;
+# ``extension_points`` are normally the live ``onex.cli`` group, injected so the
+# failure modes are testable without installing a broken distribution. Returns
+# the names attached, in the order processed. Raises ModelOnexError if any entry
+# point fails to load, resolves to something that is not a click command, or
+# claims a name that is already registered. Never partial-and-silent: a command
+# that was advertised and did not arrive is reported, not skipped.
 def load_cli_extensions(
     group: click.Group,
     extension_points: Iterable[EntryPoint],
 ) -> list[str]:
-    """Attach every advertised ``onex.cli`` extension to ``group``, or raise.
-
-    Args:
-        group: The root CLI the extensions are attached to.
-        extension_points: The entry points to load, normally the live
-            ``onex.cli`` group. Injected so the failure modes are testable
-            without installing a broken distribution.
-
-    Returns:
-        The names attached, in the order they were processed.
-
-    Raises:
-        ModelOnexError: If any entry point fails to load, resolves to something
-            that is not a click command, or claims a name that is already
-            registered. Never partial-and-silent: a command that was advertised
-            and did not arrive is reported, not skipped.
-    """
+    """Attach every advertised ``onex.cli`` extension to ``group``, or raise."""
     attached: list[str] = []
     for entry_point in extension_points:
         command = _load_extension_command(entry_point)
@@ -909,11 +909,7 @@ def register_lazy_cli_extensions(
     attached: list[str] = []
     for entry_point in extension_points:
         name = entry_point.name
-        if (
-            name in group.commands
-            or name in group._lazy_commands
-            or name in group._lazy_extensions
-        ):
+        if name in {*group.commands, *group._lazy_commands, *group._lazy_extensions}:
             raise _collision_error(entry_point)
         group._lazy_extensions[name] = entry_point
         attached.append(name)
