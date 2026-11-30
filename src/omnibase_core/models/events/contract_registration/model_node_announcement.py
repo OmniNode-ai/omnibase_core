@@ -18,6 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from omnibase_core.enums.enum_announced_node_kind import EnumAnnouncedNodeKind
 from omnibase_core.enums.enum_announcement_operation import EnumAnnouncementOperation
+from omnibase_core.models.contracts.model_contract_mcp_config import (
+    ModelContractMcpConfig,
+)
 from omnibase_core.models.events.contract_registration.model_announced_package import (
     ModelAnnouncedPackage,
 )
@@ -36,6 +39,9 @@ class ModelNodeAnnouncement(BaseModel):
         node_kind: ``node`` or ``kernel_plugin``.
         declared_topics: Every topic the contract declares, from its own declarations.
         handler_dependencies: Protocol identifiers the contract declares, bound by overlay.
+        mcp: The contract's own ``mcp`` block (tool entries), copied from the
+            contract file so the registry can list its tools; ``None`` when the
+            contract declares no ``mcp`` block (OMN-15920).
         announcer_id: The announcer that published the record.
         generation: Counter per announcer and distribution that rises with every
             announcement, so a delayed record can be told from a newer one.
@@ -51,6 +57,7 @@ class ModelNodeAnnouncement(BaseModel):
     node_kind: EnumAnnouncedNodeKind
     declared_topics: tuple[str, ...] = ()
     handler_dependencies: tuple[str, ...] = ()
+    mcp: ModelContractMcpConfig | None = None
     announcer_id: UUID
     generation: int = Field(ge=1)
     announced_at: datetime
