@@ -40,7 +40,7 @@ emergency_bypass:
   follow_up_ticket_id: ''
 dod_evidence:
   - id: dod-omn26699-event-enum-29
-    description: "AC1: bound by tests/unit/models/lane_work/test_lane_work_models.py -k test_event_enum_holds_the_29_kinds"
+    description: "AC1: bound by tests/unit/models/lane_work/test_lane_work_models.py -k test_event_enum_holds_the_30_kinds"
     source: manual
     execution_scope: hosted_and_local
     binds_ac:
@@ -49,7 +49,7 @@ dod_evidence:
       - check_type: test_passes
         check_value: >-
           uv run --frozen pytest tests/unit/models/lane_work/test_lane_work_models.py -q -n 0 --reruns
-          0 -k test_event_enum_holds_the_29_kinds
+          0 -k test_event_enum_holds_the_30_kinds
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn26699-terminal-kind-fields
     description: "AC2: bound by tests/unit/models/lane_work/test_lane_work_models.py -k terminal_kind_fields"
