@@ -1,0 +1,26 @@
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-26725"
+title: "fix(OMN-26725): receipt-gate dod-verify declares DOD_VERIFY_START_BUDGET_S=540"
+summary: >
+  The receipt-gate dod-verify job declares the start-command budget the pinned verifier requires.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+evidence_requirements:
+  - kind: "tests"
+    description: "receipt-gate budget test passes"
+    command: "uv run pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py -q"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: "dod-budget-declared"
+    description: "dod-verify job env declares DOD_VERIFY_START_BUDGET_S 540"
+    source: "manual"
+    checks:
+      - check_type: "command"
+        check_value: "uv run pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py -q"
+      - check_type: "command"
+        check_value: "grep -c START_BUDGET_S .github/workflows/receipt-gate.yml"
