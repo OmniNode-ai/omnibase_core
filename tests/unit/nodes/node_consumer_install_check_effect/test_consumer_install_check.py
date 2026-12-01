@@ -380,6 +380,22 @@ def test_ac2_the_probe_names_import_line_and_missing_module(tmp_path: Path) -> N
     assert failure["group"] == "onex.nodes" and failure["name"] == "node_create_ticket"
 
 
+def test_the_probe_skips_the_help_text_group_and_still_loads_real_entry_points(
+    tmp_path: Path,
+) -> None:
+    """``onex.cli.help`` values are help text (OMN-26615), not import references."""
+    site = _replay_site(tmp_path, candidate_has_module=True)
+    entry_points = site / "market_dist-1.0.dist-info" / "entry_points.txt"
+    entry_points.write_text(
+        entry_points.read_text(encoding="utf-8")
+        + "\n[onex.cli.help]\nlab = Lab commands, as plain help text\n",
+        encoding="utf-8",
+    )
+    result = _run_probe(site, "market-dist", tmp_path / "probe.json")
+    assert result["failures"] == []
+    assert result["entry_points"] == 1 and result["imported"] == 1
+
+
 def test_ac2_the_probe_names_a_removed_symbol_of_a_module_that_remains(
     tmp_path: Path,
 ) -> None:

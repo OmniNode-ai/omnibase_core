@@ -80,12 +80,17 @@ def _import_statement(error: BaseException, fallback: str) -> tuple[str, list[st
     )
 
 
+# ``onex.cli.help`` entry values are one-line help text, not import references
+# (OMN-26615), so loading them can only fail; they are metadata, not code.
+_METADATA_ONLY_GROUPS = frozenset({"onex.cli.help"})
+
+
 def probe(distribution: str, groups: tuple[str, ...]) -> dict[str, object]:
     """Load every entry point of the distribution and describe each failure."""
     entry_points = [
         ep
         for ep in importlib.metadata.distribution(distribution).entry_points
-        if not groups or ep.group in groups
+        if ep.group not in _METADATA_ONLY_GROUPS and (not groups or ep.group in groups)
     ]
     failures: list[dict[str, object]] = []
     imported = 0

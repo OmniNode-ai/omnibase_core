@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-26715"
+title: "A runtime integration branch carries every open launch change, builds one image, and runs on the
+  stability lane for testing"
+summary: "The omnibase_core integration branch for the launch build is kept current with dev, so the one
+  runtime image pins core to a branch that holds dev."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26715-core-integration-current
+    statement: "The core integration branch holds every commit of origin/dev."
+    acceptance:
+      - id: AC1
+        statement: "AC1: an integration branch exists in each of the three repositories off current dev,
+          holding every in-scope pull request head that merges cleanly or with a recorded conflict resolution;
+          each pull request left out is named with its reason -- falsifier: a listing of the branch's
+          merge commits matches the in-scope list minus the named exclusions"
+      - id: AC2
+        statement: "AC2: one runtime image is built from those branches (infra with the marketplace layer,
+          core pinned to the core integration branch) and answers /health within 5 minutes in an isolated
+          run on a lab host -- falsifier: the isolated run's /health reading with its time from start"
+      - id: AC3
+        statement: "AC3: the image runs on the stability lane through its declared deploy path with the
+          previous stability image recorded as the rollback target, and one delegation end to end through
+          the stability gateway returns a receipt naming the answering model -- falsifier: the stability
+          runtime's image digest equals the built one and the receipt reading; a failed health check rolls
+          back to the recorded image"
+evidence_requirements:
+  - kind: manual
+    description: Dev is an ancestor of the integration head.
+    command: git merge-base --is-ancestor d1821601ec86 HEAD
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26715-core-dev-ancestor
+    description: "AC1: dev commit d1821601ec86 is an ancestor of the core integration head."
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: command
+        check_value: git merge-base --is-ancestor d1821601ec86 HEAD
+        cwd: .
+  - id: dod-omn26715-consumer-probe-skips-help-group
+    description: "AC1: the consumer-install probe skips onex.cli.help help-text entries."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/nodes/node_consumer_install_check_effect -q -n 0
+        cwd: .
+  - id: dod-omn26715-advisory-gate-folded
+    description: "AC1: the advisory-job-gate caller is a ci.yml job and the pull-request workflow ratchet
+      passes with its waiver closed."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/validation/test_pull_request_workflow_ratchet.py -q -n 0
+        cwd: .
+  - id: dod-omn26715-l4-producers-any-base
+    description: "AC1: the asserted L4 producers (DB ownership twin, repo-evidence) fire for a pull request
+      on any base branch."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_l4_producers_fire_on_every_base_omn26715.py tests/ci/test_repo_evidence_caller_omn20074.py
+          -q -n 0
+        cwd: .
+  - id: dod-omn26715-ac1-hosted-tests
+    description: "AC1: hosted run of the L4 producer and repo-evidence caller tests."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_l4_producers_fire_on_every_base_omn26715.py tests/ci/test_repo_evidence_caller_omn20074.py
+          -q -o addopts=''
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26715-ac2-image-health-local
+    description: "AC2: the isolated run of the built image answers /health; only the local Done gate reads
+      the lab host."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: test -n "$OMN26715_ISOLATED_HEALTH_URL" && curl -fsS --max-time 300 "$OMN26715_ISOLATED_HEALTH_URL/health"
+        cwd: .
+  - id: dod-omn26715-ac3-stability-digest-local
+    description: "AC3: the stability runtime's image digest equals the built image digest; only the local
+      Done gate reads the stability lane."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: test -n "$OMN26715_BUILT_IMAGE_DIGEST" && test "$OMN26715_STABILITY_IMAGE_DIGEST"
+          = "$OMN26715_BUILT_IMAGE_DIGEST"
+        cwd: .
+  - id: dod-omn26715-ac2-ac3-declared-hosted-readback
+    description: "Hosted readback of this contract at the PR head: AC2 and AC3 are declared and each is
+      paired with a local_done_gate proof. The test file does not exist at the merge base, so this fails
+      there."
+    source: manual
+    binds_ac:
+      - AC2
+      - AC3
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_ticket_contract_ac2_ac3_omn26715.py -q -o addopts=''
+        cwd: ${OMNI_HOME}/omnibase_core
