@@ -30,7 +30,9 @@ def test_caller_workflow_shape() -> None:
     assert set(trigger) == {"branches", "types"}, (
         "caller trigger must declare only branches and activity types"
     )
-    assert trigger["branches"] == ["dev", "main"], "caller must target dev and main"
+    assert trigger["branches"] == ["dev", "main", "integration/**"], (
+        "caller must target dev, main and integration branches"
+    )
     assert trigger["types"] == [
         "opened",
         "synchronize",

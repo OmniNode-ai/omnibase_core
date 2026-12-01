@@ -155,6 +155,10 @@ def _assert_preserved(text: str) -> None:
     ).split("receipt-gate.yml", 1)[1]
     text = text.replace(DEV_MERGE_TAG_USES_TAIL, base_uses_tail)
     text = text.replace(VERIFIER_TAG_LINE, BASE_VERIFIER_VERSION_LINE)
+    # OMN-26715 added the integration base to the trigger; restore the base line.
+    text = text.replace(
+        'branches: [dev, main, "integration/**"]', "branches: [dev, main]"
+    )
     for current, base_text in VERIFIER_PIN_COMMENT_RESTORES:
         text = text.replace(current, base_text)
     header_start = BASE_CALLER.index("# Why pull_request_target:")
