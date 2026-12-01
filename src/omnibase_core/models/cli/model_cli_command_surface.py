@@ -16,7 +16,8 @@ INTERNAL: hidden from the default view, listed and resolvable with the operator
 switch on. Fail closed, so a customer never sees a group nobody classified.
 
 Seeded from the operator's customer-command-list proposal of 2026-11-23: 14
-customer groups (17 since OMN-25070 added login, logout and settings), 33 internal groups, and 16 unclear groups that are INTERNAL only
+customer groups (18 since OMN-25070 added login, logout and settings and OMN-26782
+added tenant), 33 internal groups, and 16 unclear groups that are INTERNAL only
 because the operator has not decided them yet (see
 :data:`UNCLEAR_PENDING_OPERATOR_DECISION`). The mechanism does not decide the
 list; changing a group's surface is a one-line edit to the table below.
@@ -93,6 +94,9 @@ _CUSTOMER_GROUPS: list[str] = [
     "local",
     "dashboard",
     "secret",
+    # OMN-26782: omnimarket's tenant group (create a tenant, mint and revoke gateway
+    # keys). Undeclared it was INTERNAL and answered "No such command 'tenant'".
+    "tenant",
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -147,7 +151,7 @@ CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
 }
 
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 17
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 18
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 16, undecided
     **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
 }

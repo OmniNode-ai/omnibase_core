@@ -62,6 +62,7 @@ CUSTOMER_14 = frozenset(
         "local",
         "dashboard",
         "secret",
+        "tenant",  # OMN-26782: the gateway tenant and key command
     }
 )
 
@@ -335,10 +336,10 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 # --------------------------------------------------------------------------
 
 
-def test_command_surface_seed_customer_set_is_exactly_the_proposals_14() -> None:
+def test_command_surface_seed_customer_set_is_the_proposals_14_plus_tenant() -> None:
     assert _surface().customer_command_names() == CUSTOMER_14
-    # The proposal's 14 plus login, logout and settings (OMN-25070).
-    assert len(CUSTOMER_14) == 17
+    # The proposal's 14, tenant (OMN-26782), and login, logout and settings (OMN-25070).
+    assert len(CUSTOMER_14) == 18
 
 
 def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides() -> (
@@ -351,10 +352,10 @@ def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides
     assert not UNCLEAR_16 & surface.customer_command_names()
 
 
-def test_command_surface_seed_declares_all_63_groups_of_the_clean_install() -> None:
+def test_command_surface_seed_declares_all_64_groups_of_the_clean_install() -> None:
     surface = _surface()
-    # 63 from the clean install plus login, logout and settings (OMN-25070).
-    assert len(surface.CLI_COMMAND_SURFACES) == 66
+    # 63 from the clean install, tenant, and login, logout and settings (OMN-25070).
+    assert len(surface.CLI_COMMAND_SURFACES) == 67
     assert len(surface.internal_command_names()) == 49  # 33 internal + 16 unclear
 
 
@@ -364,3 +365,41 @@ def test_command_surface_seed_setup_is_internal_so_a_customer_listing_lacks_it(
     surface = _surface()
     assert surface.declared_surface("setup") is surface.EnumCliCommandSurface.INTERNAL
     assert "setup" not in _listed(cli)
+
+
+# --------------------------------------------------------------------------
+# command_surface_tenant (OMN-26782)
+# --------------------------------------------------------------------------
+
+
+@click.group("tenant")
+def _tenant_probe_group() -> None:
+    """Create a tenant and mint its gateway keys."""
+
+
+def test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_help(
+    switch_off: None,
+) -> None:
+    """A declared `tenant` onex.cli group resolves and `onex tenant --help` answers.
+
+    omnimarket advertises `tenant` in onex.cli; before it was declared CUSTOMER the
+    default view answered "No such command 'tenant'".
+    """
+    from click.testing import CliRunner
+
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands=_LAZY_BUILTIN_COMMANDS)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(
+            "omnibase_core.cli.cli_commands._load_extension_command",
+            lambda _ep: _tenant_probe_group,
+        )
+        from importlib.metadata import EntryPoint
+
+        register_lazy_cli_extensions(
+            probe,
+            [EntryPoint("tenant", "x.y:tenant_group", _CLI_EXTENSION_GROUP)],
+        )
+        assert "tenant" in _listed(probe)
+        result = CliRunner().invoke(probe, ["tenant", "--help"])
+    assert result.exit_code == 0, result.output
+    assert "gateway keys" in result.output
