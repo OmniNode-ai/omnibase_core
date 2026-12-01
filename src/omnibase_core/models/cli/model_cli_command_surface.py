@@ -88,6 +88,9 @@ _CUSTOMER_GROUPS: list[str] = [
     "local",
     "dashboard",
     "secret",
+    # OMN-26782: omnimarket's tenant group (create a tenant, mint and revoke gateway
+    # keys). Undeclared it was INTERNAL and answered "No such command 'tenant'".
+    "tenant",
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -133,7 +136,7 @@ _INTERNAL_GROUPS: list[str] = [
 ]
 
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 14
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 15
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 16, undecided
     **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
 }
