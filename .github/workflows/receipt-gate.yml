@@ -145,6 +145,10 @@ jobs:
     env:
       ACTIONS_CACHE_URL: ""
       ACTIONS_RUNTIME_URL: ""
+      # The omnimarket verifier refuses a hosted run with no declared start
+      # budget (no code default); declared here, below its 600 s dispatch
+      # deadline, so a caller can move verifier-tag past 2026-11-26.
+      DOD_VERIFY_START_BUDGET_S: "540"
     permissions:
       contents: read
       pull-requests: read
