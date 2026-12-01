@@ -50,3 +50,25 @@ def test_ac2_and_ac3_each_have_a_local_done_gate_proof() -> None:
     }
     assert "dod-omn26715-ac2-image-health-local" in local_ids
     assert "dod-omn26715-ac3-stability-digest-local" in local_ids
+
+
+def test_dod_verify_producer_fires_for_the_integration_base() -> None:
+    """The gate that reads AC2/AC3 evidence must fire on an integration-branch base.
+
+    The producer filtered ``pull_request`` to ``dev``/``main`` before this
+    change, so a pull request into an integration branch never got the
+    readback; this assertion fails at the merge base.
+    """
+    workflow = (
+        Path(__file__).resolve().parents[2]
+        / ".github"
+        / "workflows"
+        / "call-repo-evidence-gate.yml"
+    )
+    data = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+    # PyYAML 1.1 resolves the bare `on:` key to the boolean True.
+    triggers = data.get("on", data.get(True))
+    assert isinstance(triggers, dict)
+    pull_request = triggers["pull_request"]
+    assert "branches" not in (pull_request or {})
+    assert "branches-ignore" not in (pull_request or {})
