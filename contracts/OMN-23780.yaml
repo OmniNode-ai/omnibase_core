@@ -8,6 +8,14 @@ summary: "The second ticket contract model, its validator, result type, input ty
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn23780-ac1-only-one-ticket-contract-model:
+      - label: AC1
+        criterion_hash: sha256:61351a898f6dabc7f98f5b4ba6ddd1027f592176503b3390156c57193cc7ba77
+        proposed_by: lane=dod-closeout-bind-2026-12-01T1145Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-12-01T1145Z-c2
+        accepted_at: '2026-12-01T12:18:00Z'
 requirements:
   - id: req-omn23780-one-ticket-contract-model
     statement: "ModelTicketContract is the only ticket contract model in core, and no file names a deleted
