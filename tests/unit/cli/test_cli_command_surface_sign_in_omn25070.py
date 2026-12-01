@@ -56,7 +56,7 @@ def test_control_an_internal_group_stays_hidden_without_the_switch(
     assert not command_is_visible("kafka", click.Context(click.Group()).meta)
 
 
-OPERATOR_SETTINGS = ("set", "get", "list", "bootstrap-file")
+OPERATOR_SETTINGS = ("set", "get", "list", "bootstrap-file", "seed")
 
 
 @pytest.mark.parametrize("name", OPERATOR_SETTINGS)

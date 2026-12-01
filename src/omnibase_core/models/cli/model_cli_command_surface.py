@@ -141,9 +141,9 @@ _INTERNAL_GROUPS: list[str] = [
 #: The group is CUSTOMER for its own no-subcommand view; these subcommands are
 #: operator-only: a customer's help never lists them, an operator lists them
 #: with the switch on. ``onex settings`` alone shows the signed-in account; its
-#: set, get, list and bootstrap-file manage the central settings store.
+#: set, get, list, bootstrap-file and seed manage the central settings store.
 OPERATOR_ONLY_SUBCOMMANDS: dict[str, frozenset[str]] = {
-    "settings": frozenset({"set", "get", "list", "bootstrap-file"}),
+    "settings": frozenset({"set", "get", "list", "bootstrap-file", "seed"}),
 }
 
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
