@@ -91,6 +91,10 @@ _CUSTOMER_GROUPS: list[str] = [
     # OMN-26782: omnimarket's tenant group (create a tenant, mint and revoke gateway
     # keys). Undeclared it was INTERNAL and answered "No such command 'tenant'".
     "tenant",
+    # OMN-20413: every repo's validate-spdx-headers pre-commit hook runs
+    # `python -m omnibase_core.cli.cli_commands spdx`; internal, it answered
+    # "No such command 'spdx'" and failed the hook in those repos.
+    "spdx",
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -98,7 +102,6 @@ _INTERNAL_GROUPS: list[str] = [
     "compliance",
     "composition-report",
     "db",
-    "spdx",
     "validate-shape",
     "scaffold-channel-adapter",
     "port-openclaw",

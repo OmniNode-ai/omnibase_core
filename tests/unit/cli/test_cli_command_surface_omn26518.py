@@ -59,6 +59,7 @@ CUSTOMER_14 = frozenset(
         "dashboard",
         "secret",
         "tenant",  # OMN-26782: the gateway tenant and key command
+        "spdx",  # OMN-20413: the validate-spdx-headers hook runs it in every repo
     }
 )
 
@@ -334,7 +335,7 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 
 def test_command_surface_seed_customer_set_is_the_proposals_14_plus_tenant() -> None:
     assert _surface().customer_command_names() == CUSTOMER_14
-    assert len(CUSTOMER_14) == 15
+    assert len(CUSTOMER_14) == 16
 
 
 def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides() -> (
@@ -350,7 +351,7 @@ def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides
 def test_command_surface_seed_declares_all_64_groups_of_the_clean_install() -> None:
     surface = _surface()
     assert len(surface.CLI_COMMAND_SURFACES) == 64
-    assert len(surface.internal_command_names()) == 49  # 33 internal + 16 unclear
+    assert len(surface.internal_command_names()) == 48  # 32 internal + 16 unclear
 
 
 def test_command_surface_seed_setup_is_internal_so_a_customer_listing_lacks_it(
@@ -397,3 +398,21 @@ def test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_hel
         result = CliRunner().invoke(probe, ["tenant", "--help"])
     assert result.exit_code == 0, result.output
     assert "gateway keys" in result.output
+
+
+# --------------------------------------------------------------------------
+# command_surface_spdx (OMN-20413)
+# --------------------------------------------------------------------------
+
+
+def test_command_surface_spdx_resolves_with_the_operator_switch_off(
+    switch_off: None,
+) -> None:
+    """`spdx` resolves in the default view: the hook runs it with no switch set."""
+    from click.testing import CliRunner
+
+    surface = _surface()
+    assert surface.declared_surface("spdx") is surface.EnumCliCommandSurface.CUSTOMER
+    result = CliRunner().invoke(cli, ["spdx", "--help"])
+    assert result.exit_code == 0, result.output
+    assert "validate" in result.output
