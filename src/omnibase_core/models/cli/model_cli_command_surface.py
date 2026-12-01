@@ -137,13 +137,13 @@ _INTERNAL_GROUPS: list[str] = [
     "trajectory-eval",
 ]
 
-#: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3).
-#: The group is CUSTOMER for its own no-subcommand view; these subcommands are
-#: operator-only: a customer's help never lists them, an operator lists them
-#: with the switch on. ``onex settings`` alone shows the signed-in account; its
-#: set, get, list, bootstrap-file and seed manage the central settings store.
-OPERATOR_ONLY_SUBCOMMANDS: dict[str, frozenset[str]] = {
-    "settings": frozenset({"set", "get", "list", "bootstrap-file", "seed"}),
+#: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3),
+#: each with the subcommands a customer may use. A listed group is CUSTOMER for
+#: its own no-subcommand view; any subcommand not allowed here, including one
+#: another package adds later, is operator-only. ``onex settings`` alone shows
+#: the signed-in account, and all its subcommands manage the central store.
+CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
+    "settings": frozenset(),
 }
 
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
@@ -207,15 +207,11 @@ def command_is_visible(
     return declared_surface(command_name) is _C or operator_switch_on()
 
 
-def operator_only_subcommands(group_name: str) -> frozenset[str]:
-    """The subcommands of ``group_name`` a customer is never shown."""
-    return OPERATOR_ONLY_SUBCOMMANDS.get(group_name, frozenset())
-
-
 def subcommand_is_visible(group_name: str, subcommand_name: str) -> bool:
-    """Whether a group's help lists this subcommand: an operator-only one only
-    with the operator switch on, every other one always."""
-    if subcommand_name not in operator_only_subcommands(group_name):
+    """Whether a group's help lists this subcommand: in a group that carries
+    operator commands only an allowed one, unless the operator switch is on."""
+    allowed = CUSTOMER_SUBCOMMANDS.get(group_name)
+    if allowed is None or subcommand_name in allowed:
         return True
     return operator_switch_on()
 
@@ -234,7 +230,7 @@ def customer_view(
     """
     if command is None or not isinstance(command, click.Group):
         return command
-    if not operator_only_subcommands(group_name) or operator_switch_on():
+    if group_name not in CUSTOMER_SUBCOMMANDS or operator_switch_on():
         return command
     view = copy.copy(command)
     view.commands = {
@@ -290,10 +286,10 @@ def reply_to_hidden_command(
 
 
 __all__ = [
+    "CUSTOMER_SUBCOMMANDS",
     "bare_onex_meta_key",
     "CLI_COMMAND_SURFACES",
     "EnumCliCommandSurface",
-    "OPERATOR_ONLY_SUBCOMMANDS",
     "OPERATOR_SWITCH_ENV",
     "UNCLEAR_PENDING_OPERATOR_DECISION",
     "command_is_visible",
@@ -301,7 +297,6 @@ __all__ = [
     "customer_command_names",
     "declared_surface",
     "internal_command_names",
-    "operator_only_subcommands",
     "operator_switch_on",
     "reply_to_hidden_command",
     "subcommand_is_visible",

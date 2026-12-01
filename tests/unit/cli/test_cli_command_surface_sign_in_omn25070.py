@@ -9,8 +9,10 @@ resolve without the operator switch.
 
 ``settings`` is CUSTOMER only for its no-subcommand view, the account view
 (OMN-25070 amendment 3): omnimarket's ``settings`` group also carries the
-operator commands ``set``, ``get``, ``list`` and ``bootstrap-file``, which a
-customer is never shown; an operator still lists them with the switch on.
+operator commands, which a customer is never shown; an operator still lists them
+with the switch on. A subcommand added later is hidden from customers too, until
+it is allowed by name: ``seed`` was added by another repository and a list of
+hidden names did not know it.
 """
 
 from __future__ import annotations
@@ -22,11 +24,11 @@ from click.testing import CliRunner
 from omnibase_core.cli.cli_commands import _LazyCoreCommandGroup
 from omnibase_core.enums.enum_cli_command_surface import EnumCliCommandSurface
 from omnibase_core.models.cli.model_cli_command_surface import (
+    CUSTOMER_SUBCOMMANDS,
     OPERATOR_SWITCH_ENV,
     command_is_visible,
     customer_command_names,
     declared_surface,
-    operator_only_subcommands,
     subcommand_is_visible,
 )
 
@@ -56,7 +58,8 @@ def test_control_an_internal_group_stays_hidden_without_the_switch(
     assert not command_is_visible("kafka", click.Context(click.Group()).meta)
 
 
-OPERATOR_SETTINGS = ("set", "get", "list", "bootstrap-file", "seed")
+# "added-later" stands for a subcommand core has never heard of.
+OPERATOR_SETTINGS = ("set", "get", "list", "bootstrap-file", "seed", "added-later")
 
 
 @pytest.mark.parametrize("name", OPERATOR_SETTINGS)
@@ -64,7 +67,6 @@ def test_settings_operator_subcommands_are_hidden_from_a_customer(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv(OPERATOR_SWITCH_ENV, raising=False)
-    assert name in operator_only_subcommands("settings")
     assert not subcommand_is_visible("settings", name)
 
 
@@ -80,13 +82,13 @@ def test_control_a_subcommand_of_a_group_with_no_operator_list_stays_visible(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv(OPERATOR_SWITCH_ENV, raising=False)
-    assert operator_only_subcommands("delegation") == frozenset()
+    assert "delegation" not in CUSTOMER_SUBCOMMANDS
     assert subcommand_is_visible("delegation", "status")
 
 
 def _root_with_settings() -> _LazyCoreCommandGroup:
     """A root group holding a settings group shaped like omnimarket's: an account
-    view when run alone, and the four operator subcommands."""
+    view when run alone, and the operator subcommands."""
 
     @click.group("settings", invoke_without_command=True)
     @click.pass_context
