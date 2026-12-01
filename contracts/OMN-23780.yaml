@@ -71,3 +71,15 @@ dod_evidence:
         check_value: "uv run pytest tests/unit/test_ticket_model_inventory.py tests/unit/models/ticket/test_model_ticket_contract_standard_form.py
           -q --no-cov -o addopts='' -n 0"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn23780-ac1-pr2404-inventory-selector
+    description: "this pull request's own AC1 evidence: the inventory selector for the only ticket contract
+      model passes at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/test_ticket_model_inventory.py -q --no-cov -o addopts=''
+          -n 0 -k only_one_ticket_contract_model"
+        cwd: ${OMNI_HOME}/omnibase_core
