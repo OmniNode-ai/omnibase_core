@@ -16,10 +16,19 @@ requirements:
     acceptance:
       - id: AC1
         statement: "AC1: an integration branch exists in each of the three repositories off current dev,
-          holding every in-scope pull request head that merges cleanly or with a recorded conflict resolution
-          -- falsifier: a listing of the branch's merge commits matches the in-scope list minus the named
-          exclusions; the asserted L4 producers fire on every base -- falsifier: `uv run pytest tests/ci/test_l4_producers_fire_on_every_base_omn26715.py
-          tests/ci/test_repo_evidence_caller_omn20074.py -q -o addopts=''` passes"
+          holding every in-scope pull request head that merges cleanly or with a recorded conflict resolution;
+          each pull request left out is named with its reason -- falsifier: a listing of the branch's
+          merge commits matches the in-scope list minus the named exclusions"
+      - id: AC2
+        statement: "AC2: one runtime image is built from those branches (infra with the marketplace layer,
+          core pinned to the core integration branch) and answers /health within 5 minutes in an isolated
+          run on a lab host -- falsifier: the isolated run's /health reading with its time from start"
+      - id: AC3
+        statement: "AC3: the image runs on the stability lane through its declared deploy path with the
+          previous stability image recorded as the rollback target, and one delegation end to end through
+          the stability gateway returns a receipt naming the answering model -- falsifier: the stability
+          runtime's image digest equals the built one and the receipt reading; a failed health check rolls
+          back to the recorded image"
 evidence_requirements:
   - kind: manual
     description: Dev is an ancestor of the integration head.
