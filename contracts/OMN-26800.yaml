@@ -1,0 +1,46 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26800
+title: "A node result that declares a failure topic is published on it by default, with no environment
+  switch"
+summary: >
+  The RuntimeLocal adapter routed a result to the topic its class maps to in the contract's published_events
+  only when ONEX_MULTI_EVENT_PUBLISH_SEAM=1; by default a failing result was published on the success
+  topic. The environment switch and the adapter's multi_event_seam_enabled parameter are removed, so the
+  routing is unconditional. This change binds AC1 of the ticket (the omnibase_core regression test) and
+  does not bind AC2 to AC5, which name the consumer list, the omnibase_infra read, the lab proof and the
+  live dev reading.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26800-failure-topic-default
+    statement: "A failing result lands only on its declared failure topic by default."
+    acceptance:
+      - id: "AC1"
+        statement: "AC1: a failing result lands only on the failure topic with the request's correlation
+          id, with ONEX_MULTI_EVENT_PUBLISH_SEAM unset, 0 or 1. -- falsifier: uv run pytest -k failure_topic_default
+          in omnibase_core fails at the pre-fix head and passes at the fix head"
+evidence_requirements:
+  - kind: tests
+    description: "The failure_topic_default regression test passes"
+    command: "uv run pytest tests/unit/runtime/test_runtime_local_adapter_failure_topic_default.py -q
+      -p no:cacheprovider --no-cov"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26800-failure-topic-default
+    description: >
+      Hermetic check: a failing acme CI status result, built from the recorded example run fixture, is
+      published only on its declared failure topic with the request's correlation id whether the seam
+      variable is unset, 0 or 1.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/runtime/test_runtime_local_adapter_failure_topic_default.py
+          -q"
+        cwd: "."
+    binds_ac:
+      - AC1
