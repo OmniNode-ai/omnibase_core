@@ -3,6 +3,21 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.83 (2026-12-01)
+
+### Release
+- Cut omnibase-core from dev at 0.47.83 by the scheduled release train.
+- 6 release-relevant commit(s) merged since v0.47.82.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.82
+- : Declare onex.cli tenant group as CUSTOMER (#2401)
+- : pin the git describe abbreviation to the length the locks carry (#2398)
+- feat: a node announcement carries its contract's mcp block (#2385)
+- : retire advisory-job-gate.yml, fold the caller into ci.yml (#2394)
+- fix: accept sha256: prefix in criterion_hash validation (#2391)
+- feat: ModelDodReceipt carries host, known_good and known_bad (#2387)
+
 ## v0.47.82 (2026-11-29)
 
 ### Release

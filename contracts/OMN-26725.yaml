@@ -1,0 +1,40 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-26725
+title: 'fix(OMN-26725): receipt-gate dod-verify declares DOD_VERIFY_START_BUDGET_S=540'
+summary: The receipt-gate dod-verify job declares the start-command budget the pinned verifier requires.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26725-start-budget
+    statement: The dod-verify job declares the start-command budget the pinned verifier requires.
+    acceptance:
+      - id: AC1
+        statement: >-
+          AC1: the receipt-gate dod-verify job env declares DOD_VERIFY_START_BUDGET_S as 540 -- falsifier:
+          uv run pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py -k declares_start_command_budget
+          fails at the merge base and passes on the change
+evidence_requirements:
+  - kind: tests
+    description: The receipt-gate budget test.
+    command: >-
+      uv run --locked pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py -q -n 0 --reruns
+      0
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn26725-ac1-start-budget-declared
+    description: 'AC1: the dod-verify job env declares DOD_VERIFY_START_BUDGET_S 540.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: command
+        check_value: >-
+          uv run --locked pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py::test_dod_verify_job_declares_start_command_budget
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core

@@ -124,6 +124,3 @@ entries:
   - path: src/omnibase_core/overlays/contract_env_ref.py
     rule: substrate-env-silent-fallback
     text: sha256:36da64be822bda0de5dc9ca6c552c02a7677f84251a27a12500a2b92bbefbd26
-  - path: src/omnibase_core/runtime/runtime_local_adapter.py
-    rule: substrate-env-silent-fallback
-    text: sha256:bb7206dc801c59aa220d32747778f44b0ea11a3e7b64236c0dbde2880c2c2648

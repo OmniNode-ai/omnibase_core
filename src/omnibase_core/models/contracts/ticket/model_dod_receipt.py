@@ -442,6 +442,41 @@ class ModelDodReceipt(BaseModel):
         ),
     )
 
+    host: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description=(
+            "Lab proof (OMN-19998): the lab host the probe ran on, e.g. 'h053'. "
+            "None on receipts that name no host; a Lab proof record requires it."
+        ),
+    )
+    known_good: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=1000,
+        description=(
+            "Lab proof (OMN-19998): the known-good answer the check passed on, "
+            "one line. None on receipts that carry no grader or check proof."
+        ),
+    )
+    known_bad: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=1000,
+        description=(
+            "Lab proof (OMN-19998): the known-bad answer the check failed on, "
+            "one line. None on receipts that carry no grader or check proof."
+        ),
+    )
+
+    @field_validator("host", "known_good", "known_bad")
+    @classmethod
+    def _validate_lab_proof_line(cls, v: str | None) -> str | None:
+        if v is not None and (v != v.strip() or "\n" in v or "\r" in v):
+            raise ValueError("must be one line with no surrounding whitespace")
+        return v
+
     @field_validator("branch")
     @classmethod
     def _validate_branch(cls, v: str | None) -> str | None:
