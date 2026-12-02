@@ -73,7 +73,7 @@ DECIDED_CUSTOMER_6 = frozenset(
     {"setup", "tui", "models", "delegation", "plugins", "stack"}
 )
 
-CUSTOMER_24 = CUSTOMER_18 | DECIDED_CUSTOMER_6
+CUSTOMER_25 = CUSTOMER_18 | DECIDED_CUSTOMER_6 | {"update"}
 
 UNCLEAR_11 = frozenset(
     {
@@ -184,8 +184,8 @@ def test_command_surface_default_customer_list_commands_hides_internal_groups(
 ) -> None:
     listed = set(_listed(cli))
     assert listed, "the default view must not be empty"
-    assert listed <= CUSTOMER_24, (
-        f"internal groups in the default view: {listed - CUSTOMER_24}"
+    assert listed <= CUSTOMER_25, (
+        f"internal groups in the default view: {listed - CUSTOMER_25}"
     )
     # the core-registered customer groups are all present
     assert {"validate", "info", "health", "doctor", "init", "new"} <= listed
@@ -212,8 +212,8 @@ def test_command_surface_default_customer_shell_completion_lists_only_customer_g
     completer = ShellComplete(cli, {}, "onex", "_ONEX_COMPLETE")
     names = {item.value for item in completer.get_completions([], "")}
     assert names, "completion must offer the customer groups"
-    assert names <= CUSTOMER_24, (
-        f"internal groups offered by completion: {names - CUSTOMER_24}"
+    assert names <= CUSTOMER_25, (
+        f"internal groups offered by completion: {names - CUSTOMER_25}"
     )
 
 
@@ -291,7 +291,7 @@ def test_command_surface_operator_switch_off_values_keep_the_default_view(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv(SWITCH, value)
-    assert set(_listed(cli)) <= CUSTOMER_24
+    assert set(_listed(cli)) <= CUSTOMER_25
 
 
 # --------------------------------------------------------------------------
@@ -339,9 +339,9 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 
 
 def test_command_surface_seed_customer_set_includes_all_classified_groups() -> None:
-    assert _surface().customer_command_names() == CUSTOMER_24
+    assert _surface().customer_command_names() == CUSTOMER_25
     assert len(CUSTOMER_18) == 18
-    assert len(CUSTOMER_24) == 24
+    assert len(CUSTOMER_25) == 25
 
 
 @pytest.mark.parametrize("name", sorted(DECIDED_CUSTOMER_6))
@@ -376,7 +376,7 @@ def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides
 def test_command_surface_seed_declares_all_classified_groups() -> None:
     surface = _surface()
     assert (
-        len(surface.CLI_COMMAND_SURFACES) == 68
+        len(surface.CLI_COMMAND_SURFACES) == 69
     )  # 63 seeded, stack, sign-in groups, and tenant
     assert len(surface.internal_command_names()) == 44  # 33 internal + 11 unclear
 
@@ -413,3 +413,24 @@ def test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_hel
         result = CliRunner().invoke(probe, ["tenant", "--help"])
     assert result.exit_code == 0, result.output
     assert "gateway keys" in result.output
+
+
+def test_command_surface_customer_can_invoke_update(
+    switch_off: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @click.command("update")
+    def update() -> None:
+        click.echo("Updating onex")
+
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands={})
+    register_lazy_cli_extensions(
+        probe, [EntryPoint("update", "omnimarket.update:command", _CLI_EXTENSION_GROUP)]
+    )
+    monkeypatch.setattr(
+        "omnibase_core.cli.cli_commands._load_extension_command",
+        lambda _entry_point: update,
+    )
+    result = CliRunner().invoke(probe, ["update"])
+    assert result.exit_code == 0, result.output
+    assert "Updating onex" in result.output
+    assert "update" in _listed(probe)

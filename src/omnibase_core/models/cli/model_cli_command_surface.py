@@ -16,8 +16,8 @@ INTERNAL: hidden from the default view, listed and resolvable with the operator
 switch on. Fail closed, so a customer never sees a group nobody classified.
 
 The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
-commands (OMN-25070), tenant (OMN-26782), and setup, tui, models,
-delegation, plugins and stack (OMN-26615) bring the customer total to 24.
+commands and update (OMN-25070), tenant (OMN-26782), and setup, tui, models,
+delegation, plugins and stack (OMN-26615) bring the customer total to 25.
 The 33 internal and 11 undecided groups are INTERNAL, including every
 group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
@@ -98,6 +98,7 @@ _CUSTOMER_GROUPS: list[str] = [
     "delegation",
     "plugins",
     "stack",
+    "update",
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -152,7 +153,7 @@ CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
 }
 
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 24
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 25
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 11, undecided
     **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
 }
