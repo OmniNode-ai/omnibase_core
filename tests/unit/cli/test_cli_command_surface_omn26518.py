@@ -53,6 +53,10 @@ CUSTOMER_14 = frozenset(
         "delegate",
         "node",
         "skill",
+        # OMN-25070: a person's sign-in, added after the seed.
+        "login",
+        "logout",
+        "settings",
         "metering",
         "cloud",
         "local",
@@ -334,7 +338,8 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 
 def test_command_surface_seed_customer_set_is_the_proposals_14_plus_tenant() -> None:
     assert _surface().customer_command_names() == CUSTOMER_14
-    assert len(CUSTOMER_14) == 15
+    # The proposal's 14, tenant (OMN-26782), and login, logout and settings (OMN-25070).
+    assert len(CUSTOMER_14) == 18
 
 
 def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides() -> (
@@ -349,7 +354,8 @@ def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides
 
 def test_command_surface_seed_declares_all_64_groups_of_the_clean_install() -> None:
     surface = _surface()
-    assert len(surface.CLI_COMMAND_SURFACES) == 64
+    # 63 from the clean install, tenant, and login, logout and settings (OMN-25070).
+    assert len(surface.CLI_COMMAND_SURFACES) == 67
     assert len(surface.internal_command_names()) == 49  # 33 internal + 16 unclear
 
 
