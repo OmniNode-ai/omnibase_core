@@ -122,7 +122,6 @@ def _adapter(
         bus=cast(ProtocolLocalRuntimeBus, bus),
         on_error=on_error,
         published_events=published_events,
-        multi_event_seam_enabled=True,
     )
 
 

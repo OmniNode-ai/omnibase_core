@@ -1,0 +1,12 @@
+{
+  "source": "OMN-26800 ticket evidence: adapter-guide/example-proof.md steps 12 to 15 (acme CI status node, omnibase-core 0.47.83); reconstructed from the ticket text, the scratchpad proof file was not readable from the lane host",
+  "correlation_id": "6f1c1e0e-5a53-4d9c-9a57-0c7d1c5e2b11",
+  "success_topic": "onex.evt.acme.ci-status-read-completed.v1",
+  "failure_topic": "onex.evt.acme.ci-status-read-failed.v1",
+  "published_events": {
+    "AcmeCiStatusRead": "onex.evt.acme.ci-status-read-completed.v1",
+    "AcmeCiStatusReadFailed": "onex.evt.acme.ci-status-read-failed.v1"
+  },
+  "input": {"repo": "acme/widgets", "ref": "main"},
+  "failing_result": {"status": "failure", "reason": "ci provider returned 503"}
+}
