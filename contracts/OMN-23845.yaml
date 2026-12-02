@@ -10,6 +10,14 @@ summary: After a successful release a report-only step, last in the release job,
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn23845-ac1-report-module:
+      - label: AC1
+        criterion_hash: sha256:3e5df259f81f7c00b680fc41994e0edee7479e4ada3415945293b5d62326778c
+        proposed_by: lane=dod-closeout-bind-2026-12-01T1545Z-c1
+        accepted_by: lane=dod-closeout-accept-2026-12-01T1545Z-c1
+        accepted_at: '2026-12-01T16:17:20Z'
 requirements:
   - id: req-omn23845-release-consistency-report
     statement: After a successful release, the tag, the package metadata and the files PyPI serves are
@@ -88,3 +96,15 @@ dod_evidence:
         check_value: uv run pytest tests/unit/validation/test_release_workflow_shape.py -q -k "only_after_a_successful_release
           or reports_agree"
         cwd: .
+  - id: dod-omn23845-ac1-pr2405-report-module
+    description: "this pull request's own AC1 evidence: the release consistency report module tests pass
+      at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_release_consistency_report.py -q --no-cov
+          -o addopts='' -n 0"
+        cwd: ${OMNI_HOME}/omnibase_core

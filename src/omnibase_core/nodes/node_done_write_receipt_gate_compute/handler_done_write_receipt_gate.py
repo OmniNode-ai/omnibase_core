@@ -701,6 +701,8 @@ def pinned_criterion_hashes(verdict: dict[str, object]) -> dict[str, tuple[str, 
                 continue
             slot = pinned.setdefault(label, [])
             value = str(digest or "").strip().lower()
+            # OMN-26783: a pin may read `sha256:<64hex>`; compare on the bare digest.
+            value = value.removeprefix("sha256:")
             if value and value not in slot:
                 slot.append(value)
     return {label: tuple(digests) for label, digests in pinned.items()}

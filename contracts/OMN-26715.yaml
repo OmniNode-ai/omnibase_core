@@ -117,3 +117,12 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_ticket_contract_ac2_ac3_omn26715.py -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26715-core-dev-6e26735c0-ancestor
+    description: "AC1: dev commit 6e26735c0 (release 0.47.84) is an ancestor of the core integration head."
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: command
+        check_value: git merge-base --is-ancestor 6e26735c0 HEAD
+        cwd: .

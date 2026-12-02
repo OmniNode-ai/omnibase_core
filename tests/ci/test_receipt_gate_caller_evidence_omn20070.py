@@ -90,7 +90,12 @@ def test_jobs_run_without_conditions_and_preserve_caller_verification() -> None:
     )
     # OMN-17427: a caller contract with hundreds of bound checks needs 60 minutes.
     assert caller["timeout-minutes"] == 60
-    assert caller["env"] == {"ACTIONS_CACHE_URL": "", "ACTIONS_RUNTIME_URL": ""}
+    # OMN-26725: the start budget keeps dod-verify from refusing a PR that did nothing wrong.
+    assert caller["env"] == {
+        "ACTIONS_CACHE_URL": "",
+        "ACTIONS_RUNTIME_URL": "",
+        "DOD_VERIFY_START_BUDGET_S": "540",
+    }
     assert caller["permissions"] == {"contents": "read", "pull-requests": "read"}
 
 

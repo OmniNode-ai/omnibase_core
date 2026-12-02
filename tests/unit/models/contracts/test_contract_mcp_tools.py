@@ -224,3 +224,12 @@ def test_schema_refuses_unknown_keys(seed: str) -> None:
     target["retries"] = 3
     with pytest.raises(SchemaValidationError):
         _schema_validator().validate(data)
+
+
+def test_two_entry_fixture_validates_and_keeps_entries_distinct() -> None:
+    """AC1: the two-entry fixture validates and its entries stay two separate tools."""
+    contract = McpContract.model_validate(_fixture())
+    assert contract.mcp is not None
+    assert len(contract.mcp.tools) == 2
+    assert len({t.tool_name for t in contract.mcp.tools}) == 2
+    assert len({t.command_topic for t in contract.mcp.tools}) == 2
