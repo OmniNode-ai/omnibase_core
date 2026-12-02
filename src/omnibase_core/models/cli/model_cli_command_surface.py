@@ -15,17 +15,11 @@ another distribution registered after this table was written) is treated as
 INTERNAL: hidden from the default view, listed and resolvable with the operator
 switch on. Fail closed, so a customer never sees a group nobody classified.
 
-Seeded from the operator's customer-command-list proposal of 2026-11-23: 14
-customer groups, 33 internal groups, and 16 unclear groups that are INTERNAL only
-because the operator has not decided them yet (see
-:data:`UNCLEAR_PENDING_OPERATOR_DECISION`). The operator's decision of
-2026-11-29 (OMN-26615; Lakshman in chat, about 15:45Z, "yes mark setup tui
-models delegation plugins customer", then stack at about 15:55Z, which
-OMN-26689 needs for ``onex stack status`` and ``stop``) moved five of the
-unclear groups (``setup``, ``tui``, ``models``, ``delegation``, ``plugins``) to
-CUSTOMER and added ``stack``, which omnimarket registers, as CUSTOMER: 20
-customer groups, 33 internal groups, and 11 unclear groups. The mechanism does not decide the list; changing a group's
-surface is a one-line edit to the table below.
+The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
+commands (OMN-25070), tenant (OMN-26782), and setup, tui, models,
+delegation, plugins and stack (OMN-26615) bring the customer total to 24.
+The 33 internal and 11 undecided groups are INTERNAL, including every
+group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
 Operator switch: ``ONEX_CLI_SHOW_ALL_COMMANDS`` set to ``1``, ``true``, ``yes``
 or ``on`` lists and resolves every group.
@@ -33,6 +27,7 @@ or ``on`` lists and resolves every group.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, MutableMapping
 from typing import Any, Protocol
 
@@ -83,20 +78,26 @@ _CUSTOMER_GROUPS: list[str] = [
     "delegate",
     "node",
     "skill",
+    # A person's sign-in (OMN-25070).
+    "login",
+    "logout",
+    "settings",
     # omnimarket
     "metering",
     "cloud",
     "local",
     "dashboard",
     "secret",
-    # Operator decision of 2026-11-29 (OMN-26615): five formerly unclear groups,
-    # and stack, which was undeclared.
-    "setup",  # omnimarket
-    "tui",  # omnimarket
-    "models",  # omnimarket
-    "delegation",  # omnimarket
-    "plugins",  # omnimarket
-    "stack",  # omnimarket
+    # OMN-26782: omnimarket's tenant group (create a tenant, mint and revoke gateway
+    # keys). Undeclared it was INTERNAL and answered "No such command 'tenant'".
+    "tenant",
+    # Customer extensions classified in OMN-26615.
+    "setup",
+    "tui",
+    "models",
+    "delegation",
+    "plugins",
+    "stack",
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -141,8 +142,17 @@ _INTERNAL_GROUPS: list[str] = [
     "trajectory-eval",
 ]
 
+#: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3),
+#: each with the subcommands a customer may use. A listed group is CUSTOMER for
+#: its own no-subcommand view; any subcommand not allowed here, including one
+#: another package adds later, is operator-only. ``onex settings`` alone shows
+#: the signed-in account, and all its subcommands manage the central store.
+CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
+    "settings": frozenset(),
+}
+
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 20
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 24
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 11, undecided
     **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
 }
@@ -202,6 +212,40 @@ def command_is_visible(
     return declared_surface(command_name) is _C or operator_switch_on()
 
 
+def subcommand_is_visible(group_name: str, subcommand_name: str) -> bool:
+    """Whether a group's help lists this subcommand: in a group that carries
+    operator commands only an allowed one, unless the operator switch is on."""
+    allowed = CUSTOMER_SUBCOMMANDS.get(group_name)
+    if allowed is None or subcommand_name in allowed:
+        return True
+    return operator_switch_on()
+
+
+def customer_view(
+    group_name: str, command: click.Command | None
+) -> click.Command | None:
+    """The command as this caller may use it (OMN-25070 amendment 3).
+
+    A group with operator-only subcommands is returned as a copy without them,
+    so a customer's help never lists them and ``get_command`` never resolves
+    them ("No such command"); with the operator switch on, or for any other
+    command, the command itself. The registered group is never changed. The
+    copy filters the group's ``commands``, which is where a plain
+    ``click.Group`` keeps them.
+    """
+    if command is None or not isinstance(command, click.Group):
+        return command
+    if group_name not in CUSTOMER_SUBCOMMANDS or operator_switch_on():
+        return command
+    view = copy.copy(command)
+    view.commands = {
+        name: sub
+        for name, sub in command.commands.items()
+        if subcommand_is_visible(group_name, name)
+    }
+    return view
+
+
 class _ExtensionHost(Protocol):
     """The lazy root group: advertised ``onex.cli`` extensions, and a resolver."""
 
@@ -247,16 +291,19 @@ def reply_to_hidden_command(
 
 
 __all__ = [
+    "CUSTOMER_SUBCOMMANDS",
     "bare_onex_meta_key",
     "CLI_COMMAND_SURFACES",
     "EnumCliCommandSurface",
     "OPERATOR_SWITCH_ENV",
     "UNCLEAR_PENDING_OPERATOR_DECISION",
     "command_is_visible",
+    "customer_view",
     "customer_command_names",
     "declared_surface",
     "internal_command_names",
     "operator_switch_on",
     "reply_to_hidden_command",
+    "subcommand_is_visible",
     "undeclared_command_names",
 ]

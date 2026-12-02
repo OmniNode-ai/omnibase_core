@@ -1,0 +1,41 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-26782
+title: 'OMN-26782: onex tenant is a declared customer command group, so the default view mounts it'
+summary: omnimarket advertises the tenant group in onex.cli, but the command surface table had no entry
+  for it, so it was treated as INTERNAL and onex tenant answered No such command. This contract carries
+  the core part only; the dev runtime node hosting criteria of the ticket are not met by this change.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26782-tenant-mounted
+    statement: A declared tenant onex.cli group is mounted in the default view and onex tenant --help
+      answers.
+    acceptance:
+      - id: AC4
+        statement: "AC4: a declared tenant group is listed and resolves with the operator switch off,
+          and tenant is a CUSTOMER group -- falsifier: uv run pytest on the tenant surface test fails
+          at the merge base and passes on the change"
+evidence_requirements:
+  - kind: tests
+    description: The command surface tests.
+    command: >-
+      uv run --locked pytest tests/unit/cli/test_cli_command_surface_omn26518.py -q -n 0 --reruns 0
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn26782-tenant-group-mounted
+    description: 'AC4: a declared tenant group is mounted in the default view and answers --help.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: command
+        check_value: >-
+          uv run --locked pytest tests/unit/cli/test_cli_command_surface_omn26518.py::test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_help
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core

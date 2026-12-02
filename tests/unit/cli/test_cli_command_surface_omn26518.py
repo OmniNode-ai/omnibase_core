@@ -16,13 +16,14 @@ Failure modes pinned here, one test family per ticket falsifier:
       The customer-surface parameter audit reads the same declaration as the
       listing, so a group declared internal is never audited as customer.
   command_surface_seed
-      The customer set is exactly the operator proposal's 14 groups plus the six
-      the operator decided on 2026-11-29 (OMN-26615), and the 11 still unclear
-      groups are internal until the operator decides.
+      The customer set includes the original proposal, later sign-in and tenant
+      groups, and the six groups classified in OMN-26615. The remaining
+      11 unclear groups stay internal.
 """
 
 from __future__ import annotations
 
+from importlib.metadata import EntryPoint
 from types import ModuleType
 
 import click
@@ -43,7 +44,7 @@ pytestmark = pytest.mark.unit
 
 SWITCH = "ONEX_CLI_SHOW_ALL_COMMANDS"
 
-CUSTOMER_14 = frozenset(
+CUSTOMER_18 = frozenset(
     {
         "validate",
         "info",
@@ -59,6 +60,10 @@ CUSTOMER_14 = frozenset(
         "local",
         "dashboard",
         "secret",
+        "login",
+        "logout",
+        "settings",
+        "tenant",
     }
 )
 
@@ -68,7 +73,7 @@ DECIDED_CUSTOMER_6 = frozenset(
     {"setup", "tui", "models", "delegation", "plugins", "stack"}
 )
 
-CUSTOMER_20 = CUSTOMER_14 | DECIDED_CUSTOMER_6
+CUSTOMER_24 = CUSTOMER_18 | DECIDED_CUSTOMER_6
 
 UNCLEAR_11 = frozenset(
     {
@@ -110,8 +115,6 @@ def _registered_names() -> set[str]:
 
 
 def _probe_group_with_undeclared_extension() -> _LazyCoreCommandGroup:
-    from importlib.metadata import EntryPoint
-
     probe = _LazyCoreCommandGroup(name="probe", lazy_commands=_LAZY_BUILTIN_COMMANDS)
     register_lazy_cli_extensions(
         probe,
@@ -181,8 +184,8 @@ def test_command_surface_default_customer_list_commands_hides_internal_groups(
 ) -> None:
     listed = set(_listed(cli))
     assert listed, "the default view must not be empty"
-    assert listed <= CUSTOMER_20, (
-        f"internal groups in the default view: {listed - CUSTOMER_20}"
+    assert listed <= CUSTOMER_24, (
+        f"internal groups in the default view: {listed - CUSTOMER_24}"
     )
     # the core-registered customer groups are all present
     assert {"validate", "info", "health", "doctor", "init", "new"} <= listed
@@ -209,8 +212,8 @@ def test_command_surface_default_customer_shell_completion_lists_only_customer_g
     completer = ShellComplete(cli, {}, "onex", "_ONEX_COMPLETE")
     names = {item.value for item in completer.get_completions([], "")}
     assert names, "completion must offer the customer groups"
-    assert names <= CUSTOMER_20, (
-        f"internal groups offered by completion: {names - CUSTOMER_20}"
+    assert names <= CUSTOMER_24, (
+        f"internal groups offered by completion: {names - CUSTOMER_24}"
     )
 
 
@@ -288,7 +291,7 @@ def test_command_surface_operator_switch_off_values_keep_the_default_view(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv(SWITCH, value)
-    assert set(_listed(cli)) <= CUSTOMER_20
+    assert set(_listed(cli)) <= CUSTOMER_24
 
 
 # --------------------------------------------------------------------------
@@ -335,23 +338,29 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 # --------------------------------------------------------------------------
 
 
-def test_command_surface_seed_customer_set_is_the_proposals_14_plus_the_decided_6() -> (
-    None
-):
-    assert _surface().customer_command_names() == CUSTOMER_20
-    assert len(CUSTOMER_14) == 14
-    assert len(CUSTOMER_20) == 20
+def test_command_surface_seed_customer_set_includes_all_classified_groups() -> None:
+    assert _surface().customer_command_names() == CUSTOMER_24
+    assert len(CUSTOMER_18) == 18
+    assert len(CUSTOMER_24) == 24
 
 
+@pytest.mark.parametrize("name", sorted(DECIDED_CUSTOMER_6))
 def test_command_surface_seed_decided_six_are_customer_and_visible_without_switch(
-    switch_off: None,
+    name: str, switch_off: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """OMN-26615: setup, tui, models, delegation, plugins and stack are customer groups."""
     surface = _surface()
-    customer = surface.customer_command_names()
-    for name in sorted(DECIDED_CUSTOMER_6):
-        assert name in customer, f"{name} is not a customer group"
-        assert surface.command_is_visible(name) is True, f"{name} is hidden"
+    command = click.Group(name=name)
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands={})
+    monkeypatch.setattr(
+        "omnibase_core.cli.cli_commands._load_extension_command",
+        lambda _entry_point: command,
+    )
+    register_lazy_cli_extensions(
+        probe, [EntryPoint(name, "x.y:customer_group", _CLI_EXTENSION_GROUP)]
+    )
+    assert surface.declared_surface(name) is surface.EnumCliCommandSurface.CUSTOMER
+    assert name in _listed(probe)
+    assert probe.get_command(click.Context(probe), name) is command
 
 
 def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides() -> (
@@ -364,12 +373,43 @@ def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides
     assert not UNCLEAR_11 & surface.customer_command_names()
 
 
-def test_command_surface_seed_declares_all_64_groups_of_the_clean_install() -> None:
+def test_command_surface_seed_declares_all_classified_groups() -> None:
     surface = _surface()
-    assert len(surface.CLI_COMMAND_SURFACES) == 64  # 63 seeded + stack (OMN-26615)
+    assert (
+        len(surface.CLI_COMMAND_SURFACES) == 68
+    )  # 63 seeded, stack, sign-in groups, and tenant
     assert len(surface.internal_command_names()) == 44  # 33 internal + 11 unclear
 
 
-def test_command_surface_seed_setup_is_customer_after_the_operator_decision() -> None:
-    surface = _surface()
-    assert surface.declared_surface("setup") is surface.EnumCliCommandSurface.CUSTOMER
+# --------------------------------------------------------------------------
+# command_surface_tenant (OMN-26782)
+# --------------------------------------------------------------------------
+
+
+@click.group("tenant")
+def _tenant_probe_group() -> None:
+    """Create a tenant and mint its gateway keys."""
+
+
+def test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_help(
+    switch_off: None,
+) -> None:
+    """A declared `tenant` onex.cli group resolves and `onex tenant --help` answers.
+
+    omnimarket advertises `tenant` in onex.cli; before it was declared CUSTOMER the
+    default view answered "No such command 'tenant'".
+    """
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands=_LAZY_BUILTIN_COMMANDS)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(
+            "omnibase_core.cli.cli_commands._load_extension_command",
+            lambda _ep: _tenant_probe_group,
+        )
+        register_lazy_cli_extensions(
+            probe,
+            [EntryPoint("tenant", "x.y:tenant_group", _CLI_EXTENSION_GROUP)],
+        )
+        assert "tenant" in _listed(probe)
+        result = CliRunner().invoke(probe, ["tenant", "--help"])
+    assert result.exit_code == 0, result.output
+    assert "gateway keys" in result.output

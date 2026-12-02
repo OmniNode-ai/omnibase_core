@@ -1403,7 +1403,6 @@ class RuntimeLocal:
         )
         from omnibase_core.runtime.runtime_local_adapter import (
             LocalRuntimeBusAdapter,
-            multi_event_publish_seam_enabled,
         )
 
         routing = self._as_workflow_map(self._contract.get("handler_routing", {}))
@@ -1566,15 +1565,13 @@ class RuntimeLocal:
             # OMN-14403 §6ii: load the contract's published_events class -> topic map
             # (when declared) so a def-B fan-out / multi-topic handler's emitted class
             # resolves its own publish topic instead of the single per-entry
-            # output_topic, and assert the map is injective at boot. Default-OFF seam:
-            # when OFF this map is loaded but unused (single output_topic path).
+            # output_topic, and assert the map is injective at boot.
             published_events = self._load_published_events_map()
             if published_events:
                 assert_published_events_injective(
                     published_events,
                     context=str(self._contract.get("name", "<workflow>")),
                 )
-            multi_event_seam_enabled = multi_event_publish_seam_enabled()
 
             def _fail_callback() -> None:
                 self._result = EnumWorkflowResult.FAILED
@@ -1635,7 +1632,6 @@ class RuntimeLocal:
                     on_error=_make_fail_cb(entry.handler_name),
                     on_result=_make_result_cb(entry.output_topic),
                     published_events=published_events,
-                    multi_event_seam_enabled=multi_event_seam_enabled,
                     expected_correlation_id=self._expected_correlation_id,
                 )
 

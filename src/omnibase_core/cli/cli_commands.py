@@ -156,7 +156,7 @@ class _LazyCoreCommandGroup(click.Group):
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         if _surface.command_is_visible(cmd_name, ctx.meta):
-            return self._load(ctx, cmd_name)
+            return _surface.customer_view(cmd_name, self._load(ctx, cmd_name))
         return _surface.reply_to_hidden_command(self, ctx, cmd_name)
 
     def format_commands(
