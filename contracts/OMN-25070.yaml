@@ -44,6 +44,13 @@ requirements:
         statement: "AC7: with omninode-onex installed, onex --version prints its version (onex version
           0.0.1 for 0.0.1); without it, the omnibase_core version -- falsifier: uv run pytest tests/unit/cli/test_onex_version_customer_package_omn25070.py
           fails at the merge base, where get_version() reads only omnibase_core's metadata"
+  - id: req-omn25070-sign-in-customer-commands
+    statement: Login, logout and settings are customer command groups.
+    acceptance:
+      - id: AC12
+        statement: "AC12 (this repository's part): login, logout and settings are customer command groups,
+          and a customer sees no operator subcommand of settings -- falsifier: uv run pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
+          fails at the merge base, where the three groups are not declared"
 evidence_requirements:
   - kind: tests
     description: The caller test and the workflow tests whose step lookups follow the module form.
@@ -53,6 +60,9 @@ evidence_requirements:
     description: The version test and the existing CLI command tests.
     command: uv run --frozen pytest tests/unit/cli/test_onex_version_customer_package_omn25070.py tests/unit/cli/test_commands.py
       -q --no-cov
+  - kind: tests
+    description: The sign-in command surface test.
+    command: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py -q --no-cov
 emergency_bypass:
   enabled: false
   justification: ''
@@ -101,6 +111,16 @@ dod_evidence:
           "tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py::test_prose_and_the_module_form_are_not_launcher_calls"
           "tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py::test_a_launcher_script_under_scripts_is_scanned"
           "tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py::test_no_ci_caller_runs_the_onex_launcher[omnibase_core]"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac12-sign-in-customer-commands
+    description: Login, logout and settings are customer command groups. The bound test fails at the merge
+      base, where the three groups are not declared.
+    source: manual
+    binds_ac: [AC12]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
+          -q --no-cov
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn25070-ac3-core-declares-no-launcher
     description: omnibase_core declares neither onex nor omni-agent, so the customer package omninode-onex

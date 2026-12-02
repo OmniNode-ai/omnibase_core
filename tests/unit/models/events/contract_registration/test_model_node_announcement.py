@@ -71,3 +71,34 @@ def test_every_field_of_the_control_record_is_required_or_defaulted_on_purpose()
     }
     record = ModelNodeAnnouncement.model_validate(optional)
     assert record.declared_topics == () and record.handler_dependencies == ()
+
+
+@pytest.mark.unit
+def test_announcement_carries_the_contracts_mcp_block_and_round_trips() -> None:
+    """OMN-15920: the announcement carries a contract's mcp block; absent means None."""
+    from pathlib import Path
+
+    import yaml
+
+    from omnibase_core.models.contracts.model_contract_mcp_config import (
+        ModelContractMcpConfig,
+    )
+
+    fixture = (
+        Path(__file__).parents[2] / "contracts" / "fixtures" / "mcp_tools"
+    ) / "two_entries.yaml"
+    mcp_block = yaml.safe_load(fixture.read_text())["mcp"]
+    with_mcp = ModelNodeAnnouncement.model_validate({**GOOD_FIELDS, "mcp": mcp_block})
+    assert isinstance(with_mcp.mcp, ModelContractMcpConfig)
+    assert [t.tool_name for t in with_mcp.mcp.tools] == [
+        "probe_note_send",
+        "probe_note_read",
+    ]
+    assert ModelNodeAnnouncement.model_validate_json(with_mcp.model_dump_json()) == (
+        with_mcp
+    )
+    assert ModelNodeAnnouncement.model_validate(GOOD_FIELDS).mcp is None
+    with pytest.raises(ValidationError):
+        ModelNodeAnnouncement.model_validate(
+            {**GOOD_FIELDS, "mcp": {"expose": True, "tools": []}}
+        )

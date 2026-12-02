@@ -9,7 +9,6 @@ __all__ = ["LocalRuntimeBusAdapter"]
 import inspect
 import json
 import logging
-import os
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import cast
@@ -37,32 +36,6 @@ from omnibase_core.runtime.runtime_fanout_resolver import (
 
 logger = logging.getLogger(__name__)
 
-# OMN-14403 §6ii — the def-B multi-event (fan-out) publish seam. Default OFF; the
-# canonical read on the Kafka path lives in
-# ``omnibase_infra.runtime.auto_wiring.handler_wiring`` — this is the mirror read
-# for the RuntimeLocal path so both runtimes gate on the same flag (Fable
-# refinement 3 / parity). While OFF the adapter's behavior is byte-for-byte
-# today's for single-emit/None returns; a fan-out sequence is warn-dropped (the
-# census channel that names affected handlers in live logs), never published.
-ENV_MULTI_EVENT_PUBLISH_SEAM = "ONEX_MULTI_EVENT_PUBLISH_SEAM"
-
-
-def multi_event_publish_seam_enabled() -> bool:
-    """Return True when the def-B fan-out publish seam is enabled (default: False)."""
-    return (
-        os.environ.get(  # env-var-ok: OMN-14403 def-B fan-out seam; mirrors the canonical omnibase_infra handler_wiring read
-            ENV_MULTI_EVENT_PUBLISH_SEAM, ""
-        )
-        .strip()
-        .lower()
-        in (
-            "1",
-            "true",
-            "yes",
-            "on",
-        )
-    )
-
 
 class LocalRuntimeBusAdapter:
     """Wraps an ONEX handler with event bus serialization/deserialization.
@@ -77,9 +50,9 @@ class LocalRuntimeBusAdapter:
     ``BaseModel`` whose topic is resolved from the contract's ``published_events``
     class -> topic map (OMN-14403 §6ii). Both go through the shared
     ``runtime_fanout_resolver`` so this path and the Kafka path agree on what is
-    published. This behavior is gated by ``multi_event_seam_enabled`` (default
-    OFF); when OFF, single-emit/None returns are unchanged and a fan-out sequence
-    is warn-dropped.
+    published. The routing is unconditional (OMN-26800): a result whose class the
+    contract maps to a failure topic is published there and never on the success
+    topic; there is no environment switch.
 
     On handler error: logs the exception, sets the workflow terminal event
     to FAILED, and does NOT publish output.
@@ -95,7 +68,6 @@ class LocalRuntimeBusAdapter:
         on_error: Callable[[], None] | None = None,
         on_result: Callable[[object], None] | None = None,
         published_events: Mapping[str, str] | None = None,
-        multi_event_seam_enabled: bool = False,
         expected_correlation_id: UUID | None = None,
     ) -> None:
         self.handler = handler
@@ -109,12 +81,11 @@ class LocalRuntimeBusAdapter:
         self.on_error = on_error
         self.on_result = on_result
         # OMN-14403 §6ii: the contract's published_events class -> topic map. When
-        # present (and the seam is ON), a returned event's topic is resolved from
+        # present, a returned event's topic is resolved from
         # its class via this map instead of the single ``output_topic`` — the only
         # correct routing for a multi-topic / fan-out ORCHESTRATOR whose emitted
         # class varies per phase. None/empty keeps the single-``output_topic`` path.
         self.published_events: Mapping[str, str] = published_events or {}
-        self.multi_event_seam_enabled = multi_event_seam_enabled
         # OMN-15660 AC2, handler half. The correlation id THIS invocation put on
         # the wire, or ``None`` when nothing correlated reached it. Armed, it is
         # the refusal operand in ``_correlation_matches``: a message that names
@@ -245,8 +216,6 @@ class LocalRuntimeBusAdapter:
         # 3a. def-B fan-out (Sequence[BaseModel]) — OMN-14403 §6ii. Each element's
         # topic is resolved from the contract's published_events and one message
         # is published per element, so a multi-topic ORCHESTRATOR is representable.
-        # While the seam is OFF the sequence is warn-dropped (the census channel)
-        # rather than published — no longer silent, but no behavior change either.
         if is_fanout_sequence(result):
             await self._publish_fanout(cast("Sequence[object]", result), correlation_id)
             return
@@ -288,18 +257,14 @@ class LocalRuntimeBusAdapter:
     def _resolve_single_emit_topic(self, result: object) -> str | None:
         """Resolve the topic for a single-emit result, or None to publish nothing.
 
-        A ``BaseModel`` routes via the contract's ``published_events`` when the seam
-        is ON and the contract declares one (the per-phase orchestrator case, whose
+        A ``BaseModel`` routes via the contract's ``published_events`` when the
+        contract declares one (the per-phase orchestrator case, whose
         emitted class varies per phase and so cannot use a single ``output_topic``);
         otherwise it falls back to ``output_topic``. Fail-closed: an unmapped class
         under an active published_events map raises rather than misrouting. A dict
         keeps the legacy ``output_topic`` path.
         """
-        if (
-            isinstance(result, BaseModel)
-            and self.multi_event_seam_enabled
-            and self.published_events
-        ):
+        if isinstance(result, BaseModel) and self.published_events:
             return resolve_published_topic(
                 self.published_events, result, message_type=self.handler_name
             )
@@ -310,25 +275,9 @@ class LocalRuntimeBusAdapter:
     ) -> None:
         """Publish a def-B fan-out sequence, one message per resolved topic (§6ii).
 
-        Seam OFF: warn-drop the sequence (census channel), publish nothing — the
-        pre-seam behavior for wired handlers, now visible in logs. Seam ON: resolve
-        each element's topic via the shared resolver (fail-closed on unmapped /
+        Resolve each element's topic via the shared resolver (fail-closed on unmapped /
         carrier) and publish N messages in return order.
         """
-        if not self.multi_event_seam_enabled:
-            if elements:
-                logger.warning(
-                    "LocalRuntimeBusAdapter: handler %s returned a %d-element "
-                    "sequence which is being DROPPED (not published) — set %s=1 to "
-                    "publish it as a fan-out batch (OMN-14403). element_types=%s "
-                    "(correlation_id=%s)",
-                    self.handler_name,
-                    len(elements),
-                    ENV_MULTI_EVENT_PUBLISH_SEAM,
-                    sorted({type(element).__name__ for element in elements}),
-                    correlation_id,
-                )
-            return
         try:
             # Resolve (topic, event_type, payload) triples. ``resolve_fanout_emissions``
             # is FAIL-CLOSED on a topic that yields no derivable event_type — an

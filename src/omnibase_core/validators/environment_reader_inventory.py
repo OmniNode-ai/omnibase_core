@@ -80,7 +80,6 @@ _READER_PATHS: Final[frozenset[str]] = frozenset(
         "src/omnibase_core/models/workflow/execution/model_workflow_state_snapshot.py",
         "src/omnibase_core/overlays/contract_env_ref.py",
         "src/omnibase_core/runtime/golden_chain/record_guard.py",
-        "src/omnibase_core/runtime/runtime_local_adapter.py",
         "src/omnibase_core/utils/util_ticket_workflow_persistence.py",
         "src/omnibase_core/validation/pin_hygiene/runtime_pin_hygiene.py",
         "src/omnibase_core/validators/no_unguarded_git_subprocess.py",
