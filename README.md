@@ -3,6 +3,17 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.84 (2026-12-02)
+
+### Release
+- Cut omnibase-core from dev at 0.47.84 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.83.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.83
+- feat: login, logout and settings are customer commands (#2402)
+- fix: Route RuntimeLocal results unconditionally (#2407)
+
 ## v0.47.83 (2026-12-01)
 
 ### Release
