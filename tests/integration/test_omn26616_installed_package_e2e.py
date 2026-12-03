@@ -8,6 +8,10 @@ environment and runs the installed `onex doctor` and `onex health` with an
 empty home directory and a minimal environment; both must exit 0 and print
 no raw error text and no environment variable name.
 
+omnibase-core declares no `onex` launcher (OMN-25070; the customer package
+omninode-onex does), so the installed CLI runs as
+`python -m omnibase_core.cli.cli_commands`, the target that launcher names.
+
 It is slow and network-bound, so it only runs when OMN_26616_INSTALLED_E2E=1.
 A lab run or CI job invokes it with:
 
@@ -113,12 +117,12 @@ def test_installed_onex_doctor_and_health_exit_zero_on_a_customer_machine(
         "HOME": str(home),
         "PATH": f"{venv / 'bin'}:/usr/bin:/bin",
     }
-    onex = str(venv / "bin" / "onex")
+    onex = [str(venv / "bin" / "python"), "-m", "omnibase_core.cli.cli_commands"]
     lines: list[str] = [f"source: {source}", f"wheel: {wheel.name}"]
     failures: list[str] = []
 
     for command in (["doctor"], ["health"]):
-        proc = _run([onex, *command], env=customer_env, cwd=home, timeout=120)
+        proc = _run([*onex, *command], env=customer_env, cwd=home, timeout=120)
         text = proc.stdout + proc.stderr
         lines.extend(
             [
