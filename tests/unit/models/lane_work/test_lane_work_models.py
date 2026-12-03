@@ -251,10 +251,17 @@ def test_terminal_kind_fields_blocked() -> None:
 def test_blocked_reasons_are_the_contract_list() -> None:
     assert {r.value for r in EnumLaneWorkBlockedReason} == {
         "worker_never_started",
+        "worker_launch_failed",
         "not_claimed",
         "worker_lost",
         "help_exhausted",
     }
+
+
+def test_worker_launch_failed_is_a_blocked_reason() -> None:
+    assert EnumLaneWorkBlockedReason("worker_launch_failed") is (
+        EnumLaneWorkBlockedReason.WORKER_LAUNCH_FAILED
+    )
 
 
 def test_receipt_requires_seq_and_action_ids() -> None:

@@ -1,0 +1,49 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26811
+title: "Every MCP tool entry in a node contract declares an access class of read, write or destructive"
+summary: >
+  Each MCP tool entry in a node contract now carries a required access_class that takes exactly read,
+  write or destructive. The enum lives in enum_mcp_tool_access_class.py and the committed node contract
+  schema is regenerated from the model.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26811-access-class
+    statement: "An MCP tool entry declares its access class."
+    acceptance:
+      - id: "AC1"
+        statement: "AC1: access_class is required and takes exactly read, write, destructive"
+      - id: "AC2"
+        statement: "AC2: the committed schema equals the model's exported schema"
+evidence_requirements:
+  - kind: tests
+    description: "The MCP tools contract tests pass"
+    command: "uv run pytest tests/unit/models/contracts/test_contract_mcp_tools.py -q -p no:cacheprovider
+      --no-cov"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26811-access-class-required
+    description: >
+      An entry without access_class, or with admin, is refused naming the field; read, write and destructive
+      validate.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_mcp_tools.py -q -k access_class"
+        cwd: "."
+    binds_ac:
+      - AC1
+  - id: dod-omn26811-schema-matches-model
+    description: "The committed node contract schema equals the model's exported schema."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_mcp_tools.py -q -k exported_schema_matches_model"
+        cwd: "."
+    binds_ac:
+      - AC2

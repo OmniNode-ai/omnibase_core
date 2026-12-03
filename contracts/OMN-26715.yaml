@@ -158,6 +158,6 @@ dod_evidence:
     execution_scope: hosted_and_local
     checks:
       - check_type: test_passes
-        check_value: uv run pytest tests/unit/validation/test_draft_state_admission_gate_omn16215.py -q
-          -o addopts=''
+        check_value: uv run pytest tests/ci/test_draft_admission_integration_heads_omn26715.py tests/unit/validation/test_draft_state_admission_gate_omn16215.py
+          -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core

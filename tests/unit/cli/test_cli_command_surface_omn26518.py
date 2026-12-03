@@ -8,20 +8,23 @@ Failure modes pinned here, one test family per ticket falsifier:
       defaulted to a surface silently.
   command_surface_default_customer
       ``onex --help``, ``list_commands`` and shell completion list only customer
-      groups; ``get_command`` resolves a hidden internal group only with the
-      operator switch on.
+      groups (click ``hidden=True`` semantics: left out of the listing, still
+      callable by name; ``onex scm`` is an internal group every in-house caller
+      invokes with the switch unset).
   command_surface_operator_switch
       The operator switch lists and resolves every group.
   command_surface_audit_reads_declaration
       The customer-surface parameter audit reads the same declaration as the
       listing, so a group declared internal is never audited as customer.
   command_surface_seed
-      The seeded customer set is exactly the operator proposal's 14 groups, and
-      the 16 unclear groups are internal until the operator decides.
+      The customer set includes the original proposal, later sign-in and tenant
+      groups, and the six groups classified in OMN-26615. The remaining
+      11 unclear groups stay internal.
 """
 
 from __future__ import annotations
 
+from importlib.metadata import EntryPoint
 from types import ModuleType
 
 import click
@@ -42,7 +45,7 @@ pytestmark = pytest.mark.unit
 
 SWITCH = "ONEX_CLI_SHOW_ALL_COMMANDS"
 
-CUSTOMER_14 = frozenset(
+CUSTOMER_18 = frozenset(
     {
         "validate",
         "info",
@@ -53,20 +56,27 @@ CUSTOMER_14 = frozenset(
         "delegate",
         "node",
         "skill",
-        # OMN-25070: a person's sign-in, added after the seed.
-        "login",
-        "logout",
-        "settings",
         "metering",
         "cloud",
         "local",
         "dashboard",
         "secret",
-        "tenant",  # OMN-26782: the gateway tenant and key command
+        "login",
+        "logout",
+        "settings",
+        "tenant",
     }
 )
 
-UNCLEAR_16 = frozenset(
+# The operator's decision of 2026-11-29 (OMN-26615): five unclear groups and the
+# undeclared stack group, all registered by omnimarket, are customer groups.
+DECIDED_CUSTOMER_6 = frozenset(
+    {"setup", "tui", "models", "delegation", "plugins", "stack"}
+)
+
+CUSTOMER_25 = CUSTOMER_18 | DECIDED_CUSTOMER_6 | {"update"}
+
+UNCLEAR_11 = frozenset(
     {
         "contract",
         "demo",
@@ -79,11 +89,6 @@ UNCLEAR_16 = frozenset(
         "auth",
         "profile",
         "market",
-        "tui",
-        "models",
-        "setup",
-        "delegation",
-        "plugins",
     }
 )
 
@@ -111,8 +116,6 @@ def _registered_names() -> set[str]:
 
 
 def _probe_group_with_undeclared_extension() -> _LazyCoreCommandGroup:
-    from importlib.metadata import EntryPoint
-
     probe = _LazyCoreCommandGroup(name="probe", lazy_commands=_LAZY_BUILTIN_COMMANDS)
     register_lazy_cli_extensions(
         probe,
@@ -160,7 +163,8 @@ def test_command_surface_declared_undeclared_extension_is_hidden_not_defaulted_c
     """An extension another package registers with no declaration is internal at runtime."""
     probe = _probe_group_with_undeclared_extension()
     assert "brand-new-extension" not in _listed(probe)
-    assert probe.get_command(click.Context(probe), "brand-new-extension") is None
+    # unlisted, yet callable by name (hidden is not unregistered)
+    assert probe.get_command(click.Context(probe), "brand-new-extension") is not None
 
 
 def test_command_surface_declared_the_declaration_values_are_the_two_surfaces() -> None:
@@ -182,8 +186,8 @@ def test_command_surface_default_customer_list_commands_hides_internal_groups(
 ) -> None:
     listed = set(_listed(cli))
     assert listed, "the default view must not be empty"
-    assert listed <= CUSTOMER_14, (
-        f"internal groups in the default view: {listed - CUSTOMER_14}"
+    assert listed <= CUSTOMER_25, (
+        f"internal groups in the default view: {listed - CUSTOMER_25}"
     )
     # the core-registered customer groups are all present
     assert {"validate", "info", "health", "doctor", "init", "new"} <= listed
@@ -210,31 +214,44 @@ def test_command_surface_default_customer_shell_completion_lists_only_customer_g
     completer = ShellComplete(cli, {}, "onex", "_ONEX_COMPLETE")
     names = {item.value for item in completer.get_completions([], "")}
     assert names, "completion must offer the customer groups"
-    assert names <= CUSTOMER_14, (
-        f"internal groups offered by completion: {names - CUSTOMER_14}"
+    assert names <= CUSTOMER_25, (
+        f"internal groups offered by completion: {names - CUSTOMER_25}"
     )
 
 
-def test_command_surface_default_customer_get_command_refuses_internal_group(
+def test_command_surface_default_customer_get_command_resolves_internal_group_by_name(
     switch_off: None,
 ) -> None:
+    """Hidden is not unregistered: an internal group resolves by name with the switch unset."""
     ctx = click.Context(cli)
-    assert cli.get_command(ctx, "compliance") is None
+    assert cli.get_command(ctx, "compliance") is not None
+    probe = _probe_group_with_undeclared_extension()
+    assert probe.get_command(click.Context(probe), "brand-new-extension") is not None
+    assert "brand-new-extension" not in _listed(probe)
     assert cli.get_command(ctx, "validate") is not None
+    assert cli.get_command(ctx, "no-such-group-anywhere") is None
 
 
-def test_command_surface_default_customer_invocation_by_name_fails_without_switch(
+def test_command_surface_default_customer_internal_group_runs_by_name_without_switch(
     switch_off: None,
 ) -> None:
     result = CliRunner().invoke(cli, ["compliance", "--help"])
-    assert result.exit_code != 0
+    assert result.exit_code == 0, result.output
+    assert "No such command" not in result.output
+
+
+def test_command_surface_default_customer_unknown_name_is_still_no_such_command(
+    switch_off: None,
+) -> None:
+    result = CliRunner().invoke(cli, ["no-such-group-anywhere"])
+    assert result.exit_code == 2
     assert "No such command" in result.output
 
 
 def test_command_surface_default_customer_bare_onex_still_finds_the_tui(
     switch_off: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Bare `onex` in a terminal opens tui (OMN-23413 AC16) though tui is not a listed group."""
+    """Bare `onex` in a terminal opens tui (OMN-23413 AC16); tui is a customer group since OMN-26615."""
     from omnibase_core.cli import cli_commands
 
     opened: list[bool] = []
@@ -245,8 +262,8 @@ def test_command_surface_default_customer_bare_onex_still_finds_the_tui(
 
     monkeypatch.setitem(cli.commands, "tui", fake_tui)
     monkeypatch.setattr(cli_commands, "_interactive_terminal", lambda: True)
-    assert "tui" not in _listed(cli)
-    assert cli.get_command(click.Context(cli), "tui") is None
+    assert "tui" in _listed(cli)
+    assert cli.get_command(click.Context(cli), "tui") is fake_tui
     result = CliRunner().invoke(cli, [])
     assert result.exit_code == 0, result.output
     assert opened == [True]
@@ -289,7 +306,7 @@ def test_command_surface_operator_switch_off_values_keep_the_default_view(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv(SWITCH, value)
-    assert set(_listed(cli)) <= CUSTOMER_14
+    assert set(_listed(cli)) <= CUSTOMER_25
 
 
 # --------------------------------------------------------------------------
@@ -336,35 +353,47 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 # --------------------------------------------------------------------------
 
 
-def test_command_surface_seed_customer_set_is_the_proposals_14_plus_tenant() -> None:
-    assert _surface().customer_command_names() == CUSTOMER_14
-    # The proposal's 14, tenant (OMN-26782), and login, logout and settings (OMN-25070).
-    assert len(CUSTOMER_14) == 18
+def test_command_surface_seed_customer_set_includes_all_classified_groups() -> None:
+    assert _surface().customer_command_names() == CUSTOMER_25
+    assert len(CUSTOMER_18) == 18
+    assert len(CUSTOMER_25) == 25
 
 
-def test_command_surface_seed_unclear_16_are_internal_until_the_operator_decides() -> (
+@pytest.mark.parametrize("name", sorted(DECIDED_CUSTOMER_6))
+def test_command_surface_seed_decided_six_are_customer_and_visible_without_switch(
+    name: str, switch_off: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    surface = _surface()
+    command = click.Group(name=name)
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands={})
+    monkeypatch.setattr(
+        "omnibase_core.cli.cli_commands._load_extension_command",
+        lambda _entry_point: command,
+    )
+    register_lazy_cli_extensions(
+        probe, [EntryPoint(name, "x.y:customer_group", _CLI_EXTENSION_GROUP)]
+    )
+    assert surface.declared_surface(name) is surface.EnumCliCommandSurface.CUSTOMER
+    assert name in _listed(probe)
+    assert probe.get_command(click.Context(probe), name) is command
+
+
+def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides() -> (
     None
 ):
     surface = _surface()
-    assert surface.UNCLEAR_PENDING_OPERATOR_DECISION == UNCLEAR_16
-    assert len(UNCLEAR_16) == 16
-    assert surface.internal_command_names() >= UNCLEAR_16
-    assert not UNCLEAR_16 & surface.customer_command_names()
+    assert surface.UNCLEAR_PENDING_OPERATOR_DECISION == UNCLEAR_11
+    assert len(UNCLEAR_11) == 11
+    assert surface.internal_command_names() >= UNCLEAR_11
+    assert not UNCLEAR_11 & surface.customer_command_names()
 
 
-def test_command_surface_seed_declares_all_64_groups_of_the_clean_install() -> None:
+def test_command_surface_seed_declares_all_classified_groups() -> None:
     surface = _surface()
-    # 63 from the clean install, tenant, and login, logout and settings (OMN-25070).
-    assert len(surface.CLI_COMMAND_SURFACES) == 67
-    assert len(surface.internal_command_names()) == 49  # 33 internal + 16 unclear
-
-
-def test_command_surface_seed_setup_is_internal_so_a_customer_listing_lacks_it(
-    switch_off: None,
-) -> None:
-    surface = _surface()
-    assert surface.declared_surface("setup") is surface.EnumCliCommandSurface.INTERNAL
-    assert "setup" not in _listed(cli)
+    assert (
+        len(surface.CLI_COMMAND_SURFACES) == 69
+    )  # 63 seeded, stack, sign-in groups, and tenant
+    assert len(surface.internal_command_names()) == 44  # 33 internal + 11 unclear
 
 
 # --------------------------------------------------------------------------
@@ -385,16 +414,12 @@ def test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_hel
     omnimarket advertises `tenant` in onex.cli; before it was declared CUSTOMER the
     default view answered "No such command 'tenant'".
     """
-    from click.testing import CliRunner
-
     probe = _LazyCoreCommandGroup(name="probe", lazy_commands=_LAZY_BUILTIN_COMMANDS)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(
             "omnibase_core.cli.cli_commands._load_extension_command",
             lambda _ep: _tenant_probe_group,
         )
-        from importlib.metadata import EntryPoint
-
         register_lazy_cli_extensions(
             probe,
             [EntryPoint("tenant", "x.y:tenant_group", _CLI_EXTENSION_GROUP)],
@@ -403,3 +428,24 @@ def test_command_surface_tenant_declared_tenant_group_is_mounted_and_answers_hel
         result = CliRunner().invoke(probe, ["tenant", "--help"])
     assert result.exit_code == 0, result.output
     assert "gateway keys" in result.output
+
+
+def test_command_surface_customer_can_invoke_update(
+    switch_off: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @click.command("update")
+    def update() -> None:
+        click.echo("Updating onex")
+
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands={})
+    register_lazy_cli_extensions(
+        probe, [EntryPoint("update", "omnimarket.update:command", _CLI_EXTENSION_GROUP)]
+    )
+    monkeypatch.setattr(
+        "omnibase_core.cli.cli_commands._load_extension_command",
+        lambda _entry_point: update,
+    )
+    result = CliRunner().invoke(probe, ["update"])
+    assert result.exit_code == 0, result.output
+    assert "Updating onex" in result.output
+    assert "update" in _listed(probe)

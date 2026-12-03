@@ -599,3 +599,24 @@ def test_release_changelog_retains_version_0_47_84_in_root_readme() -> None:
     assert "### Included Since v0.47.83" in readme
     assert "- feat: login, logout and settings are customer commands (#2402)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_85_in_root_readme() -> None:
+    """Keep the 0.47.85 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.85 (2026-12-03)" in readme
+    assert "### Included Since v0.47.84" in readme
+    assert (
+        "- feat: add WORKER_LAUNCH_FAILED to EnumLaneWorkBlockedReason (#2410)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_86_in_root_readme() -> None:
+    """Keep the 0.47.86 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.86 (2026-12-03)" in readme
+    assert "### Included Since v0.47.85" in readme
+    assert "- get_command resolves internal command groups (#2406)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()

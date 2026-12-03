@@ -1,0 +1,74 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26816
+title: MCP client request, response and target models carry the call, its invocation state and a secret-safe
+  target
+summary: >-
+  Adds ModelMCPClientRequest, ModelMCPClientResponse and ModelMCPClientTarget with the transport-kind,
+  refusal, operation and outcome enums, modelled on ModelMCPInvocationRequest.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-mcp-client-models
+    statement: The MCP client models refuse malformed calls and never serialize the target credential.
+    acceptance:
+      - id: AC1
+        statement: 'AC1: call_tool without tool_name and initialize with arguments are refused -- falsifier:
+          uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q'
+      - id: AC2
+        statement: 'AC2: a call_tool response with a non-ok outcome and no invocation_state is refused,
+          and a refused response without refusal is refused -- falsifier: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py
+          -q'
+      - id: AC3
+        statement: 'AC3: send_cutoff is an absolute timezone-aware instant required for call_tool, and
+          target.max_response_bytes is required and positive -- falsifier: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py
+          -q'
+      - id: AC4
+        statement: 'AC4: target.auth_value is a SecretStr and never appears in model_dump_json() -- falsifier:
+          uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q'
+evidence_requirements:
+  - kind: tests
+    description: MCP client model tests pass.
+    command: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn-26816-ac1
+    description: call_tool without tool_name and initialize with arguments are refused.
+    source: manual
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q -k 'tool_name or
+          arguments'
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn-26816-ac2
+    description: a call_tool response with a non-ok outcome and no invocation_state is refused, and a
+      refused response without refusal is refused.
+    source: manual
+    binds_ac: [AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q -k 'state or refusal
+          or refused'
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn-26816-ac3
+    description: send_cutoff is an absolute timezone-aware instant required for call_tool, and target.max_response_bytes
+      is required and positive.
+    source: manual
+    binds_ac: [AC3]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q -k 'cutoff or max_response_bytes'
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn-26816-ac4
+    description: target.auth_value is a SecretStr and never appears in model_dump_json().
+    source: manual
+    binds_ac: [AC4]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/mcp/test_model_mcp_client.py -q -k auth_value
+        cwd: ${OMNI_HOME}/omnibase_core
