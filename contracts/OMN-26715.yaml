@@ -137,3 +137,15 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_integration_branch_children_omn26715.py -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26715-required-test-matrices-on-drafts
+    description: "AC1: both required test matrices use the same admission rule on draft and ready pull
+      requests."
+    source: manual
+    binds_ac:
+      - AC1
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_full_suite_reuse_omn19998.py::test_required_test_matrices_run_on_draft_prs
+          -q -o addopts=''
+        cwd: ${OMNI_HOME}/omnibase_core

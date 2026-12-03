@@ -304,6 +304,16 @@ def test_marker_is_uploaded_only_after_a_full_pass_or_a_verified_reuse() -> None
     assert "needs.tests-integration.result == 'success'" in eligible
 
 
+@pytest.mark.parametrize("job_id", ["test-parallel", "tests-integration"])
+def test_required_test_matrices_run_on_draft_prs(job_id: str) -> None:
+    condition = " ".join(str(_jobs(CI_PATH)[job_id]["if"]).split())
+    assert condition == (
+        "always() && needs.quality-gate.result == 'success' && "
+        "needs.zone-filter.outputs.docs_only != 'true' && "
+        "needs.full-suite-reuse.outputs.reuse != 'true'"
+    )
+
+
 def _mark_script() -> str:
     steps = _jobs(REUSE_PATH)["mark"]["steps"]
     assert isinstance(steps, list)
