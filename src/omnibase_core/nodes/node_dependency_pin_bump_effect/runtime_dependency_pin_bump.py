@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", required=True)
     parser.add_argument("--repo-root", type=Path, required=True)
     parser.add_argument("--dependency-tag", required=True)
+    parser.add_argument("--policy", type=Path)
     args = parser.parse_args(argv)
     try:
         changed = (
@@ -42,15 +43,16 @@ def main(argv: list[str] | None = None) -> int:
                     repo=args.repo,
                     repo_root=args.repo_root,
                     dependency_tag=args.dependency_tag,
+                    policy=args.policy,
                 )
             )
-            .changed_path
+            .changed_paths
         )
     except (OSError, ModelOnexError) as exc:
         sys.stderr.write(f"ERROR: {exc}\n")
         return 1
-    if changed is not None:
-        sys.stdout.write(f"CHANGED: {changed} (tag -> {args.dependency_tag})\n")
+    for path in changed:
+        sys.stdout.write(f"CHANGED: {path} (tag -> {args.dependency_tag})\n")
     return 0
 
 

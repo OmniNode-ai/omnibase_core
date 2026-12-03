@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+#
+# OMN-22360: a core release moves the consumer pin when the validator says it is due.
+#
+# On a schedule, for each repository docs/downstream-repos.yaml opts in to dependency_pin,
+# ask the dependency-pin check (contracts/dependency_pin_policy.yaml, due_margin_releases)
+# whether the consumer is within one release of the release bound or the hook revision
+# bound. When any consumer is due, dispatch publish-downstream-pin-bump.yml with
+# override_tag set to the newest dev merge tag. That workflow stays the one gate that
+# rewrites pins, opens the PR and arms it; this one only decides when to dispatch it.
+#
+# RULING 2026-11-09T21:54:25Z lane=orchestrator-31d9 (OMN-18594) says downstream pins move
+# only when the downstream needs something new, by workflow_dispatch. This schedule is the
+# open amendment of that ruling asked for in OMN-22360; the dispatch itself is the existing
+# workflow_dispatch gate, unchanged.
+
+name: Schedule downstream pin bump
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the verdict per consumer and the tag, dispatch nothing."
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schedule-downstream-pin-bump
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    name: Decide and dispatch
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/downstream-pin-due.yml
+    with:
+      dry_run: ${{ inputs.dry_run || 'false' }}
+    secrets:
+      ONEXBOT_OCC_APP_ID: ${{ secrets.ONEXBOT_OCC_APP_ID }}
+      ONEXBOT_OCC_PRIVATE_KEY: ${{ secrets.ONEXBOT_OCC_PRIVATE_KEY }}

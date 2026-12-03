@@ -110,3 +110,13 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC6
+  - id: dod-omn22360-scheduled-pin-bump
+    description: "a consumer two releases behind is due and its bump branch validates with exit 0, a consumer
+      on the newest release is not due and the bump changes nothing, and the scheduled dispatch goes through
+      the existing publish-downstream-pin-bump.yml gate with override_tag"
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/dependency_pins/test_scheduled_pin_bump.py tests/unit/scripts/test_schedule_downstream_pin_bump_workflow.py
+          -q -o addopts=''
+        cwd: ${OMNI_HOME}/omnibase_core

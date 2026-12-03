@@ -1,0 +1,140 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+#
+# OMN-22360: a core release moves the consumer pin when the validator says it is due.
+#
+# On a schedule, for each repository docs/downstream-repos.yaml opts in to dependency_pin,
+# ask the dependency-pin check (contracts/dependency_pin_policy.yaml, due_margin_releases)
+# whether the consumer is within one release of the release bound or the hook revision
+# bound. When any consumer is due, dispatch publish-downstream-pin-bump.yml with
+# override_tag set to the newest dev merge tag. That workflow stays the one gate that
+# rewrites pins, opens the PR and arms it; this one only decides when to dispatch it.
+#
+# RULING 2026-11-09T21:54:25Z lane=orchestrator-31d9 (OMN-18594) says downstream pins move
+# only when the downstream needs something new, by workflow_dispatch. This schedule is the
+# open amendment of that ruling asked for in OMN-22360; the dispatch itself is the existing
+# workflow_dispatch gate, unchanged.
+
+name: Downstream pin due
+
+# Reusable body of schedule-downstream-pin-bump.yml (CI inherits from core, OMN-17427:
+# a job lives in a reusable workflow, never inline in a scheduled one).
+on:
+  workflow_call:
+    inputs:
+      dry_run:
+        description: "Print the verdict per consumer and the tag, dispatch nothing."
+        required: false
+        type: string
+        default: "false"
+    secrets:
+      ONEXBOT_OCC_APP_ID:
+        required: true
+      ONEXBOT_OCC_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  decide:
+    name: Decide and dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout omnibase_core (manifest, validator and history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: dev
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+
+      - name: Install the validator
+        env:
+          UV_HTTP_TIMEOUT: ${{ vars.UV_HTTP_TIMEOUT || '600' }}
+        run: |
+          git config --global http.version HTTP/1.1
+          for attempt in 1 2 3; do
+            uv sync --locked --no-dev && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::uv sync failed after ${attempt} attempts"
+              exit 1
+            fi
+            sleep $((10 * attempt))
+          done
+
+      - name: Resolve opted-in consumers and the newest dev tag
+        id: plan
+        run: |
+          TAG=$(git tag --list 'dev-*' | grep -E '^dev-[0-9]{14}-[0-9a-f]{12}$' | sort | tail -n 1)
+          if [ -z "$TAG" ]; then
+            echo "::error::no dev merge tag found"
+            exit 1
+          fi
+          REPOS=$(uv run --no-sync python -c "
+          import yaml
+          with open('docs/downstream-repos.yaml') as f:
+              mf = yaml.safe_load(f)
+          print(','.join(r['name'] for r in mf['repos'] if r.get('dependency_pin') is not None))
+          ")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "repos=$REPOS" >> "$GITHUB_OUTPUT"
+
+      - name: Mint onexbot-occ-writer app token
+        id: app-token
+        if: steps.plan.outputs.repos != ''
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          app-id: ${{ secrets.ONEXBOT_OCC_APP_ID }}
+          private-key: ${{ secrets.ONEXBOT_OCC_PRIVATE_KEY }}
+          owner: OmniNode-ai
+          repositories: ${{ steps.plan.outputs.repos }}
+          permission-contents: read
+
+      - name: Ask the validator whether any consumer is due
+        id: due
+        if: steps.plan.outputs.repos != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOS: ${{ steps.plan.outputs.repos }}
+        run: |
+          DUE=""
+          for REPO in ${REPOS//,/ }; do
+            gh repo clone "OmniNode-ai/${REPO}" "$RUNNER_TEMP/${REPO}" -- --depth 1
+            VERDICT=$(uv run --no-sync python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pin_due \
+              "$RUNNER_TEMP/${REPO}" --repo "$REPO" --hook-history "$GITHUB_WORKSPACE")
+            echo "$VERDICT"
+            if [ "$(printf '%s\n' "$VERDICT" | head -n 1)" = "due=true" ]; then
+              DUE="${DUE:+$DUE,}$REPO"
+            fi
+          done
+          echo "due=$DUE" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch publish-downstream-pin-bump.yml
+        if: steps.due.outputs.due != '' && inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          DUE: ${{ steps.due.outputs.due }}
+        run: |
+          gh workflow run publish-downstream-pin-bump.yml --repo "$GITHUB_REPOSITORY" --ref dev -f override_tag="$TAG"
+          {
+            echo "### Dispatched publish-downstream-pin-bump.yml"
+            echo "- override_tag: \`${TAG}\`"
+            echo "- due: ${DUE}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report nothing due
+        if: steps.due.outputs.due == ''
+        run: echo "No opted-in consumer is within one release of the bound; nothing dispatched." | tee -a "$GITHUB_STEP_SUMMARY"
