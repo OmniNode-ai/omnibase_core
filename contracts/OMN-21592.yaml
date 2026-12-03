@@ -21,6 +21,12 @@ requirements:
           or a head that is not the installed one is unread, only an all-pass run exits zero, the ci.yml
           job is report-only) -- falsifier: uv run pytest tests/ci/test_consumer_check_omn21592.py -n
           0 -p no:cacheprovider -q fails at the head, or passes at the merge base'
+  - id: req-omn21592-draft-ci
+    statement: Draft and ready pull requests use the same prerequisites for both CI test matrices.
+    acceptance:
+      - id: AC15
+        statement: 'AC15: draft and ready pull requests share both test matrix conditions -- falsifier:
+          draft status changes either matrix condition'
 evidence_requirements:
   - kind: tests
     description: "The consumer-check tests pass at the head."
@@ -42,4 +48,17 @@ dod_evidence:
       - check_type: test_passes
         check_value: "uv run pytest tests/ci/test_consumer_check_omn21592.py -n 0 -p no:cacheprovider
           -q"
+        cwd: .
+  - id: dod-omn21592-matrix-draft-admission
+    description: Both CI test matrices require a successful Quality Gate, a non-docs change, and no reusable
+      full-suite pass on draft and ready pull requests.
+    source: manual
+    binds_ac:
+      - AC15
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: >-
+          uv run --frozen pytest tests/ci/test_full_suite_reuse_omn19998.py -n 0 -p no:cacheprovider -q
+          -k test_test_matrices_admit_draft_pull_requests
         cwd: .

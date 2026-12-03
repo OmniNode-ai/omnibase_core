@@ -282,6 +282,17 @@ def test_ci_calls_the_probe_and_both_matrices_skip_only_on_reuse() -> None:
         )
 
 
+@pytest.mark.parametrize("job_id", ["test-parallel", "tests-integration"])
+def test_test_matrices_admit_draft_pull_requests(job_id: str) -> None:
+    """Draft and ready pull requests share the same test prerequisites."""
+    condition = " ".join(str(_jobs(CI_PATH)[job_id]["if"]).split())
+    assert condition == (
+        "always() && needs.quality-gate.result == 'success' && "
+        "needs.zone-filter.outputs.docs_only != 'true' && "
+        "needs.full-suite-reuse.outputs.reuse != 'true'"
+    )
+
+
 def test_tests_gate_admits_a_reuse_skip_only_with_a_named_producer() -> None:
     gate = _jobs(CI_PATH)["tests-gate"]
     assert "full-suite-reuse" in gate["needs"]
