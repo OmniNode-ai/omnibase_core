@@ -18,6 +18,7 @@ mcp:
       command_topic: onex.cmd.probe-pkg.probe-note-send.v1
       completed_topic: onex.evt.probe-pkg.probe-note-send-completed.v1
       failed_topic: onex.evt.probe-pkg.probe-note-send-failed.v1
+      access_class: write
     - tool_name: probe_note_read
       description: Read notes from a probe mailbox.
       timeout_seconds: 15
@@ -26,3 +27,4 @@ mcp:
       command_topic: onex.cmd.probe-pkg.probe-note-read.v1
       completed_topic: onex.evt.probe-pkg.probe-note-read-completed.v1
       failed_topic: onex.evt.probe-pkg.probe-note-read-failed.v1
+      access_class: read
