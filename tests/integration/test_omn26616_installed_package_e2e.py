@@ -113,6 +113,11 @@ def test_installed_onex_doctor_and_health_exit_zero_on_a_customer_machine(
     )
     assert proc.returncode == 0, proc.stderr
 
+    # The core wheel declares no onex launcher (OMN-25070), so a check that ran
+    # venv/bin/onex would fail before it ran anything; it runs python -m.
+    assert not (venv / "bin" / "onex").exists(), (
+        "the omnibase-core wheel installed an onex launcher; only omninode-onex declares it"
+    )
     customer_env = {
         "HOME": str(home),
         "PATH": f"{venv / 'bin'}:/usr/bin:/bin",

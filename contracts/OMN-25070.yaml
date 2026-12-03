@@ -133,3 +133,16 @@ dod_evidence:
         check_value: uv run --frozen pytest tests/ci/test_core_declares_no_customer_launchers_omn25070.py
           -q --no-cov
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac3-installed-check-runs-python-m
+    description: "AC3 (a caller of the launcher in this repository's tests): the installed-package check
+      (OMN-26616 AC4) builds the core wheel, finds no onex launcher in it, and runs onex doctor and onex
+      health as python -m omnibase_core.cli.cli_commands; both exit 0. The control runs it with #2354's
+      launcher removal reverted, where the wheel installs bin/onex and the check fails."
+    source: manual
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: env OMN_26616_INSTALLED_E2E=1 uv run pytest tests/integration/test_omn26616_installed_package_e2e.py
+          -q -n 0 --reruns 0 --no-cov -p no:cacheprovider
+        cwd: .
