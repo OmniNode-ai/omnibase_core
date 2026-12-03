@@ -20,6 +20,15 @@ import importlib.util
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from omnibase_core.models.mcp.model_mcp_client_request import (
+        ModelMCPClientRequest,
+    )
+    from omnibase_core.models.mcp.model_mcp_client_response import (
+        ModelMCPClientResponse,
+    )
+    from omnibase_core.models.mcp.model_mcp_client_target import (
+        ModelMCPClientTarget,
+    )
     from omnibase_core.models.mcp.model_mcp_invocation_request import (
         ModelMCPInvocationRequest,
     )
@@ -35,6 +44,9 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
+    "ModelMCPClientRequest",
+    "ModelMCPClientResponse",
+    "ModelMCPClientTarget",
     "ModelMCPInvocationRequest",
     "ModelMCPInvocationResponse",
     "ModelMCPParameterMapping",
@@ -49,6 +61,18 @@ __all__ = [
 # Names now load on first access; ``from <package> import Name`` and
 # ``<package>.Name`` behave as before.
 _LAZY_IMPORTS: dict[str, tuple[str, str | None]] = {
+    "ModelMCPClientRequest": (
+        "omnibase_core.models.mcp.model_mcp_client_request",
+        "ModelMCPClientRequest",
+    ),
+    "ModelMCPClientResponse": (
+        "omnibase_core.models.mcp.model_mcp_client_response",
+        "ModelMCPClientResponse",
+    ),
+    "ModelMCPClientTarget": (
+        "omnibase_core.models.mcp.model_mcp_client_target",
+        "ModelMCPClientTarget",
+    ),
     "ModelMCPInvocationRequest": (
         "omnibase_core.models.mcp.model_mcp_invocation_request",
         "ModelMCPInvocationRequest",
