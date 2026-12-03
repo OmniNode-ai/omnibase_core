@@ -35,6 +35,16 @@
       "title": "EnumHandlerRoutingStrategy",
       "type": "string"
     },
+    "EnumMcpToolAccessClass": {
+      "description": "What a tool invocation may do to the system it reaches.\n\n- READ: observes state and changes nothing\n- WRITE: creates or changes state and can be corrected\n- DESTRUCTIVE: removes or irreversibly changes state",
+      "enum": [
+        "read",
+        "write",
+        "destructive"
+      ],
+      "title": "EnumMcpToolAccessClass",
+      "type": "string"
+    },
     "EnumNodeArchetype": {
       "description": "Design-time architectural role for handler contracts.\n\nValues: COMPUTE (transform), EFFECT (I/O), REDUCER (state), ORCHESTRATOR (workflow).\nUsed in handler contracts to specify the node's architectural role.\n\nUnlike EnumNodeKind, this enum does NOT include RUNTIME_HOST since\ncontracts cannot declare themselves as runtime infrastructure.\n\nExample:\n    >>> archetype = EnumNodeArchetype.COMPUTE\n    >>> str(archetype)\n    'compute'\n    >>> archetype == \"compute\"\n    True",
       "enum": [
@@ -388,6 +398,10 @@
       "additionalProperties": false,
       "description": "One operation exposed as an MCP tool; every field is required.",
       "properties": {
+        "access_class": {
+          "$ref": "#/$defs/EnumMcpToolAccessClass",
+          "description": "What an invocation may do: read, write or destructive."
+        },
         "command_topic": {
           "description": "Canonical topic suffix the tool command is published on.",
           "title": "Command Topic",
@@ -442,7 +456,8 @@
         "output_model",
         "command_topic",
         "completed_topic",
-        "failed_topic"
+        "failed_topic",
+        "access_class"
       ],
       "title": "ModelContractMcpTool",
       "type": "object"

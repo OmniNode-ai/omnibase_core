@@ -4,7 +4,7 @@
 """One MCP tool entry of the contract ``mcp:`` block (OMN-15920).
 
 A contract exposes one MCP tool per operation. Each entry names the tool,
-the input and output model it moves, and the three bus topic suffixes the
+the input and output model it moves, its access class, and the three bus topic suffixes the
 transport uses: the command, and the completed and failed replies.
 """
 
@@ -14,6 +14,8 @@ import re
 from typing import TYPE_CHECKING, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from omnibase_core.enums.enum_mcp_tool_access_class import EnumMcpToolAccessClass
 
 if TYPE_CHECKING:
     from pydantic.config import JsonDict
@@ -64,6 +66,11 @@ class ModelContractMcpTool(BaseModel):
         ...,
         description="Canonical topic suffix of the failed reply; must differ from "
         "the completed one.",
+    )
+
+    access_class: EnumMcpToolAccessClass = Field(
+        ...,
+        description="What an invocation may do: read, write or destructive.",
     )
 
     @field_validator("input_model", "output_model", mode="after")

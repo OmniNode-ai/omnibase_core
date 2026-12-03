@@ -92,6 +92,7 @@ class TestContractBaseConsumedExtensionKeys:
                         "command_topic": "onex.cmd.probe-pkg.register-node.v1",
                         "completed_topic": "onex.evt.probe-pkg.register-node-completed.v1",
                         "failed_topic": "onex.evt.probe-pkg.register-node-failed.v1",
+                        "access_class": "write",
                     }
                 ],
             }
