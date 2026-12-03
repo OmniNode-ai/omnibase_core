@@ -149,7 +149,7 @@ dod_evidence:
         check_value: uv run pytest tests/ci/test_full_suite_reuse_omn19998.py::test_required_test_matrices_run_on_draft_prs
           -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
-  - id: dod-omn26715-draft-admission-gate-kept-for-ordinary-drafts
+  - id: dod-omn26715-draft-admission-kept
     description: "AC1: the OMN-16215 draft admission gate stays in force for ordinary drafts and admits
       only a head branch under integration/."
     source: manual
