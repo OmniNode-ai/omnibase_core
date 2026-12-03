@@ -135,7 +135,7 @@ _LAZY_BUILTIN_COMMANDS: dict[str, tuple[str, str]] = {
 
 
 class _LazyCoreCommandGroup(click.Group):
-    """Lazy imports; lists and resolves customer groups only unless switched (OMN-26518)."""
+    """Lazy imports; lists customer groups only unless switched, resolves every group (OMN-26518)."""
 
     def __init__(
         self,
@@ -157,7 +157,8 @@ class _LazyCoreCommandGroup(click.Group):
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         if _surface.command_is_visible(cmd_name, ctx.meta):
             return _surface.customer_view(cmd_name, self._load(ctx, cmd_name))
-        return _surface.reply_to_hidden_command(self, ctx, cmd_name)
+        # Hidden is unlisted, not unregistered (click hidden=True semantics).
+        return _surface.resolve_hidden_command(self, ctx, cmd_name)
 
     def format_commands(
         self, ctx: click.Context, formatter: click.HelpFormatter

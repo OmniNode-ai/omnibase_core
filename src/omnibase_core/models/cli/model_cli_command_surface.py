@@ -3,8 +3,8 @@
 
 """The declared surface of every ``onex`` command group (OMN-26518).
 
-One declaration, three readers: ``onex --help`` / ``list_commands`` / shell
-completion (``_LazyCoreCommandGroup``), ``get_command``, and the customer-surface
+One declaration, two readers: ``onex --help`` / ``list_commands`` / shell
+completion (``_LazyCoreCommandGroup``), and the customer-surface
 parameter audit, which calls :func:`customer_command_names`. The audit lives in
 another repository; it must read this function, never a second list.
 
@@ -12,8 +12,9 @@ A group is CUSTOMER or INTERNAL. A group that is registered with no entry here
 fails ``tests/unit/cli/test_cli_command_surface_omn26518.py`` (never defaulted
 silently). At runtime an undeclared group (for example an ``onex.cli`` extension
 another distribution registered after this table was written) is treated as
-INTERNAL: hidden from the default view, listed and resolvable with the operator
-switch on. Fail closed, so a customer never sees a group nobody classified.
+INTERNAL: left out of the default listing, listed with the operator switch on.
+Hidden means unlisted only (click ``hidden=True``): every registered group stays
+callable by name, so in-house callers of ``onex scm`` need no switch. Fail closed, so a customer never sees a group nobody classified.
 
 The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
 commands and update (OMN-25070), tenant (OMN-26782), and setup, tui, models,
@@ -22,7 +23,7 @@ The 33 internal and 11 undecided groups are INTERNAL, including every
 group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
 Operator switch: ``ONEX_CLI_SHOW_ALL_COMMANDS`` set to ``1``, ``true``, ``yes``
-or ``on`` lists and resolves every group.
+or ``on`` lists every group.
 """
 
 from __future__ import annotations
@@ -202,7 +203,7 @@ def operator_switch_on(environ: Mapping[str, str] | None = None) -> bool:
 def command_is_visible(
     command_name: str, context_meta: Mapping[str, object] | None = None
 ) -> bool:
-    """Whether the default view lists, and ``get_command`` resolves, this group.
+    """Whether the default view lists this group (``get_command`` resolves every registered group).
 
     CUSTOMER groups always; every other group (INTERNAL or undeclared) only with
     the operator switch on, or when the caller marked its context as the bare
@@ -259,36 +260,31 @@ class _ExtensionHost(Protocol):
     def _load(self, ctx: click.Context, cmd_name: str) -> click.Command | None: ...
 
 
-def reply_to_hidden_command(
+def resolve_hidden_command(
     group: _ExtensionHost, ctx: click.Context, cmd_name: str
 ) -> click.Command | None:
-    """Answer a name the default view hides: ``None``, or an error when it is broken (OMN-26044).
+    """Resolve a group the default view leaves out of the listing (click ``hidden=True`` semantics).
 
-    A hidden name answers ``None`` ("No such command"), which would also swallow
-    the OMN-16967 fail-loud contract: an ``onex.cli`` extension that fails to
-    load would read as absent. A name the caller typed that is an advertised
-    extension is resolved; a failed load raises an error that names the command
-    and nothing of the distribution, target or exception (the operator view has
-    those). An extension that loads, or an unknown name, stays hidden.
+    A hidden group is unlisted, never unregistered: callers that name it
+    (``onex scm ...``) reach it with the operator switch unset. A name nobody
+    registered answers ``None`` ("No such command"). An advertised ``onex.cli``
+    extension that fails to load (OMN-16967 fail-loud, OMN-26044) raises an
+    error that names the command and nothing of the distribution, target or
+    exception (the operator view has those).
 
     Raises:
         click.ClickException: If the hidden name is an extension that fails to load.
     """
-    if cmd_name not in group._lazy_extensions:
-        return None
-    advertised = group._lazy_extensions[cmd_name]
+    is_extension = cmd_name in group._lazy_extensions
     try:
-        group._load(ctx, cmd_name)
+        return group._load(ctx, cmd_name)
     except ModelOnexError as exc:
+        if not is_extension:
+            raise
         raise click.ClickException(
             f"the '{cmd_name}' command failed to load and is unavailable. "
             "Reinstall or update the package that provides it."
         ) from exc
-    # A healthy hidden extension goes back to advertised-not-loaded: left in
-    # ``commands`` click would offer the typed name back as "Did you mean".
-    group.commands.pop(cmd_name, None)
-    group._lazy_extensions[cmd_name] = advertised
-    return None
 
 
 __all__ = [
@@ -304,7 +300,7 @@ __all__ = [
     "declared_surface",
     "internal_command_names",
     "operator_switch_on",
-    "reply_to_hidden_command",
+    "resolve_hidden_command",
     "subcommand_is_visible",
     "undeclared_command_names",
 ]

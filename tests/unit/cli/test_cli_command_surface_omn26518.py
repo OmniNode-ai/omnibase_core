@@ -8,8 +8,9 @@ Failure modes pinned here, one test family per ticket falsifier:
       defaulted to a surface silently.
   command_surface_default_customer
       ``onex --help``, ``list_commands`` and shell completion list only customer
-      groups; ``get_command`` resolves a hidden internal group only with the
-      operator switch on.
+      groups (click ``hidden=True`` semantics: left out of the listing, still
+      callable by name; ``onex scm`` is an internal group every in-house caller
+      invokes with the switch unset).
   command_surface_operator_switch
       The operator switch lists and resolves every group.
   command_surface_audit_reads_declaration
@@ -162,7 +163,8 @@ def test_command_surface_declared_undeclared_extension_is_hidden_not_defaulted_c
     """An extension another package registers with no declaration is internal at runtime."""
     probe = _probe_group_with_undeclared_extension()
     assert "brand-new-extension" not in _listed(probe)
-    assert probe.get_command(click.Context(probe), "brand-new-extension") is None
+    # unlisted, yet callable by name (hidden is not unregistered)
+    assert probe.get_command(click.Context(probe), "brand-new-extension") is not None
 
 
 def test_command_surface_declared_the_declaration_values_are_the_two_surfaces() -> None:
@@ -217,19 +219,32 @@ def test_command_surface_default_customer_shell_completion_lists_only_customer_g
     )
 
 
-def test_command_surface_default_customer_get_command_refuses_internal_group(
+def test_command_surface_default_customer_get_command_resolves_internal_group_by_name(
     switch_off: None,
 ) -> None:
+    """Hidden is not unregistered: an internal group resolves by name with the switch unset."""
     ctx = click.Context(cli)
-    assert cli.get_command(ctx, "compliance") is None
+    assert cli.get_command(ctx, "compliance") is not None
+    probe = _probe_group_with_undeclared_extension()
+    assert probe.get_command(click.Context(probe), "brand-new-extension") is not None
+    assert "brand-new-extension" not in _listed(probe)
     assert cli.get_command(ctx, "validate") is not None
+    assert cli.get_command(ctx, "no-such-group-anywhere") is None
 
 
-def test_command_surface_default_customer_invocation_by_name_fails_without_switch(
+def test_command_surface_default_customer_internal_group_runs_by_name_without_switch(
     switch_off: None,
 ) -> None:
     result = CliRunner().invoke(cli, ["compliance", "--help"])
-    assert result.exit_code != 0
+    assert result.exit_code == 0, result.output
+    assert "No such command" not in result.output
+
+
+def test_command_surface_default_customer_unknown_name_is_still_no_such_command(
+    switch_off: None,
+) -> None:
+    result = CliRunner().invoke(cli, ["no-such-group-anywhere"])
+    assert result.exit_code == 2
     assert "No such command" in result.output
 
 

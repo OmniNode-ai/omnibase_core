@@ -106,3 +106,17 @@ dod_evidence:
         check_value: "uv run pytest tests/unit/cli/test_cli_command_surface_omn26518.py -n 0 -p no:cacheprovider
           -q -k command_surface_seed"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26518-ac2-hidden-callable
+    description: "A hidden internal group is left out of the listing only (click hidden=True semantics):
+      get_command resolves every registered group by name with the operator switch unset, so in-house
+      callers of onex scm no longer exit 2 with No such command; an unregistered name still answers No
+      such command."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/cli/test_cli_command_surface_omn26518.py -n 0 -p no:cacheprovider
+          -q -k command_surface_default_customer"
+        cwd: ${OMNI_HOME}/omnibase_core
