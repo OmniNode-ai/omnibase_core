@@ -38,6 +38,17 @@ requirements:
       - id: AC6
         statement: "AC6: no rule value is a literal in the validator code: a test swaps the layer order
           and the policy through the overlay and the verdicts follow the overlay"
+      - id: AC7
+        statement: "AC7: every registry repository with a dependency manifest runs the check as a required
+          context on its landing branch, and the check refuses a canary branch that adds an upward pin
+          -- falsifier: gh api repos/OmniNode-ai/omnibase_core/contents/.github/workflows/dependency-pins.yml
+          plus a canary run of uv run python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check
+          on the canary tree exiting 1"
+      - id: AC8
+        statement: "AC8: every violation the validator reports on the registry repositories at origin
+          of 2026-11-03 is fixed by a pull request named in a comment here, and none is recorded in a
+          baseline or allowlist -- falsifier: uv run python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check
+          run in each consumer clone at its landing-branch head exits 0"
 evidence_requirements:
   - kind: tests
     description: Every rule fires and passes with the overlays given in memory and from files; overlay
