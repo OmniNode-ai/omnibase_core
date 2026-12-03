@@ -122,3 +122,14 @@ dod_evidence:
         check_value: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
           -q --no-cov
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac3-core-declares-no-launcher
+    description: omnibase_core declares neither onex nor omni-agent, so the customer package omninode-onex
+      is their only owner (AC3's one-owner rule), and the same CLI still runs as python -m omnibase_core.cli.cli_commands.
+      The bound test fails at the merge base, where pyproject.toml declares both.
+    source: manual
+    binds_ac: [AC3]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_core_declares_no_customer_launchers_omn25070.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
