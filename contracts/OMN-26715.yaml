@@ -161,3 +161,12 @@ dod_evidence:
         check_value: uv run pytest tests/ci/test_draft_admission_integration_heads_omn26715.py tests/unit/validation/test_draft_state_admission_gate_omn16215.py
           -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26715-core-dev-69dc422e2-ancestor
+    description: "AC1: dev commit 69dc422e2 (the consumer check, omnibase_core#2377 squashed) is an ancestor
+      of the core integration head; the merge base is dev itself, so only the local Done gate reads it."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: git merge-base --is-ancestor 69dc422e2 HEAD
+        cwd: .
