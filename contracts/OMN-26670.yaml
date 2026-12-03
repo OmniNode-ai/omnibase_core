@@ -96,3 +96,18 @@ dod_evidence:
         check_value: uv run pytest tests/unit/nodes/node_consumer_install_check_effect -k ac4 -q --no-cov
           -o addopts='' -n 0
         cwd: .
+  - id: dod-omn26670-ac1-candidate-wins-over-consumer-config
+    description: >-
+      The install-candidate step runs in the work directory with --no-config and an absolute wheel path,
+      then requires the installed distribution to be that wheel (direct_url.json) and fails with candidate-not-installed
+      naming the distribution; a consumer uv.toml naming another wheel does not win, and the bad-wheel
+      control fails naming ProtocolSecretStore.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/nodes/node_consumer_install_check_effect -k "work_dir or
+          candidate_not_installed or uv_toml" -q --no-cov -o addopts='' -n 0
+        cwd: .

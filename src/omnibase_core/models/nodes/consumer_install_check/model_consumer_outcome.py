@@ -6,6 +6,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.enums.enum_consumer_install_outcome import (
+    EnumConsumerInstallOutcome,
+)
 from omnibase_core.models.nodes.consumer_install_check.model_consumer_finding import (
     ModelConsumerFinding,
 )
@@ -28,6 +31,10 @@ class ModelConsumerOutcome(BaseModel):
     setup_error: str = Field(
         default="",
         description="Set when checkout, venv or install failed before any import",
+    )
+    outcome_kind: EnumConsumerInstallOutcome | None = Field(
+        default=None,
+        description="Typed reason when setup_error is set; candidate-not-installed names the distribution in setup_error",
     )
     stage_seconds: dict[str, float] = Field(
         default_factory=dict,

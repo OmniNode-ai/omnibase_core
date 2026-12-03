@@ -17,12 +17,16 @@ import json
 import subprocess
 import sys
 import textwrap
+import zipfile
 from pathlib import Path
 from typing import cast
 
 import pytest
 import yaml
 
+from omnibase_core.enums.enum_consumer_install_outcome import (
+    EnumConsumerInstallOutcome,
+)
 from omnibase_core.models.nodes.consumer_install_check.model_command_outcome import (
     ModelCommandOutcome,
 )
@@ -109,6 +113,13 @@ class _FakeRunner:
         self.calls: list[tuple[tuple[str, ...], Path | None]] = []
         self.smoke_output = "LATEST-CORE-SMOKE packages=3 modules_tried=9 failed=0\n"
 
+    def installed_url(self, command: tuple[str, ...]) -> str:
+        """The direct_url the venv reports: the wheel the install-candidate step was given."""
+        for argv, _ in reversed(self.calls):
+            if "--no-deps" in argv:
+                return Path(argv[-1]).as_uri()
+        return ""
+
     def handle(self, request: ModelCommandRequest) -> ModelCommandOutcome:
         command = request.argv
         self.calls.append((command, request.cwd))
@@ -130,6 +141,14 @@ class _FakeRunner:
                 encoding="utf-8",
             )
             return ModelCommandOutcome(returncode=0, output="")
+        if "-I" in command and "-c" in command:
+            # the installed-distribution query: report the wheel the request named
+            return ModelCommandOutcome(
+                returncode=0,
+                output=json.dumps(
+                    {"installed": True, "direct_url": self.installed_url(command)}
+                ),
+            )
         if any(part.endswith("tests/ci/smoke.py") for part in command):
             return ModelCommandOutcome(returncode=0, output=self.smoke_output)
         if "--collect-only" in command:
@@ -551,3 +570,197 @@ def test_ac2_a_smoke_line_without_a_location_still_names_all_three(
     assert "consumer=alpha" in line and f"missing={REMOVED_MODULE}" in line
     assert "core_ticket_guard" in line
     assert result.outcomes[0].smoke_summary.endswith("failed=1")
+
+
+def test_ac1_the_candidate_step_runs_in_the_work_dir_without_config_on_an_absolute_wheel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    request = _request(tmp_path, _overlay(tmp_path)).model_copy(
+        update={"candidate_spec": "dist/cand_dist-1.0-py3-none-any.whl"}
+    )
+    result, runner = _check(request)
+    assert result.passed is True
+    steps = [(a, cwd) for a, cwd in runner.calls if "--no-deps" in a]
+    assert len(steps) == 2
+    for argv, cwd in steps:
+        assert cwd == request.work_dir
+        assert "--no-config" in argv
+        assert argv[-1] == str(tmp_path / "dist/cand_dist-1.0-py3-none-any.whl")
+
+
+def test_ac1_a_candidate_that_is_not_the_wheel_fails_candidate_not_installed_naming_the_distribution(
+    tmp_path: Path,
+) -> None:
+    class _Substituted(_FakeRunner):
+        def installed_url(self, command: tuple[str, ...]) -> str:
+            return "file:///elsewhere/other-1.0-py3-none-any.whl"
+
+    container = build_container(
+        command_handler=cast("type[HandlerSubprocessExec]", _Substituted)
+    )
+    result = container.get_service(HandlerConsumerInstallCheck).handle(
+        _request(tmp_path, _overlay(tmp_path))
+    )
+    assert result.passed is False
+    outcome = result.outcomes[0]
+    assert outcome.outcome_kind is EnumConsumerInstallOutcome.CANDIDATE_NOT_INSTALLED
+    assert all(
+        "candidate-not-installed distribution=cand-dist" in x
+        for x in result.failure_lines
+    )
+    assert len(result.failure_lines) == 2
+
+
+def _wheel(path: Path, *, with_protocol: bool) -> Path:
+    """A minimal real wheel of cand-dist; only the good one defines ProtocolSecretStore."""
+    dist_info = "cand_dist-1.0.dist-info"
+    body = "class ProtocolSecretStore: ...\n" if with_protocol else "X = 1\n"
+    files = {
+        "cand_pkg/__init__.py": body,
+        f"{dist_info}/METADATA": "Metadata-Version: 2.1\nName: cand-dist\nVersion: 1.0\n",
+        f"{dist_info}/WHEEL": "Wheel-Version: 1.0\nGenerator: t\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, text in files.items():
+            zf.writestr(name, text)
+        zf.writestr(
+            f"{dist_info}/RECORD",
+            "".join(f"{name},,\n" for name in files) + f"{dist_info}/RECORD,,\n",
+        )
+    return path
+
+
+class _RealCandidateRunner(_FakeRunner):
+    """Real uv venv, candidate install and venv query; the rest is canned.
+
+    The probe imports ProtocolSecretStore from the installed candidate for real.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._real = HandlerSubprocessExec()
+
+    def handle(self, request: ModelCommandRequest) -> ModelCommandOutcome:
+        command = request.argv
+        real = (
+            command[:2] == ("uv", "venv")
+            or "--no-deps" in command
+            or ("-I" in command and "-c" in command)
+        )
+        if real:
+            self.calls.append((command, request.cwd))
+            return self._real.handle(request)
+        if "runtime_entry_point_probe.py" in " ".join(command):
+            python = command[0]
+            imported = subprocess.run(
+                [python, "-I", "-c", "from cand_pkg import ProtocolSecretStore"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.failures = {
+                "alpha": []
+                if imported.returncode == 0
+                else [
+                    {
+                        "group": "onex.cli",
+                        "name": "x",
+                        "value": "x:y",
+                        "error_type": "ImportError",
+                        "message": "cannot import name 'ProtocolSecretStore' from 'cand_pkg'",
+                        "missing_name": "cand_pkg.ProtocolSecretStore",
+                        "import_statement": "from cand_pkg import ProtocolSecretStore (consumer.py:1)",
+                        "frame_files": [],
+                    }
+                ]
+            }
+        return super().handle(request)
+
+
+def test_ac1_a_consumer_uv_toml_naming_another_wheel_does_not_win_and_the_bad_wheel_fails(
+    tmp_path: Path,
+) -> None:
+    good = _wheel(
+        tmp_path / "good" / "cand_dist-1.0-py3-none-any.whl", with_protocol=True
+    )
+    bad = _wheel(
+        tmp_path / "bad" / "cand_dist-1.0-py3-none-any.whl", with_protocol=False
+    )
+    overlay = _overlay(tmp_path)
+
+    def run(candidate: Path) -> ModelConsumerInstallResult:
+        work = tmp_path / f"work-{candidate.parent.name}"
+        # the consumer tree overrides the candidate with the bad wheel
+        tree = work / "alpha" / "src"
+        tree.mkdir(parents=True)
+        (tree / "uv.toml").write_text(
+            f'override-dependencies = ["cand-dist @ {bad.as_uri()}"]\n',
+            encoding="utf-8",
+        )
+        container = build_container(
+            command_handler=cast("type[HandlerSubprocessExec]", _RealCandidateRunner)
+        )
+        request = _request(tmp_path, overlay).model_copy(
+            update={"candidate_spec": str(candidate), "work_dir": work}
+        )
+        return container.get_service(HandlerConsumerInstallCheck).handle(request)
+
+    won = run(good)
+    assert all(o.setup_error == "" for o in won.outcomes), won.failure_lines
+    assert won.passed is True
+
+    control = run(bad)
+    assert control.passed is False
+    assert any("ProtocolSecretStore" in line for line in control.failure_lines)
+
+
+def test_ac1_falsifier_the_consumer_tree_cwd_lets_its_uv_toml_replace_the_candidate(
+    tmp_path: Path,
+) -> None:
+    """The pre-fix command shape (cwd in the consumer tree, config read) installs the bad wheel."""
+    good = _wheel(
+        tmp_path / "good" / "cand_dist-1.0-py3-none-any.whl", with_protocol=True
+    )
+    bad = _wheel(
+        tmp_path / "bad" / "cand_dist-1.0-py3-none-any.whl", with_protocol=False
+    )
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    (tree / "uv.toml").write_text(
+        f'override-dependencies = ["cand-dist @ {bad.as_uri()}"]\n', encoding="utf-8"
+    )
+    venv = tmp_path / "venv"
+    runner = HandlerSubprocessExec()
+    for argv in (
+        ("uv", "venv", "--python", "3.12", str(venv)),
+        (
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            str(venv / "bin" / "python"),
+            "--no-deps",
+            "--reinstall",
+            str(good),
+        ),
+    ):
+        done = runner.handle(
+            ModelCommandRequest(argv=argv, cwd=tree, timeout_seconds=120)
+        )
+        assert done.returncode == 0, done.output
+    url = runner.handle(
+        ModelCommandRequest(
+            argv=(
+                str(venv / "bin" / "python"),
+                "-I",
+                "-c",
+                "from importlib import metadata; import json;"
+                "print(metadata.distribution('cand-dist').read_text('direct_url.json'))",
+            ),
+            cwd=None,
+            timeout_seconds=30,
+        )
+    ).output
+    assert bad.as_uri() in url and good.as_uri() not in url

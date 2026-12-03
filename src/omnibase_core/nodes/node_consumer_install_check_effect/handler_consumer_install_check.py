@@ -18,6 +18,9 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from omnibase_core.enums.enum_consumer_install_outcome import (
+    EnumConsumerInstallOutcome,
+)
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
@@ -58,6 +61,20 @@ __all__ = [
 ]
 
 FAILURE_PREFIX = "CONSUMER-INSTALL-CHECK FAIL "
+# Runs in the venv's interpreter, isolated (-I): reports what the venv holds for one
+# distribution. argv: distribution name. Prints one JSON object.
+_INSTALLED_SNIPPET = (
+    "import json, sys\n"
+    "from importlib import metadata\n"
+    "try:\n"
+    "    d = metadata.distribution(sys.argv[1])\n"
+    "except metadata.PackageNotFoundError:\n"
+    "    print(json.dumps({'installed': False, 'direct_url': ''}))\n"
+    "else:\n"
+    "    raw = d.read_text('direct_url.json')\n"
+    "    url = json.loads(raw).get('url', '') if raw else ''\n"
+    "    print(json.dumps({'installed': True, 'direct_url': url}))\n"
+)
 _TAIL_CHARS = 1500
 _COLLECTED = re.compile(r"(\d+) tests? collected")
 _ERROR_HEADER = re.compile(r"^_+ ERROR collecting (?P<path>\S+) _+$", re.MULTILINE)
@@ -243,6 +260,33 @@ class HandlerConsumerInstallCheck:
         )
         return done.returncode, done.output, done.timed_out
 
+    def _verify_candidate(
+        self,
+        python: str,
+        candidate: ModelCandidateSpec,
+        wheel: Path | None,
+        cwd: Path,
+        timeout: float,
+    ) -> str:
+        """Empty when the venv holds the candidate (the wheel itself, for a wheel); else why not."""
+        code, output, _ = self._run(
+            [python, "-I", "-c", _INSTALLED_SNIPPET, candidate.distribution],
+            cwd,
+            timeout,
+        )
+        try:
+            held = json.loads(output)
+        except ValueError:
+            return f"venv query exit {code}: {output[-_TAIL_CHARS:]}"
+        if not held.get("installed"):
+            return f"{candidate.distribution} is not installed in the venv"
+        if wheel is not None and held.get("direct_url") != wheel.as_uri():
+            return (
+                f"installed {candidate.distribution} came from "
+                f"{held.get('direct_url') or '<no direct_url.json>'}, not {wheel.as_uri()}"
+            )
+        return ""
+
     def _timed(
         self, argv: Sequence[str], cwd: Path | None, timeout: float
     ) -> tuple[tuple[int, str, bool], float]:
@@ -264,7 +308,11 @@ class HandlerConsumerInstallCheck:
         timeout = overlay.step_timeout_seconds
         root.mkdir(parents=True, exist_ok=True)
 
-        def failed(step: str, output: str) -> ModelConsumerOutcome:
+        def failed(
+            step: str,
+            output: str,
+            kind: EnumConsumerInstallOutcome = EnumConsumerInstallOutcome.SETUP_FAILED,
+        ) -> ModelConsumerOutcome:
             return ModelConsumerOutcome(
                 consumer=spec.name,
                 ref=ref,
@@ -272,7 +320,13 @@ class HandlerConsumerInstallCheck:
                 tests_collected=0,
                 elapsed_seconds=time.monotonic() - started,
                 setup_error=f"{step}: {output[-_TAIL_CHARS:]}",
+                outcome_kind=kind,
             )
+
+        candidate_path = _candidate_wheel(request.candidate_spec)
+        # The candidate step runs where no consumer file can reach it: the work directory
+        # holds no project files, uv reads no config, and the wheel is named absolutely.
+        request.work_dir.mkdir(parents=True, exist_ok=True)
 
         setup = (
             ("checkout", ["git", "init", "-q", str(root)], None),
@@ -304,11 +358,12 @@ class HandlerConsumerInstallCheck:
                     "install",
                     "--python",
                     python,
+                    "--no-config",
                     "--no-deps",
                     "--reinstall",
-                    request.candidate_spec,
+                    str(candidate_path) if candidate_path else request.candidate_spec,
                 ],
-                root,
+                request.work_dir,
             ),
         )
         stages: dict[str, float] = {}
@@ -319,6 +374,15 @@ class HandlerConsumerInstallCheck:
             if code != 0:
                 reason = "timed out" if timed_out else f"exit {code}"
                 return failed(f"{step} ({reason})", output)
+        not_installed = self._verify_candidate(
+            python, candidate, candidate_path, request.work_dir, timeout
+        )
+        if not_installed:
+            return failed(
+                f"candidate-not-installed distribution={candidate.distribution}",
+                not_installed,
+                EnumConsumerInstallOutcome.CANDIDATE_NOT_INSTALLED,
+            )
         _, sha_output, _ = self._run(
             ["git", "-C", str(root), "rev-parse", "HEAD"], None, timeout
         )
@@ -425,10 +489,22 @@ class HandlerConsumerInstallCheck:
         )
 
 
+def _candidate_wheel(spec: str) -> Path | None:
+    """The absolute path of a wheel candidate; None for a requirement string."""
+    path = Path(spec).expanduser()
+    if spec.endswith(".whl") or path.is_file():
+        return path.resolve()
+    return None
+
+
 def _failure_lines(
     outcome: ModelConsumerOutcome, fail_on_unattributed: bool
 ) -> tuple[str, ...]:
     if outcome.setup_error:
+        if outcome.outcome_kind is EnumConsumerInstallOutcome.CANDIDATE_NOT_INSTALLED:
+            return (
+                f"{FAILURE_PREFIX}consumer={outcome.consumer} {outcome.setup_error}",
+            )
         return (
             f"{FAILURE_PREFIX}consumer={outcome.consumer} setup-failed at {outcome.setup_error}",
         )
