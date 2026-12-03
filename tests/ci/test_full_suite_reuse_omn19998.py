@@ -306,11 +306,19 @@ def test_marker_is_uploaded_only_after_a_full_pass_or_a_verified_reuse() -> None
 
 @pytest.mark.parametrize("job_id", ["test-parallel", "tests-integration"])
 def test_required_test_matrices_run_on_draft_prs(job_id: str) -> None:
+    """OMN-26715: an integration/* tracking draft runs both required matrices.
+
+    Other drafts keep the OMN-16215 admission gate; only a head branch under
+    integration/ is admitted while it is a draft.
+    """
     condition = " ".join(str(_jobs(CI_PATH)[job_id]["if"]).split())
     assert condition == (
         "always() && needs.quality-gate.result == 'success' && "
         "needs.zone-filter.outputs.docs_only != 'true' && "
-        "needs.full-suite-reuse.outputs.reuse != 'true'"
+        "(github.event_name != 'pull_request' || github.base_ref != 'dev' || "
+        "!github.event.pull_request.draft || "
+        "startsWith(github.head_ref, 'integration/')) "
+        "&& needs.full-suite-reuse.outputs.reuse != 'true'"
     )
 
 
