@@ -1,0 +1,41 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26824
+title: "The core blocked-reason enum has a worker_launch_failed value"
+summary: >
+  Adds the value worker_launch_failed to EnumLaneWorkBlockedReason so a failed worker launch can end a
+  lane work workflow as its own blocked reason instead of worker_never_started. No existing value is renamed.
+  The omnimarket change that maps a failed launch receipt to the value is named in the PR body and is
+  not made here. This change binds AC1 of the ticket.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26824-launch-failed-reason
+    statement: "The blocked-reason enum carries worker_launch_failed and keeps every existing value."
+    acceptance:
+      - id: "AC1"
+        statement: "AC1: the enum has worker_launch_failed and every existing value keeps its name. --
+          falsifier: uv run pytest on the new enum model test in omnibase_core fails without the value
+          and passes with it"
+evidence_requirements:
+  - kind: tests
+    description: "The lane work model tests pass"
+    command: "uv run pytest tests/unit/models/lane_work/test_lane_work_models.py -q -p no:cacheprovider
+      --no-cov"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26824-launch-failed-reason
+    description: >
+      Hermetic check: the blocked-reason enum lists worker_launch_failed beside worker_never_started,
+      not_claimed, worker_lost and help_exhausted.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/lane_work/test_lane_work_models.py -q"
+        cwd: "."
+    binds_ac:
+      - AC1
