@@ -1,0 +1,58 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-26830
+title: 'OMN-26830: a description edit stops restarting main CI in core'
+summary: The main CI workflow listed edited among its pull_request types, so a description or title edit
+  restarted a full CI run. edited is dropped from ci.yml. The description-reading gate already runs from
+  its own file, call-repo-evidence-gate.yml, on edited, with its own concurrency group, budget entry and
+  required-checks row.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26830-no-edited-main-ci
+    statement: The main CI pull_request trigger does not list edited; the description gate keeps its own
+      edited workflow.
+    acceptance:
+      - id: AC1
+        statement: "AC1: neither main CI file lists edited among its pull_request types -- falsifier:
+          a workflow test that fails when edited appears in the types of the main CI trigger (uv run pytest
+          on the workflow-shape test)"
+      - id: AC2
+        statement: "AC2: the job that reads the description runs from its own file on edited, with its
+          own concurrency group, budget entry and required check -- falsifier: the repository's CI budget
+          and required-checks validators run in pre-commit"
+evidence_requirements:
+  - kind: tests
+    description: The workflow-shape tests for the main CI trigger and the description gate.
+    command: uv run --frozen pytest tests/unit/validation/test_ci_workflow_shape.py -k omn26830 -q -n
+      0 --reruns 0
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn26830-main-ci-no-edited
+    description: 'AC1: edited is absent from the main CI pull_request types.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: >-
+          uv run --frozen pytest tests/unit/validation/test_ci_workflow_shape.py -k test_edited_does_not_trigger_main_ci_omn26830
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26830-description-gate-own-file
+    description: 'AC2: the description gate keeps edited in its own file with its own concurrency group.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: >-
+          uv run --frozen pytest tests/unit/validation/test_ci_workflow_shape.py -k test_description_reading_gate_keeps_its_own_edited_workflow_omn26830
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core

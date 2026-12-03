@@ -1117,10 +1117,22 @@ def test_concurrency_cancels_only_pull_request_and_merge_group_runs() -> None:
         assert event not in cancel, f"{event} runs must never be cancelled"
 
 
-def test_edited_still_triggers_ci_for_ci_summary_re_evaluation() -> None:
+def test_edited_does_not_trigger_main_ci_omn26830() -> None:
+    """A description or title edit must not restart main CI (OMN-26830)."""
     pr_trigger = _ci_workflow()[True]["pull_request"]
     assert isinstance(pr_trigger, dict)
-    assert "edited" in pr_trigger["types"]
+    assert "edited" not in pr_trigger["types"]
+
+
+def test_description_reading_gate_keeps_its_own_edited_workflow_omn26830() -> None:
+    """The description-reading gate runs from its own file on edited."""
+    workflows = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+    gate = yaml.safe_load(
+        (workflows / "call-repo-evidence-gate.yml").read_text(encoding="utf-8")
+    )
+    assert "edited" in gate[True]["pull_request"]["types"]
+    assert "${{ github.workflow }}" in gate["concurrency"]["group"]
+    assert gate["concurrency"]["cancel-in-progress"] is True
 
 
 @pytest.mark.parametrize(
