@@ -24,6 +24,7 @@ from omnibase_core.constants.constants_field_limits import MAX_LABELS_COUNT
 from omnibase_core.enums import EnumNodeType
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.enums.enum_dependency_type import EnumDependencyType
+from omnibase_core.enums.enum_mcp_tool_access_class import EnumMcpToolAccessClass
 from omnibase_core.enums.enum_placement_mode import EnumPlacementMode
 from omnibase_core.enums.enum_placement_state_store import EnumPlacementStateStore
 from omnibase_core.models.contracts.model_dependency import ModelDependency
@@ -61,6 +62,9 @@ from omnibase_core.models.contracts.model_contract_intent_consumption import (
 from omnibase_core.models.contracts.model_contract_lease import ModelContractLease
 from omnibase_core.models.contracts.model_contract_mcp_config import (
     ModelContractMcpConfig,
+)
+from omnibase_core.models.contracts.model_contract_partner_mcp import (
+    ModelContractPartnerMcp,
 )
 from omnibase_core.models.contracts.model_contract_placement import (
     ModelContractPlacement,
@@ -377,6 +381,12 @@ class ModelContractBase(BaseModel, ABC):
         "contracts for AI-invocable tools.",
     )
 
+    partner_mcp: ModelContractPartnerMcp | None = Field(
+        default=None,
+        description="Partner MCP adapter block (OMN-26810). Requires an mcp block "
+        "whose tools match its tools one to one.",
+    )
+
     skill_surface: ModelContractSkillSurface | None = Field(
         default=None,
         description="Agent Skills surface of a node from which a shim skill is rendered. "
@@ -432,6 +442,62 @@ class ModelContractBase(BaseModel, ABC):
                 "ORCHESTRATOR or REDUCER with placement.mode any requires "
                 "placement.state.store: none"
             )
+        return self
+
+    @model_validator(mode="after")
+    def validate_partner_mcp_against_mcp(self) -> Self:
+        """Cross-block rules 2, 3, 4 and 7 of the partner_mcp block (OMN-26810)."""
+        partner = self.partner_mcp
+        if partner is None:
+            return self
+        if self.mcp is None or not self.mcp.expose:
+            raise ValueError("partner_mcp requires an mcp block with expose: true")
+        entries = {tool.tool_name: tool for tool in self.mcp.tools}
+        rows = {tool.exposed_name: tool for tool in partner.tools}
+        if set(entries) != set(rows):
+            raise ValueError(
+                "partner_mcp.tools exposed_name set must equal mcp.tools tool_name "
+                f"set: only in partner_mcp {sorted(set(rows) - set(entries))}, "
+                f"only in mcp {sorted(set(entries) - set(rows))}"
+            )
+        upstream = partner.upstream
+        for name, row in rows.items():
+            entry = entries[name]
+            dashed = row.upstream_name.replace("_", "-")
+            for field, suffix in (
+                ("command_topic", f"-mcp-{dashed}.v1"),
+                ("completed_topic", f"-mcp-{dashed}-completed.v1"),
+                ("failed_topic", f"-mcp-{dashed}-failed.v1"),
+            ):
+                if not getattr(entry, field).endswith(suffix):
+                    raise ValueError(
+                        f"mcp.tools {name}.{field} must end with '{suffix}'"
+                    )
+            retry = row.retry
+            if entry.access_class != EnumMcpToolAccessClass.READ and (
+                retry.max_attempts != 1 or retry.idempotency_key_field is not None
+            ):
+                raise ValueError(
+                    f"partner_mcp.tools {name}.retry: a {entry.access_class.value} "
+                    "tool needs max_attempts 1 and idempotency_key_field null"
+                )
+            # Whole milliseconds, so a float sum never decides the boundary.
+            budget_ms = round(
+                (
+                    retry.max_attempts * upstream.per_attempt_timeout_seconds
+                    + retry.backoff_seconds * (retry.max_attempts - 1)
+                    + upstream.max_pacing_wait_seconds
+                    + upstream.overhead_seconds
+                )
+                * 1000
+            )
+            if budget_ms >= entry.timeout_seconds * 1000:
+                raise ValueError(
+                    f"partner_mcp.tools {name}: timeout budget {budget_ms} ms "
+                    "(attempts, per_attempt_timeout_seconds, backoff_seconds, "
+                    "max_pacing_wait_seconds, overhead_seconds) must be below "
+                    f"mcp.tools timeout_seconds {entry.timeout_seconds * 1000} ms"
+                )
         return self
 
     @model_validator(mode="after")
