@@ -239,6 +239,12 @@ def test_ac1_ci_calls_the_reusable_workflow_for_core_and_the_reusable_builds_and
     steps = yaml.safe_load(REUSABLE.read_text(encoding="utf-8"))["jobs"][
         "consumer-install-check"
     ]["steps"]
+    checkout = next(
+        step for step in steps if step["name"] == "Checkout candidate repository"
+    )
+    assert checkout["with"]["ref"] == (
+        "${{ inputs['target-ref'] || github.event.pull_request.head.sha || github.sha }}"
+    )
     text = " ".join(str(s.get("run", "")) for s in steps)
     assert "uv build --wheel" in text
     assert (

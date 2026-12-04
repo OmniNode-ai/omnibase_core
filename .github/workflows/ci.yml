@@ -3953,10 +3953,9 @@ jobs:
   # which omnimarket's core_ticket_guard imported; nothing saw it until after the release.
   # The logic is node_consumer_install_check_effect (contract, handler) and its overlay
   # config/onex/overlays/node_consumer_install_check_effect.overlay.yaml; the
-  # reusable workflow below builds the head's wheel and calls the node. The job always
-  # runs, so the context is always produced; a docs-only diff skips every step in it.
-  # Required context to add (an operator or repo-admin action, never made by a PR), as
-  # GitHub names a called job: "consumer-install-check / Consumer Install Check (OMN-26670)"
+  # reusable workflow below builds the head's wheel and calls the node. Required CI
+  # Summary waits for this job to succeed. For docs-only diffs the job reports success
+  # after a notice and skips checkout, build and probing.
   # ---------------------------------------------------------------------------
   consumer-install-check:
     needs: [zone-filter]

@@ -47,7 +47,7 @@ on:
         type: string
         default: "0.8.3"
       target-ref:
-        description: Caller repository ref to build; empty means the caller's head.
+        description: Caller repository ref to build. Defaults to the pull request head or event SHA.
         required: false
         type: string
         default: ""
@@ -75,7 +75,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: target
-          ref: ${{ inputs['target-ref'] || github.ref }}
+          ref: ${{ inputs['target-ref'] || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 

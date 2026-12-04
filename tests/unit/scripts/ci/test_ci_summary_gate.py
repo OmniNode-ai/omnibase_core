@@ -518,6 +518,27 @@ class TestCiSummaryGate:
         code, _ = evaluate(jobs)
         assert code == EXIT_PENDING
 
+    @pytest.mark.parametrize(
+        ("conclusion", "expected"),
+        [
+            (None, EXIT_PENDING),
+            ("skipped", EXIT_FAILURE),
+            ("failure", EXIT_FAILURE),
+            ("success", EXIT_SUCCESS),
+        ],
+    )
+    def test_ci_summary_requires_consumer_install_check(
+        self, conclusion: str | None, expected: int
+    ) -> None:
+        name = "consumer-install-check / Consumer Install Check (OMN-26670)"
+        jobs = [job for job in _all_good() if job["name"] != name]
+        if conclusion is not None:
+            jobs.append(_job(name, conclusion))
+
+        code, report = evaluate(jobs, external_check_runs=_ALL_EXTERNAL_GREEN)
+
+        assert code == expected, report
+
     def test_neutral_conclusion_is_fail_closed(self) -> None:
         jobs = _all_good() + [_job("Some New Job", "neutral")]
         code, _ = evaluate(jobs)

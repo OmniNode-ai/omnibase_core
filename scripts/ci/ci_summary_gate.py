@@ -143,6 +143,9 @@ GATE_JOBS: tuple[str, ...] = (
     # PENDING. The default-deny sweep covers its failure.
     # Pinned by tests/ci/test_ci_fold_gates_omn20074.py.
     "Propagate Config Dry-run (OMN-20074)",
+    # OMN-26670: wait for both consumers before CI Summary can pass. The
+    # reusable job reports success through its notice step on docs-only diffs.
+    "consumer-install-check / Consumer Install Check (OMN-26670)",
 )
 
 # Following the OMN-14350 STRICT_SUCCESS_JOBS precedent: jobs must be EXACTLY
@@ -178,6 +181,7 @@ STRICT_SUCCESS_JOBS: frozenset[str] = frozenset(
         # that makes a SKIPPED (or CANCELLED) fold fail closed. The job has
         # no `if:` or `needs:`, so a skip is a failure-to-run, never an opt-out.
         "Propagate Config Dry-run (OMN-20074)",
+        "consumer-install-check / Consumer Install Check (OMN-26670)",
     }
 )
 
