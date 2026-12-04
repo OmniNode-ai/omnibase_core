@@ -66,7 +66,6 @@ dod_evidence:
       gate runs it.
     source: manual
     execution_scope: local_done_gate
-    binds_ac: [AC2]
     checks:
       - check_type: command
         check_value: "uv run pytest tests/scripts/ci/test_lab_pass_prefixed_criterion_hash_omn26783.py
@@ -78,7 +77,6 @@ dod_evidence:
       it.
     source: manual
     execution_scope: local_done_gate
-    binds_ac: [AC3]
     checks:
       - check_type: command
         check_value: "uv run pytest tests/unit/nodes/node_dod_verify/test_omn_26783_prefixed_criterion_hash.py
