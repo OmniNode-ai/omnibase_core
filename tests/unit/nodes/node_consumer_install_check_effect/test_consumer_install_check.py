@@ -236,16 +236,29 @@ def test_ac1_ci_calls_the_reusable_workflow_for_core_and_the_reusable_builds_and
     ]
     assert call["uses"] == "./.github/workflows/consumer-install-check.yml"
     assert call["with"]["candidate-distribution"] == "omnibase-core"
-    steps = yaml.safe_load(REUSABLE.read_text(encoding="utf-8"))["jobs"][
+    job = yaml.safe_load(REUSABLE.read_text(encoding="utf-8"))["jobs"][
         "consumer-install-check"
-    ]["steps"]
-    text = " ".join(str(s.get("run", "")) for s in steps)
+    ]
+    assert job["name"] == "Consumer Install Check (OMN-26670)"
+    text = " ".join(str(s.get("run", "")) for s in job["steps"])
     assert "uv build --wheel" in text
     assert (
         "omnibase_core.nodes.node_consumer_install_check_effect.runtime_consumer_install_check"
         in text
     )
     assert "node_consumer_install_check_effect.overlay.yaml" in text
+
+
+def test_ac1_reusable_checks_out_the_candidate_head() -> None:
+    steps = yaml.safe_load(REUSABLE.read_text(encoding="utf-8"))["jobs"][
+        "consumer-install-check"
+    ]["steps"]
+    checkout = next(
+        s for s in steps if s.get("name") == "Checkout candidate repository"
+    )
+    assert checkout["with"]["ref"] == (
+        "${{ inputs['target-ref'] || github.event.pull_request.head.sha || github.sha }}"
+    )
 
 
 def test_ac1_the_consumers_own_smoke_script_runs_by_path_and_is_not_copied(
