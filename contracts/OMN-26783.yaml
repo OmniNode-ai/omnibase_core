@@ -16,6 +16,12 @@ requirements:
         statement: 'AC1: in omnibase_core, ModelAcBinding and the done-write receipt gate accept criterion_hash
           as bare hex or sha256:<64hex> and compare on the bare digest -- falsifier: uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py
           at the base exits 0, or at the fix head exits non-zero'
+      - id: AC4
+        statement: 'AC4: the contract gate ported to omnibase_core (the done-write receipt gate, standing
+          ruling 2026-10-14) accepts a sha256-prefixed criterion_hash pin and compares on the bare digest,
+          and still rejects a stale prefixed pin -- falsifier: uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py
+          -k "closer or pinned" at the base exits non-zero for the prefixed form, or at the fix head exits
+          non-zero'
 evidence_requirements:
   - kind: tests
     description: Prefixed and bare criterion hashes are both accepted and compared on the bare digest.
@@ -34,4 +40,15 @@ dod_evidence:
       - check_type: test_passes
         check_value: >-
           uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py -q
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn-26783-ac4-ported-gate-prefix
+    description: The ported contract gate (done-write receipt gate) accepts a sha256-prefixed pin for
+      the current criterion text and rejects a stale prefixed pin; the same tests fail at the base for
+      the prefixed form.
+    source: manual
+    binds_ac: [AC4]
+    checks:
+      - check_type: test_passes
+        check_value: >-
+          uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py -q -k "closer or pinned"
         cwd: ${OMNI_HOME}/omnibase_core
