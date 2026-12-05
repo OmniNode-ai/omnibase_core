@@ -85,7 +85,8 @@ dod_evidence:
   - id: dod-omn-26783-ac2-ac3-declared-hosted-readback
     description: Hosted readback of this contract at the PR head; AC2 and AC3 are each declared under
       requirements and each paired with a local_done_gate item that runs the sibling regression test.
-      The readback test file does not exist at the merge base, so this fails there.
+      The readback reads each declared AC pin through the core prefix reader, so it fails with the core
+      prefix fix reverted.
     source: manual
     binds_ac: [AC2, AC3]
     execution_scope: hosted_and_local
