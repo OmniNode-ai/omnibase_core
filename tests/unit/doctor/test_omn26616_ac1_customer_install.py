@@ -2,20 +2,36 @@
 # SPDX-License-Identifier: MIT
 """OMN-26616 AC1: a customer install does not run developer-only doctor checks."""
 
+import json
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 from omnibase_core.cli import cli_doctor
-from omnibase_core.doctor.checks import CheckDocker, CheckLinear, CheckReposSynced
+from omnibase_core.doctor.checks import (
+    CheckDocker,
+    CheckEnvVars,
+    CheckLinear,
+    CheckReposSynced,
+    CheckStaleWorktrees,
+)
 from omnibase_core.doctor.doctor_check_base import DoctorCheckBase
 from omnibase_core.enums.enum_health_status_value import EnumHealthStatusValue
 from omnibase_core.models.doctor.model_doctor_check_result import (
     ModelDoctorCheckResult,
 )
 
-DEVELOPER_ONLY = (CheckDocker, CheckLinear, CheckReposSynced)
+# Every check the doctor handler names developer-only, listed here on purpose
+# rather than read from the handler: a check dropped from the handler's set must
+# make this test fail.
+DEVELOPER_ONLY = (
+    CheckDocker,
+    CheckEnvVars,
+    CheckLinear,
+    CheckReposSynced,
+    CheckStaleWorktrees,
+)
 
 
 @pytest.fixture
@@ -46,9 +62,14 @@ def test_customer_install_skips_developer_only_checks(
     monkeypatch.delenv("OMNI_HOME", raising=False)
     result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
     assert result.exit_code == 0, result.output
+    body = json.loads(result.output)
+    listed = [check["name"] for check in body["checks"]]
     for cls in DEVELOPER_ONLY:
-        assert cls.__name__ not in ran
-        assert cls.__name__ not in result.output
+        assert cls.__name__ not in ran, f"{cls.__name__} ran on a customer install"
+        assert cls.check_name not in listed, (
+            f"{cls.check_name} is in the --json check list on a customer install"
+        )
+    assert body["total"] == len(listed), "total counts a check that is not listed"
     assert "CheckPythonVersion" in ran
 
 
