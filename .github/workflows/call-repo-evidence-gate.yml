@@ -11,7 +11,7 @@
 # the cited contract's bound checks with read-only permissions and no caller
 # secrets.
 #
-# dev and main are the integration branches. The activity types cover new heads,
+# The caller fires for a pull request on any base branch. The activity types cover new heads,
 # reopened and ready PRs, and edits to the ticket citation or base branch.
 # Per-PR concurrency cancels superseded runs so the latest event gets a verdict.
 # Read-only contents and pull-requests permissions are all this caller needs;
@@ -59,8 +59,9 @@ name: Repo Evidence Gate
 
 on:
   pull_request:
+    # OMN-26715: no branches filter -- CI Summary asserts repo-evidence / dod-verify
+    # on every pull request, so a PR into an integration branch must produce it too.
     types: [opened, synchronize, reopened, edited, ready_for_review]
-    branches: [dev, main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}

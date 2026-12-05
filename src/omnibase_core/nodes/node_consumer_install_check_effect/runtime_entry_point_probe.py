@@ -80,17 +80,17 @@ def _import_statement(error: BaseException, fallback: str) -> tuple[str, list[st
     )
 
 
-def probe(
-    distribution: str, groups: tuple[str, ...], skip_groups: tuple[str, ...] = ()
-) -> dict[str, object]:
-    """Load every entry point of the distribution and describe each failure.
+# ``onex.cli.help`` entry values are one-line help text, not import references
+# (OMN-26615), so loading them can only fail; they are metadata, not code.
+_METADATA_ONLY_GROUPS = frozenset({"onex.cli.help"})
 
-    A group in skip_groups holds metadata (help text), not importable references, so it is not loaded.
-    """
+
+def probe(distribution: str, groups: tuple[str, ...]) -> dict[str, object]:
+    """Load every entry point of the distribution and describe each failure."""
     entry_points = [
         ep
         for ep in importlib.metadata.distribution(distribution).entry_points
-        if (not groups or ep.group in groups) and ep.group not in skip_groups
+        if ep.group not in _METADATA_ONLY_GROUPS and (not groups or ep.group in groups)
     ]
     failures: list[dict[str, object]] = []
     imported = 0
@@ -128,10 +128,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--distribution", required=True)
     parser.add_argument("--group", action="append", default=[])
-    parser.add_argument("--skip-group", action="append", default=[])
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    result = probe(args.distribution, tuple(args.group), tuple(args.skip_group))
+    result = probe(args.distribution, tuple(args.group))
     args.out.write_text(json.dumps(result), encoding="utf-8")
     return 0
 

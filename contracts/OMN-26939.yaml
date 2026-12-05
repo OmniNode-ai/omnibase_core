@@ -1,0 +1,41 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-26939
+title: "The dependency-pins hook-rev exemption for 1c9566e2c249 runs to 2026-12-15"
+summary: "dependency_pin_policy.yaml holds one dated exemption, the omnibase_infra check-public-runner-placement
+  hook pin 1c9566e2c249, which expired after 2026-12-04 and turned dependency-pins red on omnibase_infra
+  pull requests. Under OPERATOR-CONSENT 2026-12-05T03:48:00Z its last day moves to 2026-12-15. No other
+  exemption changes."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26939-extend-exemption
+    statement: "The one hook-rev exemption admits its revision through 2026-12-15 and refuses it from
+      2026-12-16."
+    acceptance:
+      - id: AC1
+        statement: "AC1: the omnibase_core policy entry for rev 1c9566e2c249 expires 2026-12-15 and the
+          omnibase_infra dependency-pins job reads that policy -- falsifier: the dependency-pins job on
+          an omnibase_infra pull request still prints the expired-exemption failure"
+evidence_requirements:
+  - kind: tests
+    description: The dependency-pins unit tests pass, including the extended exemption tests.
+    command: "uv run pytest tests/unit/validation/dependency_pins -q --no-cov -o addopts='' -n 0"
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn26939-ac1-third-extension
+    description: "The shipped exemption's last day is 2026-12-15 and its ruling cell cites OPERATOR-CONSENT
+      2026-12-05T03:48:00Z; the policy at the merge base holds neither."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/dependency_pins/test_hook_rev_exemption.py -q
+          --no-cov -o addopts='' -n 0"
+        cwd: ${OMNI_HOME}/omnibase_core
