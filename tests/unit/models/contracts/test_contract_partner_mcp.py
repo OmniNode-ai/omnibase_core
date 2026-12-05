@@ -223,5 +223,9 @@ def test_exported_schema_matches_model() -> None:
 
 def test_core_imports_nothing_from_omnimarket() -> None:
     pattern = re.compile(r"^\s*(from|import)\s+omnimarket\b", re.MULTILINE)
+    partner_modules = sorted(
+        (SRC / "models/contracts").glob("model_contract_partner_mcp*.py")
+    )
+    assert partner_modules, "partner_mcp models must exist to be checked"
     offenders = [str(p) for p in SRC.rglob("*.py") if pattern.search(p.read_text())]
     assert offenders == []
