@@ -51,6 +51,11 @@ hook_repos:
     repo: omnibase_core
 hook_rev_max_releases_behind: 14
 
+# A consumer is due for a bump when either bound is this many releases away: the
+# scheduled dispatch (schedule-downstream-pin-bump.yml) moves the pin through
+# publish-downstream-pin-bump.yml before the validator turns the consumer red.
+due_margin_releases: 1
+
 # One dated exemption per revision, never a baseline: each entry names the exact hook
 # revision, the last day it applies, the operator ruling that allows it and the ticket
 # that moves the pin and deletes the entry. An entry for any other revision needs its own

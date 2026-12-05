@@ -15,3 +15,5 @@ class ModelDependencyPin(BaseModel):
 
     pyproject: str = Field(default="pyproject.toml", min_length=1)
     lock: str = Field(default="uv.lock", min_length=1)
+    pre_commit: str = Field(default=".pre-commit-config.yaml", min_length=1)
+    companions: tuple[str, ...] = Field(default=())

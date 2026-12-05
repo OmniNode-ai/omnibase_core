@@ -201,7 +201,13 @@ def test_real_manifest_dependency_opt_ins() -> None:
     repos = {entry.name: entry.dependency_pin for entry in settings.repos}
     assert ModelDependencyPin().pyproject == "pyproject.toml"
     assert ModelDependencyPin().lock == "uv.lock"
-    assert {name for name, pin in repos.items() if pin is not None} == set()
+    # OMN-22360: omnibase_infra moves its core tag first, so it is the one opt-in; the
+    # scheduled dispatch moves it when the validator says it is due.
+    assert {name for name, pin in repos.items() if pin is not None} == {
+        "omnibase_infra"
+    }
+    assert repos["omnibase_infra"] is not None
+    assert repos["omnibase_infra"].pre_commit == ".pre-commit-config.yaml"
     for repo in ("omnimarket", "omnidash", "omniweb", "omninode_infra"):
         assert repos[repo] is None
 
