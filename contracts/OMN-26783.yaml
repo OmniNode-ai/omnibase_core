@@ -16,6 +16,20 @@ requirements:
         statement: 'AC1: in omnibase_core, ModelAcBinding and the done-write receipt gate accept criterion_hash
           as bare hex or sha256:<64hex> and compare on the bare digest -- falsifier: uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py
           at the base exits 0, or at the fix head exits non-zero'
+      - id: AC2
+        statement: 'AC2: in omnibase_infra, lab_pass_receipt.py normalises a prefixed criterion_hash to
+          the bare digest, with a test that fails on the base -- falsifier: uv run pytest on the new infra
+          test at the base exits 0, or at the fix head exits non-zero'
+      - id: AC3
+        statement: 'AC3: in omnimarket, criteria_drift, ac_falsifier_checks and occ_evidence_stamp accept
+          the prefixed form and compare on the bare digest, with tests that fail on the base -- falsifier:
+          uv run pytest on the new omnimarket tests at the base exits 0, or at the fix head exits non-zero'
+      - id: AC4
+        statement: 'AC4: the contract gate ported to omnibase_core (the done-write receipt gate, standing
+          ruling 2026-10-14) accepts a sha256-prefixed criterion_hash pin and compares on the bare digest,
+          and still rejects a stale prefixed pin -- falsifier: uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py
+          -k "closer or pinned" at the base exits non-zero for the prefixed form, or at the fix head exits
+          non-zero'
 evidence_requirements:
   - kind: tests
     description: Prefixed and bare criterion hashes are both accepted and compared on the bare digest.
@@ -34,4 +48,49 @@ dod_evidence:
       - check_type: test_passes
         check_value: >-
           uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py -q
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn-26783-ac4-ported-gate-prefix
+    description: The ported contract gate (done-write receipt gate) accepts a sha256-prefixed pin for
+      the current criterion text and rejects a stale prefixed pin; the same tests fail at the base for
+      the prefixed form.
+    source: manual
+    binds_ac: [AC4]
+    checks:
+      - check_type: test_passes
+        check_value: >-
+          uv run pytest tests/unit/handlers/test_criterion_hash_prefix_omn26783.py -q -k "closer or pinned"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn-26783-ac2-infra-prefix-local
+    description: The omnibase_infra regression test for the prefixed criterion_hash (omnibase_infra#6414,
+      merged), run in the sibling clone; hosted runners hold no sibling checkout, so only the local done
+      gate runs it.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: "uv run pytest tests/scripts/ci/test_lab_pass_prefixed_criterion_hash_omn26783.py
+          -q -n 0 --no-cov"
+        cwd: ${OMNI_HOME}/omnibase_infra
+  - id: dod-omn-26783-ac3-market-prefix-local
+    description: The omnimarket regression tests for the prefixed criterion_hash (omnimarket#7171, merged),
+      run in the sibling clone; hosted runners hold no sibling checkout, so only the local done gate runs
+      it.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: "uv run pytest tests/unit/nodes/node_dod_verify/test_omn_26783_prefixed_criterion_hash.py
+          -q --no-cov"
+        cwd: ${OMNI_HOME}/omnimarket
+  - id: dod-omn-26783-ac2-ac3-declared-hosted-readback
+    description: Hosted readback of this contract at the PR head; AC2 and AC3 are each declared under
+      requirements and each paired with a local_done_gate item that runs the sibling regression test.
+      The readback reads each declared AC pin through the core prefix reader, so it fails with the core
+      prefix fix reverted.
+    source: manual
+    binds_ac: [AC2, AC3]
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_ticket_contract_ac2_ac3_omn26783.py -q
         cwd: ${OMNI_HOME}/omnibase_core
