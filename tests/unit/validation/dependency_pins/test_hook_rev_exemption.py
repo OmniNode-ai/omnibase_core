@@ -71,7 +71,7 @@ SHIPPED_RULED = {
     (
         "https://github.com/OmniNode-ai/omnibase_core",
         "1c9566e2c249",
-        date(2026, 12, 4),
+        date(2026, 12, 15),
         "RULING 2026-11-09T01:57:48Z",
         "OMN-22867",
     )
@@ -80,7 +80,10 @@ SHIPPED_EXTENSION_RULING = "RULING 2026-11-18T01:29:21Z lane=orchestrator-31d9-s
 SHIPPED_SECOND_EXTENSION_RULING = (
     "RULING 2026-11-25T02:33:04Z lane=orchestrator-31d9-swarm"
 )
-SHIPPED_LAST_DAY = date(2026, 12, 4)
+SHIPPED_THIRD_EXTENSION_CONSENT = (
+    "OPERATOR-CONSENT 2026-12-05T03:48:00Z lane=orchestrator-31d9-swarm"
+)
+SHIPPED_LAST_DAY = date(2026, 12, 15)
 
 
 def _validator() -> ValidatorDependencyPins:
@@ -345,6 +348,7 @@ def test_shipped_exemption_cites_the_extension_ruling_and_keeps_the_origin() -> 
     (entry,) = load_dependency_pin_policy().hook_rev_exemptions
     assert SHIPPED_EXTENSION_RULING in entry.ruling
     assert SHIPPED_SECOND_EXTENSION_RULING in entry.ruling
+    assert SHIPPED_THIRD_EXTENSION_CONSENT in entry.ruling
     assert entry.ruling.startswith("RULING 2026-11-09T01:57:48Z")
 
 
@@ -355,7 +359,10 @@ def test_shipped_exemption_cites_the_extension_ruling_and_keeps_the_origin() -> 
         (date(2026, 11, 18), (True, ["hook_rev_exempted"])),  # the extension ruling day
         (date(2026, 11, 24), (True, ["hook_rev_exempted"])),  # the earlier last day
         (date(2026, 11, 25), (True, ["hook_rev_exempted"])),  # the second ruling day
-        (date(2026, 12, 3), (True, ["hook_rev_exempted"])),  # a day before the last
+        (date(2026, 12, 3), (True, ["hook_rev_exempted"])),  # a day before the old last
+        (date(2026, 12, 4), (True, ["hook_rev_exempted"])),  # the earlier last day
+        (date(2026, 12, 5), (True, ["hook_rev_exempted"])),  # the third consent day
+        (date(2026, 12, 14), (True, ["hook_rev_exempted"])),  # a day before the last
         (SHIPPED_LAST_DAY, (True, ["hook_rev_exempted"])),  # the last day applies
         (
             SHIPPED_LAST_DAY + timedelta(days=1),
@@ -366,7 +373,7 @@ def test_shipped_exemption_cites_the_extension_ruling_and_keeps_the_origin() -> 
 def test_shipped_exemption_is_extended_one_week_and_then_refuses(
     tmp_path: Path, today: date, expected: tuple[bool, list[str]]
 ) -> None:
-    """The extension admits the ruled rev through 2026-12-04 and refuses from 2026-12-05.
+    """The extension admits the ruled rev through 2026-12-15 and refuses from 2026-12-16.
 
     The date is pinned through ``today``; the wall clock is never read.
     """
