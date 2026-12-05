@@ -29,7 +29,15 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from omnibase_core.enums.ticket.enum_dod_check_type import EnumDodCheckType
 from omnibase_core.enums.ticket.enum_dod_evidence_execution_scope import (
@@ -44,6 +52,9 @@ from omnibase_core.models.contracts.ticket.model_dod_evidence_item import (
 from omnibase_core.models.ticket.model_ac_binding import ModelAcBinding
 from omnibase_core.models.ticket.model_contract_ac_binding_retirement import (
     ModelContractAcBindingRetirement,
+)
+from omnibase_core.models.ticket.model_contract_delivered_by import (
+    ModelContractDeliveredBy,
 )
 
 _MAX_STRING_LENGTH = 10000
@@ -163,6 +174,18 @@ class ModelContractDodItem(BaseModel):
             "item's checks cannot settle that criterion."
         ),
     )
+    # OMN-26934: a criterion this change does not prove but another change
+    # delivers; the verifier holds the Done write until that change merges.
+    delivered_by: tuple[ModelContractDeliveredBy, ...] = Field(
+        default=(),
+        max_length=_MAX_LIST_ITEMS,
+        description=(
+            "Criteria this item binds as delivered by another change "
+            "(`repo#n`). The criterion counts as bound, so a slice of a "
+            "multi-repository ticket passes the criteria-drift check; the "
+            "ticket is not Done while any named change is unmerged."
+        ),
+    )
     linear_dod_text: str | None = Field(
         default=None,
         description="Original DoD text from Linear, if sourced from Linear",
@@ -189,6 +212,20 @@ class ModelContractDodItem(BaseModel):
         description="Path to evidence artifact (e.g., test output, screenshot)",
         max_length=_MAX_STRING_LENGTH,
     )
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_delivered_by(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, JsonValue]:
+        """Leave an empty ``delivered_by`` out of the dump (OMN-26934).
+
+        The contract fingerprint hashes the dump, so a fingerprint written
+        before the field existed must still recompute equal.
+        """
+        data: dict[str, JsonValue] = handler(self)
+        if not data.get("delivered_by"):
+            data.pop("delivered_by", None)
+        return data
 
     @model_validator(mode="after")
     def reject_sole_file_exists_check(self) -> ModelContractDodItem:
