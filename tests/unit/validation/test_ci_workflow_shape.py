@@ -1149,6 +1149,16 @@ def test_description_reading_gate_keeps_its_own_edited_workflow_omn26830() -> No
     assert gate["concurrency"]["cancel-in-progress"] is True
 
 
+def test_description_edit_starts_only_the_description_gate_omn26830() -> None:
+    """AC3 structural form: of the workflows that list edited, main CI is not one."""
+    workflows = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+    assert "edited" not in _ci_workflow()[True]["pull_request"]["types"]
+    gate = yaml.safe_load(
+        (workflows / "call-repo-evidence-gate.yml").read_text(encoding="utf-8")
+    )
+    assert "edited" in gate[True]["pull_request"]["types"]
+
+
 @pytest.mark.parametrize(
     ("job_name", "required_force_full"),
     [

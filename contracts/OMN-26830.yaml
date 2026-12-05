@@ -22,6 +22,9 @@ requirements:
         statement: "AC2: the job that reads the description runs from its own file on edited, with its
           own concurrency group, budget entry and required check -- falsifier: the repository's CI budget
           and required-checks validators run in pre-commit"
+      - id: AC3
+        statement: "AC3: editing a PR description starts only the description job and no main CI run --
+          falsifier: gh run list filtered to the PR head after an edit shows zero main CI runs"
 evidence_requirements:
   - kind: tests
     description: The workflow-shape tests for the main CI trigger and the description gate.
@@ -54,5 +57,17 @@ dod_evidence:
       - check_type: test_passes
         check_value: >-
           uv run --frozen pytest tests/unit/validation/test_ci_workflow_shape.py -k test_description_reading_gate_keeps_its_own_edited_workflow_omn26830
+          -q -n 0 --reruns 0
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26830-description-edit-only-gate
+    description: 'AC3: of the workflows that list edited, main CI is not one; the description gate is.'
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: >-
+          uv run --frozen pytest tests/unit/validation/test_ci_workflow_shape.py -k test_description_edit_starts_only_the_description_gate_omn26830
           -q -n 0 --reruns 0
         cwd: ${OMNI_HOME}/omnibase_core
