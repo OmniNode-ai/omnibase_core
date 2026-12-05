@@ -3993,10 +3993,9 @@ jobs:
   # which omnimarket's core_ticket_guard imported; nothing saw it until after the release.
   # The logic is node_consumer_install_check_effect (contract, handler) and its overlay
   # config/onex/overlays/node_consumer_install_check_effect.overlay.yaml; the
-  # reusable workflow below builds the head's wheel and calls the node. The job always
-  # runs, so the context is always produced; a docs-only diff skips every step in it.
-  # Required context to add (an operator or repo-admin action, never made by a PR), as
-  # GitHub names a called job: "consumer-install-check / Consumer Install Check (OMN-26670)"
+  # reusable workflow below builds the head's wheel and calls the node. Tests Gate
+  # requires its success before CI Summary can pass. For docs-only diffs the job
+  # reports success after a notice and skips checkout, build and probing.
   # ---------------------------------------------------------------------------
   consumer-install-check:
     needs: [zone-filter]
@@ -4581,7 +4580,7 @@ jobs:
     # skips test-parallel/tests-integration via their own `quality-gate ==
     # success` precondition. Without this, that skip would be indistinguishable
     # from a legitimate docs-only skip and this gate would wrongly pass.
-    needs: [test-parallel, tests-integration, zone-filter, quality-gate, full-suite-reuse]
+    needs: [test-parallel, tests-integration, zone-filter, quality-gate, full-suite-reuse, consumer-install-check]
     if: always()
 
     steps:
@@ -4592,6 +4591,7 @@ jobs:
 
           parallel="${{ needs.test-parallel.result }}"
           integration="${{ needs.tests-integration.result }}"
+          consumer="${{ needs.consumer-install-check.result }}"
           docs_only="${{ needs.zone-filter.outputs.docs_only }}"
           quality="${{ needs.quality-gate.result }}"
           reuse="${{ needs.full-suite-reuse.outputs.reuse }}"
@@ -4601,9 +4601,17 @@ jobs:
           echo "|-------|--------|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Parallel Tests (dynamic splits) | $parallel |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Integration Tests (4 splits) | $integration |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Consumer install check | ${consumer:-(unset)} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| zone-filter docs_only | ${docs_only:-(unset)} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| quality-gate | $quality |" >> "$GITHUB_STEP_SUMMARY"
           echo "| full-suite reuse (OMN-19998) | ${reuse:-(unset)} ${reuse_run:+run $reuse_run} |" >> "$GITHUB_STEP_SUMMARY"
+
+          # The reusable consumer job reports success after its docs-only notice.
+          if [ "$consumer" != "success" ]; then
+            echo "**Tests Gate: FAILED**" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::consumer-install-check did not pass (result: ${consumer:-unset})"
+            exit 1
+          fi
 
           # OMN-15315 (OMN-15304 vector 6 — result triage). The previous pass
           # condition admitted `success` OR `skipped` for both upstreams, so a

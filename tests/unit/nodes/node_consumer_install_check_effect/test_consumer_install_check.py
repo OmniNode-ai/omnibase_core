@@ -231,14 +231,21 @@ def test_ac1_the_shipped_overlay_names_omnimarket_and_infra_for_core_and_spi() -
 def test_ac1_ci_calls_the_reusable_workflow_for_core_and_the_reusable_builds_and_runs_the_node() -> (
     None
 ):
-    call = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"][
-        "consumer-install-check"
-    ]
+    jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    call = jobs["consumer-install-check"]
     assert call["uses"] == "./.github/workflows/consumer-install-check.yml"
     assert call["with"]["candidate-distribution"] == "omnibase-core"
+    assert "consumer-install-check" in jobs["tests-gate"]["needs"]
+    assert jobs["tests-gate"]["if"] == "always()"
     steps = yaml.safe_load(REUSABLE.read_text(encoding="utf-8"))["jobs"][
         "consumer-install-check"
     ]["steps"]
+    checkout = next(
+        step for step in steps if step["name"] == "Checkout candidate repository"
+    )
+    assert checkout["with"]["ref"] == (
+        "${{ inputs['target-ref'] || github.event.pull_request.head.sha || github.sha }}"
+    )
     text = " ".join(str(s.get("run", "")) for s in steps)
     assert "uv build --wheel" in text
     assert (
@@ -246,6 +253,53 @@ def test_ac1_ci_calls_the_reusable_workflow_for_core_and_the_reusable_builds_and
         in text
     )
     assert "node_consumer_install_check_effect.overlay.yaml" in text
+
+
+@pytest.mark.parametrize(
+    ("consumer", "docs_only", "reuse", "expected"),
+    [
+        ("success", "false", "false", 0),
+        ("success", "true", "false", 0),
+        ("failure", "false", "false", 1),
+        ("cancelled", "false", "false", 1),
+        ("skipped", "true", "false", 1),
+        ("skipped", "false", "true", 1),
+        ("", "false", "false", 1),
+    ],
+)
+def test_ac1_tests_gate_requires_consumer_install_result(
+    tmp_path: Path, consumer: str, docs_only: str, reuse: str, expected: int
+) -> None:
+    jobs = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    step = next(
+        s for s in jobs["tests-gate"]["steps"] if s["name"] == "Evaluate test results"
+    )
+    script = step["run"]
+    matrix = "skipped" if "true" in (docs_only, reuse) else "success"
+    values = {
+        "needs.consumer-install-check.result": consumer,
+        "needs.test-parallel.result": matrix,
+        "needs.tests-integration.result": matrix,
+        "needs.zone-filter.outputs.docs_only": docs_only,
+        "needs.quality-gate.result": "success",
+        "needs.full-suite-reuse.outputs.reuse": reuse,
+        "needs.full-suite-reuse.outputs.producer_run": "42" if reuse == "true" else "",
+    }
+    for expression, value in values.items():
+        script = script.replace("${{ " + expression + " }}", value)
+
+    result = subprocess.run(
+        ["bash", "-ec", script],
+        env={"GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+
+    assert result.returncode == expected, result.stdout + result.stderr
+    if expected:
+        assert "consumer-install-check did not pass" in result.stdout
 
 
 def test_ac1_the_consumers_own_smoke_script_runs_by_path_and_is_not_copied(

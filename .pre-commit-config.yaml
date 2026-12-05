@@ -225,6 +225,17 @@ repos:
         stages: [pre-commit]
         files: ^(\.github/workflows/call-repo-evidence-gate\.yml|tests/ci/test_repo_evidence_caller_verifier_floor_omn17427\.py|\.pre-commit-config\.yaml)$
 
+      # OMN-26670: exercise the Tests Gate verdict for consumer installs.
+      - id: consumer-install-ci-gate
+        name: Tests Gate requires the consumer install result (OMN-26670)
+        entry: uv run --frozen pytest tests/unit/nodes/node_consumer_install_check_effect/test_consumer_install_check.py
+          -k 'tests_gate_requires_consumer_install_result or ci_calls_the_reusable_workflow_for_core'
+          -q -n 0 --no-cov
+        language: system
+        pass_filenames: false
+        files: ^(\.github/workflows/(ci|consumer-install-check)\.yml|tests/unit/nodes/node_consumer_install_check_effect/test_consumer_install_check\.py|\.pre-commit-config\.yaml)$
+        stages: [pre-commit]
+
       # Intra-Core Dependency-Layering Oracle (OMN-14216, epic OMN-3210)
       # Enforces the DIRECTION of imports between omnibase_core sub-packages via
       # import-linter (.importlinter). Whole-graph check (grimp caches the graph
