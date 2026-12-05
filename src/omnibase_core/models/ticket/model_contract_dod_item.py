@@ -29,7 +29,15 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from omnibase_core.enums.ticket.enum_dod_check_type import EnumDodCheckType
 from omnibase_core.enums.ticket.enum_dod_evidence_execution_scope import (
@@ -204,6 +212,20 @@ class ModelContractDodItem(BaseModel):
         description="Path to evidence artifact (e.g., test output, screenshot)",
         max_length=_MAX_STRING_LENGTH,
     )
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_delivered_by(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, JsonValue]:
+        """Leave an empty ``delivered_by`` out of the dump (OMN-26934).
+
+        The contract fingerprint hashes the dump, so a fingerprint written
+        before the field existed must still recompute equal.
+        """
+        data: dict[str, JsonValue] = handler(self)
+        if not data.get("delivered_by"):
+            data.pop("delivered_by", None)
+        return data
 
     @model_validator(mode="after")
     def reject_sole_file_exists_check(self) -> ModelContractDodItem:
