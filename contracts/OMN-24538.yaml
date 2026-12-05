@@ -11,6 +11,26 @@ summary: "Three generic-format core validators start as shrink-only ratchets: a 
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn24538-ac1-accept-1745z-c2:
+      - label: AC1
+        criterion_hash: sha256:bab961f1e8a9367349077e97263c9c4a120cb624b1737b5699273f817eaef682
+        proposed_by: lane=dod-closeout-bind-2026-12-05T1745Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-12-05T1745Z-c2
+        accepted_at: '2026-12-05T18:11:53Z'
+    dod-omn24538-ac2-accept-1745z-c2:
+      - label: AC2
+        criterion_hash: sha256:a5b4ce0a56037e4dabfb7ba5a846984be32b17889a1c3a2c9ce70a436bb9e8c0
+        proposed_by: lane=dod-closeout-bind-2026-12-05T1745Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-12-05T1745Z-c2
+        accepted_at: '2026-12-05T18:11:53Z'
+    dod-omn24538-ac3-accept-1745z-c2:
+      - label: AC3
+        criterion_hash: sha256:848da2ab62ea7fad8d597fab61e5d43c40b29c2ed0e20f3de938b18b36f15ccc
+        proposed_by: lane=dod-closeout-bind-2026-12-05T1745Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-12-05T1745Z-c2
+        accepted_at: '2026-12-05T18:11:53Z'
 requirements:
   - id: req-omn24538-failopen
     statement: "A change that adds a silent default for a required input, an external read with no declared
@@ -94,3 +114,34 @@ dod_evidence:
           && env -u PYTHONPATH uv run python -m omnibase_core.nodes.node_validation_report_write_effect.runtime_validator_run
           omnibase_core.validation.validator_unread_outcome_declared:ValidatorUnreadOutcomeDeclared src/omnibase_core/nodes/node_invariant_analysis_check_compute/contract.yaml'"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn24538-ac1-accept-1745z-c2
+    description: "accepted AC1 binding: the required-input fallback checker tests pass at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_required_input_fallback.py -q --no-cov"
+        cwd: .
+  - id: dod-omn24538-ac2-accept-1745z-c2
+    description: "accepted AC2 binding: the unread-outcome-declared checker tests pass at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_unread_outcome_declared.py -q --no-cov"
+        cwd: .
+  - id: dod-omn24538-ac3-accept-1745z-c2
+    description: "accepted AC3 binding: the node-no-caller checker tests (baselined node admitted, new
+      one refused) pass at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_node_no_caller.py -q --no-cov"
+        cwd: .
