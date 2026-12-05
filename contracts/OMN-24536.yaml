@@ -10,6 +10,20 @@ summary: "The core ticket-creation gate gets one new rule row, missing_integrate
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn24536-ac1-accept-1745z-c2:
+      - label: AC1
+        criterion_hash: sha256:5509576e06ce9a90d60ca065626e7713d866d5a852d582d316757acd7700a9bd
+        proposed_by: lane=dod-closeout-bind-2026-12-05T1745Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-12-05T1745Z-c2
+        accepted_at: '2026-12-05T18:11:53Z'
+    dod-omn24536-ac2-accept-1745z-c2:
+      - label: AC2
+        criterion_hash: sha256:56651cf470538b79dd13edcd777ff644bb48c8ab6f64b2deb75fcd2ac90ad26e
+        proposed_by: lane=dod-closeout-bind-2026-12-05T1745Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-12-05T1745Z-c2
+        accepted_at: '2026-12-05T18:11:53Z'
 requirements:
   - id: req-omn24536-integrated-criterion
     statement: "A code ticket create is refused unless one criterion is an integrated criterion whose
@@ -68,3 +82,26 @@ dod_evidence:
         check_value: "uv run pytest tests/unit/validation/test_ticket_creation_integrated_rows.py -q --no-cov
           -o addopts='' -n 0 -k TheTicketNodePayloadShape"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn24536-ac1-accept-1745z-c2
+    description: "accepted AC1 binding: the integrated-criterion row tests (refused without, admitted
+      with a runtime-reading falsifier) pass at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_ticket_creation_integrated_rows.py -q --no-cov"
+        cwd: .
+  - id: dod-omn24536-ac2-accept-1745z-c2
+    description: "accepted AC2 binding: the create-gate parity and route-row tests pass with the integrated
+      row added"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_ticket_creation_integrated_rows.py tests/unit/validation/test_ticket_creation_parity.py
+          tests/unit/validation/test_ticket_creation_route_rows.py -q --no-cov"
+        cwd: .
