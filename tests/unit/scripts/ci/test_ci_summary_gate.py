@@ -757,13 +757,13 @@ class TestExternalContextEventContracts:
             actual[event_name] = tuple(emitted)
         assert actual == EXTERNAL_CONTEXTS_BY_EVENT
 
-    def test_l4_producers_retrigger_when_ci_summary_retriggers_on_pr_edit(self) -> None:
-        """A body evidence update must replace a stale L4 preflight verdict."""
+    def test_l4_producers_retrigger_on_pr_edit_while_main_ci_does_not(self) -> None:
+        """OMN-26830: main CI ignores a description edit; the L4 producers still re-run on it."""
 
         ci_document = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))
         ci_pull_request = _on_block(ci_document)["pull_request"]
         assert isinstance(ci_pull_request, dict)
-        assert "edited" in ci_pull_request["types"]
+        assert "edited" not in ci_pull_request["types"]
 
         expected_default_activities = {"opened", "synchronize", "reopened", "edited"}
         for context in ("DB ownership CI twin (B1)",):

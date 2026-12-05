@@ -1125,8 +1125,22 @@ def test_edited_does_not_trigger_main_ci_omn26830() -> None:
 
 
 def test_description_reading_gate_keeps_its_own_edited_workflow_omn26830() -> None:
-    """The description-reading gate runs from its own file on edited."""
-    workflows = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+    """The description-reading gate alone runs on edited: own file, group, budget, required check."""
+    root = Path(__file__).resolve().parents[3]
+    workflows = root / ".github" / "workflows"
+    # A description edit starts only the description gate: main CI must not
+    # list edited (this is what fails at the pre-change merge base).
+    assert "edited" not in _ci_workflow()[True]["pull_request"]["types"]
+    budget = yaml.safe_load(
+        (
+            root / "architecture-handshakes" / "pull-request-workflow-budget.yaml"
+        ).read_text(encoding="utf-8")
+    )
+    assert "call-repo-evidence-gate.yml" in yaml.safe_dump(budget)
+    required = yaml.safe_load(
+        (root / ".github" / "required-checks.yaml").read_text(encoding="utf-8")
+    )
+    assert "repo-evidence / dod-verify" in yaml.safe_dump(required)
     gate = yaml.safe_load(
         (workflows / "call-repo-evidence-gate.yml").read_text(encoding="utf-8")
     )
