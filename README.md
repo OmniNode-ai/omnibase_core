@@ -3,6 +3,18 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.88 (2026-12-05)
+
+### Release
+- Cut omnibase-core from dev at 0.47.88 by the scheduled release train.
+- 3 release-relevant commit(s) merged since v0.47.87.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.87
+- : extend hook_rev_exemptions expiry for rev 1c9566e2c249 and add OPERATOR-CONSENT ruling (#2423)
+- : Add ModelContractDeliveredBy and delivered_by field (#2422)
+- : partner_mcp contract block and core validator (#2420)
+
 ## v0.47.87 (2026-12-04)
 
 ### Release
