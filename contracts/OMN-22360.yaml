@@ -131,3 +131,29 @@ dod_evidence:
         check_value: uv run pytest tests/unit/validation/dependency_pins/test_scheduled_pin_bump.py tests/unit/scripts/test_schedule_downstream_pin_bump_workflow.py
           -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn22360-ac7-canary-refusal
+    description: "the check refuses a tree that adds an upward pin with exit 1 and passes a tree that
+      follows the layer order with exit 0, and the reusable dependency-pins workflow that consumers call
+      exists"
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/dependency_pins/test_runtime_dependency_pins.py
+          -q -o addopts='' -k file_overlays
+        cwd: ${OMNI_HOME}/omnibase_core
+      - check_type: command
+        check_value: test -s .github/workflows/dependency-pins.yml
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC7
+  - id: dod-omn22360-ac8-core-tree-clean
+    description: "the validator run on omnibase_core's own tree at this head exits 0 with no baseline
+      or allowlist; the consumer clones named by AC8 are read at their own landing-branch heads, not here"
+    source: manual
+    checks:
+      - check_type: command
+        check_value: uv run python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check
+          . --repo omnibase_core --hook-history .
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC8
