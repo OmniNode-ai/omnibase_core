@@ -82,3 +82,14 @@ dod_evidence:
         check_value: "uv run pytest tests/unit/nodes/node_dod_verify/test_omn_26783_prefixed_criterion_hash.py
           -q --no-cov"
         cwd: ${OMNI_HOME}/omnimarket
+  - id: dod-omn-26783-ac2-ac3-declared-hosted-readback
+    description: Hosted readback of this contract at the PR head; AC2 and AC3 are each declared under
+      requirements and each paired with a local_done_gate item that runs the sibling regression test.
+      The readback test file does not exist at the merge base, so this fails there.
+    source: manual
+    binds_ac: [AC2, AC3]
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_ticket_contract_ac2_ac3_omn26783.py -q
+        cwd: ${OMNI_HOME}/omnibase_core
