@@ -48,3 +48,15 @@ dod_evidence:
         check_value: uv run pytest tests/unit/validation/test_receipt_supersession_runner_provenance_omn_19050.py
           -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn19050-ac6-pr2400-runner-provenance
+    description: "this pull request's own AC6 evidence: the runner-provenance tests for the supersession
+      reader pass at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC6
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_receipt_supersession_runner_provenance_omn_19050.py
+          -q --no-cov -o addopts='' -n 0"
+        cwd: .
