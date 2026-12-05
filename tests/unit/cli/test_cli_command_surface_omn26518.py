@@ -391,9 +391,9 @@ def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides
 def test_command_surface_seed_declares_all_classified_groups() -> None:
     surface = _surface()
     assert (
-        len(surface.CLI_COMMAND_SURFACES) == 69
-    )  # 63 seeded, stack, sign-in groups, and tenant
-    assert len(surface.internal_command_names()) == 44  # 33 internal + 11 unclear
+        len(surface.CLI_COMMAND_SURFACES) == 70
+    )  # 63 seeded, stack, sign-in groups, tenant, and delegation-hook
+    assert len(surface.internal_command_names()) == 45  # 34 internal + 11 unclear
 
 
 # --------------------------------------------------------------------------
@@ -449,3 +449,39 @@ def test_command_surface_customer_can_invoke_update(
     assert result.exit_code == 0, result.output
     assert "Updating onex" in result.output
     assert "update" in _listed(probe)
+
+
+# --------------------------------------------------------------------------
+# command_surface_delegation_hook (OMN-26620)
+# --------------------------------------------------------------------------
+
+
+def test_command_surface_delegation_hook_is_declared_internal() -> None:
+    """omnimarket registers ``delegation-hook``, the command the onex Claude Code
+    plugin's hook runs. It is not a customer command, and it is declared rather
+    than left to the undeclared default (OMN-26620 amendment 21)."""
+    surface = _surface()
+    assert (
+        surface.declared_surface("delegation-hook")
+        is surface.EnumCliCommandSurface.INTERNAL
+    )
+    assert "delegation-hook" not in surface.customer_command_names()
+
+
+def test_command_surface_delegation_hook_is_unlisted_but_runs_by_name_without_switch(
+    switch_off: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The plugin's hook calls ``onex delegation-hook`` by name: it must resolve
+    with the switch unset, and ``onex --help`` must not list it."""
+    command = click.Command(name="delegation-hook")
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands={})
+    monkeypatch.setattr(
+        "omnibase_core.cli.cli_commands._load_extension_command",
+        lambda _entry_point: command,
+    )
+    register_lazy_cli_extensions(
+        probe,
+        [EntryPoint("delegation-hook", "x.y:delegation_hook", _CLI_EXTENSION_GROUP)],
+    )
+    assert "delegation-hook" not in _listed(probe)
+    assert probe.get_command(click.Context(probe), "delegation-hook") is command

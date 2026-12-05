@@ -19,7 +19,7 @@ callable by name, so in-house callers of ``onex scm`` need no switch. Fail close
 The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
 commands and update (OMN-25070), tenant (OMN-26782), and setup, tui, models,
 delegation, plugins and stack (OMN-26615) bring the customer total to 25.
-The 33 internal and 11 undecided groups are INTERNAL, including every
+The 34 internal and 11 undecided groups are INTERNAL, including every
 group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
 Operator switch: ``ONEX_CLI_SHOW_ALL_COMMANDS`` set to ``1``, ``true``, ``yes``
@@ -142,6 +142,9 @@ _INTERNAL_GROUPS: list[str] = [
     "lab-story-log",
     "lab",
     "trajectory-eval",
+    # OMN-26620: the command the onex Claude Code plugin's hook runs; called by
+    # name, never listed to a customer.
+    "delegation-hook",
 ]
 
 #: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3),
@@ -156,7 +159,7 @@ CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
     **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 25
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 11, undecided
-    **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
+    **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 34
 }
 
 
