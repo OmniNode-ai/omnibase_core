@@ -45,6 +45,9 @@ from omnibase_core.models.ticket.model_ac_binding import ModelAcBinding
 from omnibase_core.models.ticket.model_contract_ac_binding_retirement import (
     ModelContractAcBindingRetirement,
 )
+from omnibase_core.models.ticket.model_contract_delivered_by import (
+    ModelContractDeliveredBy,
+)
 
 _MAX_STRING_LENGTH = 10000
 _MAX_LIST_ITEMS = 1000
@@ -161,6 +164,18 @@ class ModelContractDodItem(BaseModel):
             "Bindings on OTHER evidence items in this contract that this item "
             "retires, each naming the item, the criterion label, and why that "
             "item's checks cannot settle that criterion."
+        ),
+    )
+    # OMN-26934: a criterion this change does not prove but another change
+    # delivers; the verifier holds the Done write until that change merges.
+    delivered_by: tuple[ModelContractDeliveredBy, ...] = Field(
+        default=(),
+        max_length=_MAX_LIST_ITEMS,
+        description=(
+            "Criteria this item binds as delivered by another change "
+            "(`repo#n`). The criterion counts as bound, so a slice of a "
+            "multi-repository ticket passes the criteria-drift check; the "
+            "ticket is not Done while any named change is unmerged."
         ),
     )
     linear_dod_text: str | None = Field(
