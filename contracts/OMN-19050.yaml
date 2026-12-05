@@ -9,6 +9,14 @@ summary: The omnibase_core merge-eligibility reader lets a prior FAIL supersede 
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn19050-ac6-runner-provenance:
+      - label: AC6
+        criterion_hash: sha256:57825f0e5c42f8de2eb5bdae38541a94b34ad6aa1c552b5c3a9cfe83ba5bd2fb
+        proposed_by: lane=dod-closeout-bind-2026-11-30T1745Z-c2
+        accepted_by: lane=dod-closeout-accept-2026-11-30T1745Z-c2
+        accepted_at: '2026-11-30T18:18:43Z'
 requirements:
   - id: req-omn19050-runner-provenance
     statement: The omnibase_core reader must refuse a record no runner produced when it would clear a
@@ -40,3 +48,15 @@ dod_evidence:
         check_value: uv run pytest tests/unit/validation/test_receipt_supersession_runner_provenance_omn_19050.py
           -q -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn19050-ac6-pr2400-runner-provenance
+    description: "this pull request's own AC6 evidence: the runner-provenance tests for the supersession
+      reader pass at this head"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC6
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_receipt_supersession_runner_provenance_omn_19050.py
+          -q --no-cov -o addopts='' -n 0"
+        cwd: .

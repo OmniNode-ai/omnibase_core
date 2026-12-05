@@ -1117,10 +1117,46 @@ def test_concurrency_cancels_only_pull_request_and_merge_group_runs() -> None:
         assert event not in cancel, f"{event} runs must never be cancelled"
 
 
-def test_edited_still_triggers_ci_for_ci_summary_re_evaluation() -> None:
+def test_edited_does_not_trigger_main_ci_omn26830() -> None:
+    """A description or title edit must not restart main CI (OMN-26830)."""
     pr_trigger = _ci_workflow()[True]["pull_request"]
     assert isinstance(pr_trigger, dict)
-    assert "edited" in pr_trigger["types"]
+    assert "edited" not in pr_trigger["types"]
+
+
+def test_description_reading_gate_keeps_its_own_edited_workflow_omn26830() -> None:
+    """The description-reading gate alone runs on edited: own file, group, budget, required check."""
+    root = Path(__file__).resolve().parents[3]
+    workflows = root / ".github" / "workflows"
+    # A description edit starts only the description gate: main CI must not
+    # list edited (this is what fails at the pre-change merge base).
+    assert "edited" not in _ci_workflow()[True]["pull_request"]["types"]
+    budget = yaml.safe_load(
+        (
+            root / "architecture-handshakes" / "pull-request-workflow-budget.yaml"
+        ).read_text(encoding="utf-8")
+    )
+    assert "call-repo-evidence-gate.yml" in yaml.safe_dump(budget)
+    required = yaml.safe_load(
+        (root / ".github" / "required-checks.yaml").read_text(encoding="utf-8")
+    )
+    assert "repo-evidence / dod-verify" in yaml.safe_dump(required)
+    gate = yaml.safe_load(
+        (workflows / "call-repo-evidence-gate.yml").read_text(encoding="utf-8")
+    )
+    assert "edited" in gate[True]["pull_request"]["types"]
+    assert "${{ github.workflow }}" in gate["concurrency"]["group"]
+    assert gate["concurrency"]["cancel-in-progress"] is True
+
+
+def test_description_edit_starts_only_the_description_gate_omn26830() -> None:
+    """AC3 structural form: of the workflows that list edited, main CI is not one."""
+    workflows = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+    assert "edited" not in _ci_workflow()[True]["pull_request"]["types"]
+    gate = yaml.safe_load(
+        (workflows / "call-repo-evidence-gate.yml").read_text(encoding="utf-8")
+    )
+    assert "edited" in gate[True]["pull_request"]["types"]
 
 
 @pytest.mark.parametrize(

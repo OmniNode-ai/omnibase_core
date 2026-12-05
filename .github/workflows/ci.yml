@@ -11,7 +11,7 @@ on:
     # on a draft->ready flip. `ready_for_review` ensures undrafting a dev PR
     # fires a full CI evaluation against the current head without requiring a
     # new push -- see test-parallel's/tests-integration's `if:` below.
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
     branches: [main, dev]
   workflow_dispatch:
@@ -23,8 +23,14 @@ on:
 # same PR queued behind the first and then ran in full anyway: on head f1fbad47
 # the second run waited 29 minutes before a 34.5 minute run, and 9 of 19 head
 # SHAs sampled had two or more run ids (ci-validator-scope audit, 2026-09-25).
-# The `edited` trigger type stays: a PR body PATCH (the change-control autobind
-# stamp) must still re-run CI Summary so it re-reads the Receipt Gate it polls.
+# The `edited` trigger type is NOT listed (OMN-26830): a PR description or title
+# edit restarted the whole CI run (and cancelled the one in flight) while no job
+# here reads the description. The old reason for keeping it, the change-control
+# autobind body PATCH that CI Summary had to re-read, ended with the OCC
+# retirement (OMN-20074): the evidence verdict is the caller-mode
+# `repo-evidence / dod-verify` context, produced by call-repo-evidence-gate.yml,
+# which has its own `edited` trigger, its own per-PR concurrency group, its own
+# pull-request-workflow-budget entry and its own required-checks row.
 # Cancelling can only finish sooner: the queued run would have run in full.
 #
 # merge_group is unchanged. Its group MUST be unique per queued batch commit:
