@@ -139,7 +139,8 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/dependency_pins/test_dependency_pins_wiring.py
-          tests/unit/validation/dependency_pins/test_runtime_dependency_pins.py -q -o addopts=''
+          tests/unit/validation/dependency_pins/test_runtime_dependency_pins.py -q -o addopts='' -k "own_ci
+          or reusable_workflow or scheduled_due_check or runtime_passes_and_fails"
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC7
@@ -150,7 +151,7 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/dependency_pins/test_dependency_pins_wiring.py
-          -q -o addopts='' -k no_baseline
+          -q -o addopts='' -k due_margin
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC8

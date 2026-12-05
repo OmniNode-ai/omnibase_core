@@ -39,3 +39,21 @@ def test_policy_records_no_baseline_or_allowlist() -> None:
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
     forbidden = [k for k in policy if "baseline" in k or "allowlist" in k]
     assert forbidden == []
+
+
+def test_scheduled_due_check_reaches_the_validator_package() -> None:
+    """The scheduled dispatch asks the same validator package whether a consumer is due."""
+    text = (WORKFLOWS / "downstream-pin-due.yml").read_text(encoding="utf-8")
+    assert (
+        "omnibase_core.nodes.node_dependency_pins_check_effect"
+        ".runtime_dependency_pin_due" in text
+    )
+    assert "publish-downstream-pin-bump.yml" in text
+
+
+def test_policy_declares_the_due_margin_as_data_without_a_baseline() -> None:
+    """The due margin is a policy value, and no baseline key stands beside it."""
+    policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
+    assert isinstance(policy["due_margin_releases"], int)
+    assert policy["due_margin_releases"] >= 1
+    assert [k for k in policy if "baseline" in k or "allowlist" in k] == []
