@@ -3867,6 +3867,20 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/full-suite-reuse.yml
 
+  # OMN-21592: try this head in omnimarket dev and omnibase_infra dev (import smoke, contract and CLI-surface
+  # tests). Report-only for now: the two jobs are on SOFT_ALLOWLIST in scripts/ci/ci_summary_gate.py, so a red
+  # one does not turn CI Summary red; requiring it is the operator's choice. A consumer that cannot be read fails.
+  consumer-check:
+    name: Consumer Check
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    uses: ./.github/workflows/consumer-check-reusable.yml
+    with:
+      core_sha: ${{ github.event.pull_request.head.sha }}
+    secrets:
+      consumer_token: ${{ secrets.CONSUMER_READ_TOKEN }}
+
   # OMN-16625: detached from `needs: [quality-gate]`. This job used to run
   # AFTER quality-gate's ~26 leaf validators finished -- too late to gate
   # those leaves themselves on docs_only, only useful for the Phase 2 test
@@ -3966,6 +3980,26 @@ jobs:
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "Zone filter: ERROR (rc=$RC) - defaulting to full matrix." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ---------------------------------------------------------------------------
+  # OMN-26670: a core change is installed into its consumers before it can merge.
+  # On 2026-11-23 omnibase_core 0.47.77 removed omnibase_core.cli.cli_work_ledger_render,
+  # which omnimarket's core_ticket_guard imported; nothing saw it until after the release.
+  # The logic is node_consumer_install_check_effect (contract, handler) and its overlay
+  # config/onex/overlays/node_consumer_install_check_effect.overlay.yaml; the
+  # reusable workflow below builds the head's wheel and calls the node. The job always
+  # runs, so the context is always produced; a docs-only diff skips every step in it.
+  # Required context to add (an operator or repo-admin action, never made by a PR), as
+  # GitHub names a called job: "consumer-install-check / Consumer Install Check (OMN-26670)"
+  # ---------------------------------------------------------------------------
+  consumer-install-check:
+    needs: [zone-filter]
+    uses: ./.github/workflows/consumer-install-check.yml
+    with:
+      candidate-distribution: omnibase-core
+      docs-only: ${{ needs.zone-filter.outputs.docs_only }}
+    permissions:
+      contents: read
 
   # ---------------------------------------------------------------------------
   # Phase 1.6 - Detect Changes (shadow mode)
@@ -4136,7 +4170,7 @@ jobs:
     if: >-
       always() && needs.quality-gate.result == 'success' &&
       needs.zone-filter.outputs.docs_only != 'true' &&
-      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft)
+      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/'))
       && needs.full-suite-reuse.outputs.reuse != 'true'
     # Self-hosted runners can slow sharply under memory pressure when the
     # duration cache is cold; keep the full-suite split timeout above the
@@ -4451,7 +4485,7 @@ jobs:
     if: >-
       always() && needs.quality-gate.result == 'success' &&
       needs.zone-filter.outputs.docs_only != 'true' &&
-      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft)
+      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/'))
       && needs.full-suite-reuse.outputs.reuse != 'true'
     strategy:
       fail-fast: false

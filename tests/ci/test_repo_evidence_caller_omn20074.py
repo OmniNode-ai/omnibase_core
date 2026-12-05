@@ -27,10 +27,9 @@ def test_caller_workflow_shape() -> None:
     assert isinstance(triggers, dict), "caller must declare a mapping on: block"
     assert set(triggers) == {"pull_request"}, "caller must run only on pull_request"
     trigger = triggers["pull_request"]
-    assert set(trigger) == {"branches", "types"}, (
-        "caller trigger must declare only branches and activity types"
+    assert set(trigger) == {"types"}, (
+        "caller trigger must declare only activity types (OMN-26715: no base filter)"
     )
-    assert trigger["branches"] == ["dev", "main"], "caller must target dev and main"
     assert trigger["types"] == [
         "opened",
         "synchronize",

@@ -1,0 +1,90 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26810
+title: "The partner_mcp contract block and its core validator accept the Cognee block and refuse seven
+  bad shapes"
+summary: >
+  ModelContractPartnerMcp, its per-tool model, two enums and the cross-block validator are added to the
+  base contract model, and the committed node contract schema is regenerated from the model.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26810-partner-mcp
+    statement: "A node contract can declare a partner_mcp block that core validates."
+    acceptance:
+      - id: "AC1"
+        statement: "AC1: the Cognee partner_mcp block with four mcp.tools entries validates"
+      - id: "AC2"
+        statement: "AC2: core rules 1 to 7 and duplicate exposed_name and tool_name are refused naming
+          the field"
+      - id: "AC3"
+        statement: "AC3: the timeout budget refuses at the sum and admits one millisecond above"
+      - id: "AC4"
+        statement: "AC4: the committed schema equals the model schema and core imports nothing from omnimarket"
+      - id: "AC5"
+        statement: "AC5: a contract without partner_mcp validates as before"
+evidence_requirements:
+  - kind: tests
+    description: "The partner_mcp contract tests pass"
+    command: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -p no:cacheprovider
+      --no-cov"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26810-cognee-validates
+    description: "The Cognee block validates."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -k cognee_block"
+        cwd: "."
+    binds_ac:
+      - AC1
+  - id: dod-omn26810-refusals
+    description: "Each bad shape and duplicate is refused naming the field."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -k bad_shape_is_refused"
+        cwd: "."
+    binds_ac:
+      - AC2
+  - id: dod-omn26810-budget-boundary
+    description: "The timeout budget refuses at the sum and admits one millisecond above."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -k budget"
+        cwd: "."
+    binds_ac:
+      - AC3
+  - id: dod-omn26810-schema-and-direction
+    description: "The committed schema equals the model schema; core imports nothing from omnimarket."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -k exported_schema_matches_model"
+        cwd: "."
+    binds_ac:
+      - AC4
+  - id: dod-omn26810-unchanged-without-block
+    description: "A contract without partner_mcp validates as before."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -k without_partner_mcp"
+        cwd: "."
+    binds_ac:
+      - AC5
+  - id: dod-omn26810-import-direction
+    description: "Core imports nothing from omnimarket."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/models/contracts/test_contract_partner_mcp.py -q -k omnimarket"
+        cwd: "."
+    binds_ac:
+      - AC4

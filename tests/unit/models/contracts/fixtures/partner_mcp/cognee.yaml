@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+name: node_cognee_mcp_adapter_effect
+contract_version: {major: 1, minor: 0, patch: 0}
+description: OMN-26810 section 4.2 Cognee partner_mcp fixture
+node_type: EFFECT_GENERIC
+input_model: omnibase_core.models.ModelInput
+output_model: omnibase_core.models.ModelOutput
+mcp:
+  expose: true
+  tools:
+    - tool_name: cognee_recall
+      access_class: read
+      description: "Cognee recall"
+      timeout_seconds: 30
+      input_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_recall.ModelCogneeRecallInput
+      output_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_recall.ModelCogneeRecallOutput
+      command_topic: onex.cmd.omnimarket.cognee-mcp-recall.v1
+      completed_topic: onex.evt.omnimarket.cognee-mcp-recall-completed.v1
+      failed_topic: onex.evt.omnimarket.cognee-mcp-recall-failed.v1
+    - tool_name: cognee_cognify_status
+      access_class: read
+      description: "Cognee cognify_status"
+      timeout_seconds: 30
+      input_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_cognify_status.ModelCogneeCognifyStatusInput
+      output_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_cognify_status.ModelCogneeCognifyStatusOutput
+      command_topic: onex.cmd.omnimarket.cognee-mcp-cognify-status.v1
+      completed_topic: onex.evt.omnimarket.cognee-mcp-cognify-status-completed.v1
+      failed_topic: onex.evt.omnimarket.cognee-mcp-cognify-status-failed.v1
+    - tool_name: cognee_remember
+      access_class: write
+      description: "Cognee remember"
+      timeout_seconds: 30
+      input_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_remember.ModelCogneeRememberInput
+      output_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_remember.ModelCogneeRememberOutput
+      command_topic: onex.cmd.omnimarket.cognee-mcp-remember.v1
+      completed_topic: onex.evt.omnimarket.cognee-mcp-remember-completed.v1
+      failed_topic: onex.evt.omnimarket.cognee-mcp-remember-failed.v1
+    - tool_name: cognee_forget
+      access_class: destructive
+      description: "Cognee forget"
+      timeout_seconds: 30
+      input_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_forget.ModelCogneeForgetInput
+      output_model: omnimarket.nodes.node_cognee_mcp_adapter_effect.models.model_cognee_forget.ModelCogneeForgetOutput
+      command_topic: onex.cmd.omnimarket.cognee-mcp-forget.v1
+      completed_topic: onex.evt.omnimarket.cognee-mcp-forget-completed.v1
+      failed_topic: onex.evt.omnimarket.cognee-mcp-forget-failed.v1
+partner_mcp:
+  adapter_contract_version: 1
+  partner:
+    id: cognee
+    display_name: "Cognee"
+  upstream:
+    settings_overlay: node_cognee_mcp_adapter_effect
+    connect_timeout_seconds: 5
+    per_attempt_timeout_seconds: 10
+    max_pacing_wait_seconds: 5
+    overhead_seconds: 2
+  auth:
+    scheme: none
+    header_name: null
+    credential_ref: null
+  egress:
+    destination: lab
+    max_request_bytes: 1048576
+    max_response_bytes: 4194304
+  circuit:
+    open_after_failures: 3
+    open_seconds: 60
+  tools:
+    - exposed_name: cognee_recall
+      upstream_name: recall
+      retry: {max_attempts: 2, backoff_seconds: 1.0, idempotency_key_field: null}
+      redact_response_fields: []
+    - exposed_name: cognee_cognify_status
+      upstream_name: cognify_status
+      retry: {max_attempts: 2, backoff_seconds: 1.0, idempotency_key_field: null}
+      redact_response_fields: []
+    - exposed_name: cognee_remember
+      upstream_name: remember
+      retry: {max_attempts: 1, backoff_seconds: 0.0, idempotency_key_field: null}
+      redact_response_fields: []
+    - exposed_name: cognee_forget
+      upstream_name: forget
+      retry: {max_attempts: 1, backoff_seconds: 0.0, idempotency_key_field: null}
+      redact_response_fields: []
