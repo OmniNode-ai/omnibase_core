@@ -11,6 +11,14 @@ summary: "The reusable zone-filter workflow diffed a pull request's recorded bas
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn25726-ac2-accepted:
+      - label: AC2
+        criterion_hash: sha256:d968b15deb911a9691b31b489a14d5d8cd83a2c848c11ffa71cdb50e90cb13db
+        proposed_by: lane=dod-closeout-bind-2026-12-06T2145Z-c3
+        accepted_by: lane=dod-closeout-accept-2026-12-06T2145Z-c3
+        accepted_at: '2026-12-06T22:30:29Z'
 requirements:
   - id: req-omn25726-zone-filter-own-files
     statement: "The Zone Filter check does not go red because the pull request's base branch moved after
@@ -97,3 +105,14 @@ dod_evidence:
         check_value: "sh -c 'test -f tests/ci/test_zone_filter_oversized_diff_omn25726.py && grep -c 100000
           .github/workflows/zone-filter.yml'"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25726-ac2-accepted
+    description: "Second-lane accepted binding for AC2: the regression test builds a pull request whose
+      base has moved, runs the workflow's real Compute changed files step and requires only the pull request's
+      own file."
+    source: manual
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_zone_filter_oversized_diff_omn25726.py -q --no-cov
+        cwd: .
