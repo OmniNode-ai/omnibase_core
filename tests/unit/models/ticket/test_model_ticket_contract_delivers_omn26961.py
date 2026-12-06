@@ -80,3 +80,13 @@ def test_ac3_a_label_bound_as_delivered_by_counts_as_present() -> None:
     data = _contract(delivers=["AC1"])
     data["dod_evidence"][0]["delivered_by"] = [{"label": "AC1", "change": "repo#1"}]
     assert ModelTicketContract.model_validate(data).delivers == ("AC1",)
+
+
+def test_own_contract_binds_every_live_criterion_of_the_ticket() -> None:
+    """contracts/OMN-26961.yaml binds AC1 to AC3 so dod-verify has no unbound criterion."""
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[4] / "contracts" / "OMN-26961.yaml"
+    contract = ModelTicketContract.from_yaml(path.read_text())
+    bound = {label for item in contract.dod_evidence for label in item.binds_ac}
+    assert {"AC1", "AC2", "AC3"} <= bound
