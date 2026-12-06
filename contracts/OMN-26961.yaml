@@ -1,0 +1,39 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26961
+title: "OMN-26961: delivers field on the ticket contract model"
+summary: "The omnibase_core slice of OMN-26961: ModelTicketContract accepts an optional top-level delivers
+  tuple (labels of the ticket's criteria this change delivers) with the delivered_by label rule, no duplicates,
+  each label bound in the contract. The hand-off and closer checks live in omniclaude-internal and omnimarket."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+evidence_requirements:
+  - kind: tests
+    description: "The delivers tests fail without the change and pass with it."
+    command: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py -q
+      --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26961-core-delivers-field
+    description: "A contract with delivers validates and round-trips, one without is unchanged, and a
+      malformed, duplicate or unbound label is refused."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26961-deploy-checkout
+    description: "Deploy-gate evidence: the change adds a contract field and checks only; no topic, migration,
+      image or service deploy is needed. The new test file runs at the checkout on a hosted runner."
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
