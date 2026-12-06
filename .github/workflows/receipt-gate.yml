@@ -1497,7 +1497,8 @@ jobs:
       # that binds a criterion the pull request adds or changes; the must-fail
       # control runs the same set without the diff-named items. Any item that
       # references a scoped item, or that a scoped item references, comes
-      # with it, so a supersession or a binding retirement is never split.
+      # with it, so a supersession is never split; a binding retirement is a label
+      # check and brings none of the items it names (OMN-23242).
       # A contract that cannot be compared is verified in full. A cited
       # contract whose every item and criterion is carried binds no evidence
       # of its own and is refused here, before any check runs. Without this an
@@ -1640,7 +1641,10 @@ jobs:
                   if not isinstance(item, dict):
                       continue
                   for key, value in item.items():
-                      if key == "id":
+                      # A supersedes_ac_binding entry is a label check on a target the
+                      # carrying item names, not a reference to run it (OMN-23242): 106
+                      # entries pulled 104 items into the head run and the control.
+                      if key in ("id", "supersedes_ac_binding"):
                           continue
                       for text in strings(value):
                           for token in re.split(r"[\s,:;]+", text):

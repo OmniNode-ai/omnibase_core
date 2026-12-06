@@ -407,15 +407,34 @@ def test_a_changed_item_runs_and_its_carried_criterion_is_not_re_proven(
 def test_a_supersession_or_binding_retirement_is_never_split(tmp_path: Path) -> None:
     superseding = _item(151, "tests/test_new.py")
     superseding["evidence_artifact"] = "supersedes_dod_evidence:dod-3"
-    retiring = _item(152, "tests/test_new.py")
-    retiring["supersedes_ac_binding"] = [{"item": "dod-9", "label": "AC9"}]
     head = json.loads(json.dumps(CARRIED))
-    head["dod_evidence"] += [superseding, retiring]
-    head["requirements"] += [_criterion(151), _criterion(152)]
+    head["dod_evidence"] += [superseding]
+    head["requirements"] += [_criterion(151)]
     gate = _Gate(tmp_path, CARRIED, head)
     assert gate.run("scope").returncode == 0
     for side in ("head", "base"):
-        assert _ids(gate.scoped(side)) == ["dod-3", "dod-9", "dod-151", "dod-152"]
+        assert _ids(gate.scoped(side)) == ["dod-3", "dod-151"]
+
+
+@pytest.mark.skipif(TOOLS_MISSING, reason="bash, git and jq are required")
+def test_a_binding_retirement_is_a_label_check_that_adds_no_verifier_items(
+    tmp_path: Path,
+) -> None:
+    # OMN-23242: the retirement of AC4..AC150 by one carrier named 106 targets and
+    # the scope pulled every one into the head run and the must-fail control.
+    retiring = _item(152, "tests/test_new.py")
+    retiring["supersedes_ac_binding"] = [
+        {"item": f"dod-{number}", "label": f"AC{number}", "superseded_by": "dod-1"}
+        for number in range(4, 110)
+    ]
+    assert len(retiring["supersedes_ac_binding"]) == 106
+    head = json.loads(json.dumps(CARRIED))
+    head["dod_evidence"] += [retiring]
+    head["requirements"] += [_criterion(152)]
+    gate = _Gate(tmp_path, CARRIED, head)
+    assert gate.run("scope").returncode == 0
+    for side in ("head", "base"):
+        assert _ids(gate.scoped(side)) == ["dod-152"]
 
 
 @pytest.mark.skipif(TOOLS_MISSING, reason="bash, git and jq are required")
