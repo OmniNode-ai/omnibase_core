@@ -275,7 +275,7 @@ def _detect_package_name(project_root: Path) -> str | None:
 
 @click.group("new")
 def new_group() -> None:  # stub-ok
-    """Scaffold new ONEX components."""
+    """Scaffold new onex components."""
 
 
 @new_group.command("node")

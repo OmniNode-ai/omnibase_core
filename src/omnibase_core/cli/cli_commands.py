@@ -171,7 +171,7 @@ class _LazyCoreCommandGroup(click.Group):
         }
         self.commands.update(helps)
         try:
-            super().format_commands(ctx, formatter)
+            _surface.write_command_sections(self, ctx, formatter)
         finally:
             for name in helps:
                 del self.commands[name]
@@ -227,25 +227,25 @@ def _interactive_terminal() -> bool:
 )
 @click.pass_context
 def cli(ctx: click.Context, verbose: bool) -> None:
-    """ONEX CLI - Command line tools for omnibase_core.
+    """onex: send coding tasks to the model that fits them.
+
+    Start: onex (opens the onex TUI) or onex setup.
 
     \b
-    Quickstart (new developer):
-        onex setup
+    Everyday:
+        onex delegate "explain this regex"   send one task to your models
+        onex models add <provider>           add a model
+        onex models test                     check that your models answer
+        onex doctor                          check this computer
+        onex --version                       show the version
 
     \b
-    Verbose Mode (-v, --verbose):
-        Enables detailed output. Supported by:
-        - validate: Shows file counts and error details
-        - info: Shows Python path, working directory, installed ONEX packages
-        - health: Shows detailed status messages for each check
+    For developers:
+        onex validate src/                   check onex compliance
+        onex info                            show the Python path and packages
+        onex --verbose health                show each health check in detail
 
-    \b
-    Examples:
-        onex --version
-        onex validate src/
-        onex info
-        onex --verbose health
+    -v, --verbose adds detail to validate, info and health.
     """
     ctx.ensure_object(dict)
     ctx.obj["verbose"] = verbose
@@ -291,7 +291,7 @@ def validate(
     strict: bool,
     quiet: bool,
 ) -> None:
-    """Validate ONEX compliance for directories.
+    """Validate onex compliance for directories.
 
     Runs ONEX architecture and pattern validation on the specified
     directories. If no directories are provided, defaults to 'src/'.
@@ -438,7 +438,7 @@ def _display_validation_result(
 @cli.command()
 @click.pass_context
 def info(ctx: click.Context) -> None:
-    """Display information about omnibase_core.
+    """Display information about onex.
 
     Shows version, Python version, and package information.
     """
@@ -526,7 +526,7 @@ def discover(ctx: click.Context, strict: bool) -> None:
 )
 @click.pass_context
 def health(ctx: click.Context, component: str | None, as_json: bool) -> None:
-    """Check health status of ONEX components.
+    """Check health status of onex components.
 
     Performs basic health checks on ONEX infrastructure including
     Kafka reachability. Use --json for structured output.

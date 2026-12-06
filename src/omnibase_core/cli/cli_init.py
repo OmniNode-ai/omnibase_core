@@ -154,7 +154,7 @@ def init_command(
     force: bool,
     onex_home: Path | None,
 ) -> None:
-    """Scaffold a new ONEX project directory, or write only the user config.
+    """Scaffold a new onex project directory, or write only the user config.
 
     First time on this machine? Run onex setup instead.
 

@@ -251,6 +251,35 @@ def customer_view(
     return view
 
 
+def write_command_sections(
+    group: click.Group, ctx: click.Context, formatter: click.HelpFormatter
+) -> None:
+    """Customer commands first, then the developer commands the switch lists.
+
+    Amended 2026-12-06 (OMN-26620 Amendment 23, item 24): the listing is one
+    flat A-Z table in click; with the operator switch on a customer could not
+    tell which commands were theirs. No command is dropped.
+    """
+    rows = [
+        (name, command)
+        for name in group.list_commands(ctx)
+        if (command := group.get_command(ctx, name)) is not None and not command.hidden
+    ]
+    if not rows:
+        return
+    limit = formatter.width - 6 - max(len(name) for name, _ in rows)
+    customer = customer_command_names()
+    for title, members in (
+        ("Commands", [row for row in rows if row[0] in customer]),
+        ("Developer commands", [row for row in rows if row[0] not in customer]),
+    ):
+        if members:
+            with formatter.section(title):
+                formatter.write_dl(
+                    [(name, cmd.get_short_help_str(limit)) for name, cmd in members]
+                )
+
+
 class _ExtensionHost(Protocol):
     """The lazy root group: advertised ``onex.cli`` extensions, and a resolver."""
 
@@ -298,6 +327,7 @@ __all__ = [
     "OPERATOR_SWITCH_ENV",
     "UNCLEAR_PENDING_OPERATOR_DECISION",
     "command_is_visible",
+    "write_command_sections",
     "customer_view",
     "customer_command_names",
     "declared_surface",
