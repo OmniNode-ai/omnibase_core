@@ -19,7 +19,7 @@ callable by name, so in-house callers of ``onex scm`` need no switch. Fail close
 The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
 commands and update (OMN-25070), tenant (OMN-26782), and setup, tui, models,
 delegation, plugins and stack (OMN-26615) bring the customer total to 25.
-The 33 internal and 11 undecided groups are INTERNAL, including every
+The 34 internal and 11 undecided groups are INTERNAL, including every
 group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
 Operator switch: ``ONEX_CLI_SHOW_ALL_COMMANDS`` set to ``1``, ``true``, ``yes``
@@ -142,6 +142,9 @@ _INTERNAL_GROUPS: list[str] = [
     "lab-story-log",
     "lab",
     "trajectory-eval",
+    # OMN-26620: the command the onex Claude Code plugin's hook runs; called by
+    # name, never listed to a customer.
+    "delegation-hook",
 ]
 
 #: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3),
@@ -156,7 +159,7 @@ CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
     **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 25
     **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 11, undecided
-    **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
+    **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 34
 }
 
 
@@ -248,6 +251,35 @@ def customer_view(
     return view
 
 
+def write_command_sections(
+    group: click.Group, ctx: click.Context, formatter: click.HelpFormatter
+) -> None:
+    """Customer commands first, then the developer commands the switch lists.
+
+    Amended 2026-12-06 (OMN-26620 Amendment 23, item 24): the listing is one
+    flat A-Z table in click; with the operator switch on a customer could not
+    tell which commands were theirs. No command is dropped.
+    """
+    rows = [
+        (name, command)
+        for name in group.list_commands(ctx)
+        if (command := group.get_command(ctx, name)) is not None and not command.hidden
+    ]
+    if not rows:
+        return
+    limit = formatter.width - 6 - max(len(name) for name, _ in rows)
+    customer = customer_command_names()
+    for title, members in (
+        ("Commands", [row for row in rows if row[0] in customer]),
+        ("Developer commands", [row for row in rows if row[0] not in customer]),
+    ):
+        if members:
+            with formatter.section(title):
+                formatter.write_dl(
+                    [(name, cmd.get_short_help_str(limit)) for name, cmd in members]
+                )
+
+
 class _ExtensionHost(Protocol):
     """The lazy root group: advertised ``onex.cli`` extensions, and a resolver."""
 
@@ -295,6 +327,7 @@ __all__ = [
     "OPERATOR_SWITCH_ENV",
     "UNCLEAR_PENDING_OPERATOR_DECISION",
     "command_is_visible",
+    "write_command_sections",
     "customer_view",
     "customer_command_names",
     "declared_surface",
