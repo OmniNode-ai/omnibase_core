@@ -3,6 +3,16 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.89 (2026-12-06)
+
+### Release
+- Cut omnibase-core from dev at 0.47.89 by the scheduled release train.
+- 1 release-relevant commit(s) merged since v0.47.88.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.88
+- feat: scheduled downstream pin bump when a consumer is within one release of the bound (#2416)
+
 ## v0.47.88 (2026-12-05)
 
 ### Release
