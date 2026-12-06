@@ -19,6 +19,8 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _AC_LABEL_RE = re.compile(r"^(AC|DOD)[-_ .]?(\d+)([a-zA-Z]?)$", re.IGNORECASE)
+# Shared with ModelTicketContract.delivers (OMN-26961): one label rule.
+AC_LABEL_RE = _AC_LABEL_RE
 _CHANGE_RE = re.compile(r"^(?:[A-Za-z0-9_.-]+/)?[A-Za-z0-9_.-]+#[1-9][0-9]*$")
 
 
@@ -58,4 +60,4 @@ class ModelContractDeliveredBy(BaseModel):
         return text
 
 
-__all__ = ["ModelContractDeliveredBy"]
+__all__ = ["AC_LABEL_RE", "ModelContractDeliveredBy"]
