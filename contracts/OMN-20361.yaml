@@ -1,0 +1,73 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-20361
+title: "publish-downstream-pin-bump.yml fails every run on repos where allow_auto_merge is false (omnibase_spi,
+  omniintelligence): arm step must skip, not fail"
+summary: "The Open PR + enable auto-merge step of publish-downstream-pin-bump.yml reads the downstream
+  repository's allow_auto_merge setting. An explicit false leaves the bump PR unarmed, writes the PR URL
+  and a plain squash hand-landing line to the job summary and exits 0; true or a null read still arms,
+  and only GitHub's own not-allowed refusal is tolerated."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn20361-ac1-manual-fallback:
+      - label: AC1
+        criterion_hash: sha256:e52eb892dc67d1b5d229900a828eb842becb5665f1391b1f807df04f0469b98b
+        proposed_by: lane=dod-closeout-bind-2026-12-06T0145Z-c0
+        accepted_by: lane=dod-closeout-accept-2026-12-06T0145Z-c0
+        accepted_at: '2026-12-06T02:15:45Z'
+    dod-omn20361-ac2-arming-preserved:
+      - label: AC2
+        criterion_hash: sha256:87d88071504675037903c530de1cf2c3652ccd0762332a0771e4127db0099ca5
+        proposed_by: lane=dod-closeout-bind-2026-12-06T0145Z-c0
+        accepted_by: lane=dod-closeout-accept-2026-12-06T0145Z-c0
+        accepted_at: '2026-12-06T02:15:45Z'
+requirements:
+  - id: req-omn20361-arm-skips-when-disallowed
+    statement: "The pin-bump leg must not fail on a downstream repository that disallows auto-merge, and
+      must still arm and still fail on any other arm error where auto-merge is allowed."
+    acceptance:
+      - id: AC1
+        statement: "AC1: A leg whose repo reports allow_auto_merge false opens (or finds) the bump PR,
+          skips enablePullRequestAutoMerge, writes the PR URL and a plain `gh pr merge --squash` hand-landing
+          line to the job summary, and exits 0"
+      - id: AC2
+        statement: "AC2: A leg whose repo reports allow_auto_merge true still arms the PR, and a failure
+          of the arm call with any message other than `Auto merge is not allowed for this repository`
+          still fails the leg"
+evidence_requirements:
+  - kind: tests
+    description: "The pin-bump arming tests pass at the checkout."
+    command: "uv run pytest tests/ci/test_publish_downstream_pin_bump_arming_omn20361.py -q --no-cov"
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn20361-ac1-manual-fallback
+    description: "with a stub gh returning allow_auto_merge false, the Open PR + enable auto-merge step
+      exits 0, makes no graphql arm call, and writes the PR URL plus a plain squash hand-landing line
+      without --auto to the job summary"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest \"tests/ci/test_publish_downstream_pin_bump_arming_omn20361.py::test_auto_merge_arming[disabled-manual-fallback]\"
+          -q --no-cov"
+        cwd: .
+  - id: dod-omn20361-ac2-arming-preserved
+    description: "a true policy arms with exactly one graphql call, a rate-limit arm failure fails the
+      leg, and a null policy with the not-allowed refusal exits 0 with the PR URL in the summary"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/ci/test_publish_downstream_pin_bump_arming_omn20361.py::test_auto_merge_arming
+          -q --no-cov"
+        cwd: .
