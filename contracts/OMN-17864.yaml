@@ -12,12 +12,7 @@ requirements:
   - id: req-omn17864-bounded-recovery
     statement: CI Summary must allow eligible replacement producers and transient API failures to recover
       while rejecting unrelated events and failing closed at its configured deadline.
-    acceptance:
-      - id: AC1
-        statement: 'AC1: executing the shipped Bash poller and real gate CLI proves replacement recovery,
-          unrelated-event rejection, bounded sustained holds, bounded unreadable inputs, transient API
-          recovery, and API reads bounded by the remaining budget. -- falsifier: uv run pytest tests/ci/test_ci_summary_l4_wait_omn20522.py
-          -q -o addopts=""'
+    acceptance: []
 evidence_requirements:
   - kind: tests
     description: Execute the shipped poller and gate CLI with API and clock adapters, including deadline
@@ -66,12 +61,6 @@ dod_evidence:
         retired_by: q-auto2373-0513x
         retired_at: '2026-12-06T06:10:00Z'
       - item: dod-omn-17864-generic-verdict
-        label: AC1
-        reason_kind: no_longer_applicable
-        reason: AC1 is not on the live ticket, so this item proves no ticket criterion.
-        retired_by: q-auto2373-0513x
-        retired_at: '2026-12-06T06:10:00Z'
-      - item: dod-omn-17864-cutover-parity
         label: AC1
         reason_kind: no_longer_applicable
         reason: AC1 is not on the live ticket, so this item proves no ticket criterion.
