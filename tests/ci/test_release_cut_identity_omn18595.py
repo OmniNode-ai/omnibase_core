@@ -668,3 +668,15 @@ def test_release_changelog_retains_version_0_47_90_in_root_readme() -> None:
         in readme
     )
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_91_in_root_readme() -> None:
+    """Keep the 0.47.91 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.91 (2026-12-08)" in readme
+    assert "### Included Since v0.47.90" in readme
+    assert (
+        "- feat: core package remover is onex uninstall-package, uninstall is a customer group (#2431)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
