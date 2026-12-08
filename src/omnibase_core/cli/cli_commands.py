@@ -764,7 +764,7 @@ def _check_kafka_reachable() -> tuple[bool, str]:
 
 # Every built-in core command above (compliance, composition-report,
 # contract, demo, db, spdx, validate-shape, new, init, registry, doctor,
-# install, uninstall, scaffold-channel-adapter, port-openclaw, run,
+# install, uninstall-package, scaffold-channel-adapter, port-openclaw, run,
 # run-node, pack, bootstrap, config, refresh-credentials, hooks) is
 # registered lazily via _LAZY_BUILTIN_COMMANDS above (OMN-19444), not
 # imported and attached here.
