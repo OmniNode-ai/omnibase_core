@@ -53,6 +53,6 @@ class CheckPostgres(DoctorCheckBase):
             else EnumHealthStatusValue.UNHEALTHY,
             message="PostgreSQL accepting connections"
             if ok
-            else "PostgreSQL not reachable",
+            else "PostgreSQL not reachable. Fix: start it, or check its address, then run onex doctor again.",
             duration_ms=int((time.monotonic() - start) * 1000),
         )

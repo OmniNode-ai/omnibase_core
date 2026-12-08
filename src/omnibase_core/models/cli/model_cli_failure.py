@@ -12,14 +12,27 @@ from __future__ import annotations
 
 import functools
 import re
+import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NoReturn, ParamSpec, TypeVar
+from typing import Any, NoReturn, ParamSpec, TypeVar
 
 import click
 
 _REINSTALL = "Fix: run `uv tool install --reinstall omninode-onex`."
+
+#: What a doctor check may raise and still be shown as the plain "could not finish" result.
+CHECK_FAULTS = (
+    OSError,
+    ValueError,
+    TypeError,
+    RuntimeError,
+    LookupError,
+    AttributeError,
+    ImportError,
+    subprocess.SubprocessError,
+)
 
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
@@ -43,6 +56,21 @@ _WORDS: dict[str, str] = {
         "onex CLI could not list the installed onex packages. Fix: run onex doctor."
     ),
     "command_load": ("The onex {command_name} command could not start. " + _REINSTALL),
+    "node_unknown": (
+        "onex does not know a node called {item}. Known nodes: {known}. "
+        "Fix: use one of them."
+    ),
+    "node_duplicate": (
+        "Two installed packages both provide a node called {item}. "
+        "Fix: remove one of them, then run the command again."
+    ),
+    "node_unresolved": (
+        "onex could not find the code of the node {item}. " + _REINSTALL
+    ),
+    "node_no_contract": (
+        "The node {item} has no contract file where onex expects it. "
+        "Fix: pass --contract with the contract file."
+    ),
     "init_config_exists": (
         "{config} already exists. "
         "Fix: run onex init --user-config --force to overwrite it."
@@ -71,25 +99,43 @@ _WORDS: dict[str, str] = {
         "A node named {item} already exists in this project. "
         "Fix: choose a different node name."
     ),
+    "doctor_crashed": (
+        "This check could not finish. Fix: Run `uv tool install --reinstall omninode-onex`."
+    ),
+    "doctor_kafka_port": (
+        "The configured message-bus address has a port that is not a number. "
+        "Fix: set the message-bus address again with a number after the colon."
+    ),
+    "doctor_kafka_down": (
+        "Redpanda not reachable. "
+        "Fix: start it, or check the message-bus address, then run onex doctor again."
+    ),
     "new_write": (
         "onex new could not write the node files. "
         "Fix: check that you can write to this project, then run it again."
     ),
 }
 
-_ASSIGNMENT_KEYS = (
-    r"password|passwd|secret|api[_-]?key|apikey|access[_-]?key|private[_-]?key|"
-    r"auth[_-]?token|access[_-]?token|token|authorization"
+_CRED_WORDS = (
+    r"(?:password|passwd|secret|api[_-]?key|apikey|access[_-]?key|private[_-]?key|"
+    r"token|authorization|credential)"
 )
-_ASSIGNED = re.compile(
-    rf"(?i)\b({_ASSIGNMENT_KEYS})\b(\s*[:=]\s*)(?:Bearer\s+)?[^\s,;'\"\]]+"
-)
+# A name that holds a credential word anywhere in it: LINEAR_API_KEY, MY_SECRET_TOKEN, password.
+_NAME = rf"[A-Za-z0-9_.-]*{_CRED_WORDS}[A-Za-z0-9_.-]*"
+_ASSIGNED = re.compile(rf"(?i)\b({_NAME})(\s*[:=]\s*)(?:Bearer\s+)?[^\s,;'\"\]]+")
+# --password value, --api-key value (the value is the next word).
+_FLAG_VALUE = re.compile(rf"(?i)(--{_NAME}\s+)(?!-)[^\s'\"]+")
+# the user-and-secret part of an address, before the host
+_SLASHES = "/" * 2
+_USERINFO = re.compile(rf"([A-Za-z][A-Za-z0-9+.-]*:{_SLASHES}[^/\s:@]+:)[^@\s/]+(@)")
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _PREFIXED = re.compile(r"\b(?:sk|lin_api|ghp|gho|xox[bap])[-_][A-Za-z0-9_-]{8,}")
 
 
 def redact(text: str) -> str:
     """Remove credential-shaped text before it is written to the log."""
+    text = _USERINFO.sub(rf"\1{_placeholder}\2", text)
+    text = _FLAG_VALUE.sub(rf"\1{_placeholder}", text)
     text = _ASSIGNED.sub(rf"\1\2{_placeholder}", text)
     return _PREFIXED.sub(_placeholder, _BEARER.sub(_placeholder, text))
 
@@ -133,6 +179,29 @@ def failure(
     return click.ClickException(say(name, **values))
 
 
+def node_failure(
+    name: str, node: str, detail: str = "", **values: object
+) -> click.ClickException:
+    """The failure of onex run-node's contract lookup for ``node``: one plain sentence."""
+    return failure(name, command="run-node", detail=detail, item=repr(node), **values)
+
+
+def crashed_check_result(check: Any, error: BaseException) -> Any:
+    """A doctor check that crashed: the plain result, with what it raised kept in the log."""
+    from omnibase_core.enums.enum_health_status_value import EnumHealthStatusValue
+    from omnibase_core.models.doctor.model_doctor_check_result import (
+        ModelDoctorCheckResult,
+    )
+
+    log_detail("doctor", f"{check.check_id}: {type(error).__name__}: {error}")
+    return ModelDoctorCheckResult(
+        name=check.check_name,
+        category=check.category,
+        status=EnumHealthStatusValue.UNHEALTHY,
+        message=say("doctor_crashed"),
+    )
+
+
 def require_folders(command: str, folders: tuple[Path, ...]) -> None:
     """Stop the command in plain words when a named folder is not a folder."""
     for folder in folders:
@@ -146,7 +215,7 @@ def load_failure(error: Exception, name: str, operator: bool) -> NoReturn:
     """Stop with the plain sentence when command ``name`` cannot load; the operator sees the full error."""
     if operator:
         raise error
-    detail = str(error)
+    detail = f"{type(error).__name__}: {error}"
     raise failure(
         "command_load", command=name, detail=detail, command_name=name
     ) from error

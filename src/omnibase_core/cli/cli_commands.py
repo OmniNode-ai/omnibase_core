@@ -158,9 +158,10 @@ class _LazyCoreCommandGroup(click.Group):
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         if _surface.command_is_visible(cmd_name, ctx.meta):
             try:
-                return _surface.customer_view(cmd_name, self._load(ctx, cmd_name))
-            except ModelOnexError as e:
+                command = self._load(ctx, cmd_name)
+            except (ModelOnexError, ImportError, AttributeError) as e:
                 _fail.load_failure(e, cmd_name, _surface.operator_switch_on())
+            return _surface.customer_view(cmd_name, command)
         # Hidden is unlisted, not unregistered (click hidden=True semantics).
         return _surface.resolve_hidden_command(self, ctx, cmd_name)
 
