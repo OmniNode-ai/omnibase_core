@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 from string import Template
 
@@ -17,6 +16,7 @@ from omnibase_core.cli.cli_user_config import (
     user_config_path,
 )
 from omnibase_core.errors.model_onex_error import ModelOnexError
+from omnibase_core.models.cli import model_cli_failure as _fail
 
 PYPROJECT_TEMPLATE = Template(
     """\
@@ -77,17 +77,17 @@ def _bootstrap_user_config(onex_home: Path, force: bool) -> None:
 
     if config_file.exists():
         if not force:
-            click.echo(
-                f"Error: {config_file} already exists. Use --force to overwrite.",
-                err=True,
+            raise _fail.failure(
+                "init_config_exists", command="init", config=config_file
             )
-            sys.exit(1)
         try:
             migrated = migrate_user_config_file(config_file)
         except ModelOnexError as exc:
             # boundary-ok: CLI surface — report the unusable file, do not rewrite it.
-            click.echo(f"Error: {config_file} cannot be migrated: {exc}", err=True)
-            sys.exit(1)
+            name = "init_config_unreadable"
+            raise _fail.failure(
+                name, command="init", detail=str(exc), config=config_file
+            ) from exc
         _ensure_state_dirs(onex_home)
         if migrated:
             click.echo(
@@ -147,6 +147,7 @@ def _echo_next_steps(config_file: Path) -> None:
     hidden=True,
     help="Override ~/.onex location (for testing).",
 )
+@_fail.plain_on_os_error("init_write", command="init")
 def init_command(
     project_name: str | None,
     base_path: Path,
@@ -182,10 +183,7 @@ def init_command(
     project_dir = base_path / project_name
 
     if project_dir.exists() and any(project_dir.iterdir()):
-        raise click.ClickException(
-            f"Directory '{project_dir}' already exists and is not empty. "
-            f"Choose a different name or remove the existing directory."
-        )
+        raise _fail.failure("init_folder_exists", command="init", item=project_name)
 
     project_dir.mkdir(parents=True, exist_ok=True)
 

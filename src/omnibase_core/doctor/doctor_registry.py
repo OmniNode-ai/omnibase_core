@@ -46,15 +46,12 @@ class DoctorRegistry:
 
     def run_all(self) -> list[ModelDoctorCheckResult]:
         results: list[ModelDoctorCheckResult] = []
+        module = importlib.import_module(
+            "omnibase_core.nodes.node_doctor_registry_effect.handler"
+        )
         for check in self.list_all():
             start = time.monotonic()
-            try:
-                result = check.run()
-            except (OSError, TypeError, ValueError):
-                module = importlib.import_module(
-                    "omnibase_core.nodes.node_doctor_registry_effect.handler"
-                )
-                result = module.crashed_result(check)
+            result = module.run_check(check)
             elapsed_ms = int((time.monotonic() - start) * 1000)
             # Attach timing if not already set
             if result.duration_ms == 0:

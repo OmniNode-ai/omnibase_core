@@ -27,7 +27,7 @@ def _parse_kafka_bootstrap() -> tuple[str, int] | None:
     except ValueError:
         # error-ok: re-raising with better message at system boundary
         raise ValueError(
-            f"Bootstrap server address contains a non-numeric port: {port_str!r}"
+            "The configured message-bus address has a port that is not a number. Fix: set the address again with a number after the colon."
         )
 
 

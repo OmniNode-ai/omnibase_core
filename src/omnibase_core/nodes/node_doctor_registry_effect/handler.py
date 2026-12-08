@@ -5,12 +5,14 @@
 from __future__ import annotations
 
 import importlib
+import subprocess
 from collections.abc import Iterable
 from importlib.metadata import EntryPoint
 from typing import Any
 
 from omnibase_core.doctor.doctor_check_base import DoctorCheckBase
 from omnibase_core.enums.enum_health_status_value import EnumHealthStatusValue
+from omnibase_core.models.cli.model_cli_failure import log_detail
 from omnibase_core.models.doctor.model_cli_doctor_request import (
     ModelCliDoctorRequest,
 )
@@ -21,8 +23,18 @@ from omnibase_core.models.doctor.model_doctor_check_result import (
     ModelDoctorCheckResult,
 )
 
-__all__ = ["NodeDoctorRegistryEffect", "crashed_result", "discover"]
+__all__ = ["NodeDoctorRegistryEffect", "crashed_result", "discover", "run_check"]
 
+_CHECK_FAULTS = (
+    OSError,
+    ValueError,
+    TypeError,
+    RuntimeError,
+    LookupError,
+    AttributeError,
+    ImportError,
+    subprocess.SubprocessError,
+)
 _CRASHED = (
     "This check could not finish. Fix: Run `uv tool install --reinstall omninode-onex`."
 )
@@ -36,6 +48,15 @@ def crashed_result(check: DoctorCheckBase) -> ModelDoctorCheckResult:
         status=EnumHealthStatusValue.UNHEALTHY,
         message=_CRASHED,
     )
+
+
+def run_check(check: DoctorCheckBase) -> ModelDoctorCheckResult:
+    """Run one check; whatever it raises becomes the plain crashed result, raw text to the log."""
+    try:
+        return check.run()
+    except _CHECK_FAULTS as exc:
+        log_detail("doctor", f"{check.check_id}: {type(exc).__name__}: {exc}")
+        return crashed_result(check)
 
 
 class NodeDoctorRegistryEffect:
