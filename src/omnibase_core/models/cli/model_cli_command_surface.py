@@ -17,8 +17,11 @@ Hidden means unlisted only (click ``hidden=True``): every registered group stays
 callable by name, so in-house callers of ``onex scm`` need no switch. Fail closed, so a customer never sees a group nobody classified.
 
 The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
-commands and update (OMN-25070), tenant (OMN-26782), and setup, tui, models,
-delegation, plugins and stack (OMN-26615) bring the customer total to 25.
+commands, update and uninstall (OMN-25070), tenant (OMN-26782), and setup, tui,
+models, delegation, plugins and stack (OMN-26615) bring the customer total to 26.
+Core's own contract-package remover is `uninstall-package`, one of the 11
+undecided groups, so the customer `uninstall` omnimarket registers does not
+collide with it.
 The 34 internal and 11 undecided groups are INTERNAL, including every
 group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
@@ -57,7 +60,7 @@ UNCLEAR_PENDING_OPERATOR_DECISION: frozenset[str] = frozenset(
         "demo",
         "registry",
         "install",
-        "uninstall",
+        "uninstall-package",
         "run",
         "run-node",
         "config",
@@ -100,6 +103,8 @@ _CUSTOMER_GROUPS: list[str] = [
     "plugins",
     "stack",
     "update",
+    # `onex uninstall` removes onex itself; omnimarket registers it (OMN-25070).
+    "uninstall",
 ]
 
 _INTERNAL_GROUPS: list[str] = [

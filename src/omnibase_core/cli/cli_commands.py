@@ -116,7 +116,7 @@ _LAZY_BUILTIN_COMMANDS: dict[str, tuple[str, str]] = {
     "registry": ("omnibase_core.cli.cli_registry", "registry"),
     "doctor": ("omnibase_core.cli.cli_doctor", "doctor"),
     "install": ("omnibase_core.cli.cli_install", "cli_install"),
-    "uninstall": ("omnibase_core.cli.cli_install", "cli_uninstall"),
+    "uninstall-package": ("omnibase_core.cli.cli_install", "cli_uninstall"),
     "scaffold-channel-adapter": (
         "omnibase_core.cli.cli_scaffold_channel",
         "cli_scaffold_channel_adapter",
@@ -757,7 +757,7 @@ def _check_kafka_reachable() -> tuple[bool, str]:
 
 # Every built-in core command above (compliance, composition-report,
 # contract, demo, db, spdx, validate-shape, new, init, registry, doctor,
-# install, uninstall, scaffold-channel-adapter, port-openclaw, run,
+# install, uninstall-package, scaffold-channel-adapter, port-openclaw, run,
 # run-node, pack, bootstrap, config, refresh-credentials, hooks) is
 # registered lazily via _LAZY_BUILTIN_COMMANDS above (OMN-19444), not
 # imported and attached here.
