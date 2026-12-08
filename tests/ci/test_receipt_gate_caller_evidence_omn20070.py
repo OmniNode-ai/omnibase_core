@@ -94,7 +94,7 @@ def test_jobs_run_without_conditions_and_preserve_caller_verification() -> None:
     assert caller["env"] == {
         "ACTIONS_CACHE_URL": "",
         "ACTIONS_RUNTIME_URL": "",
-        "DOD_VERIFY_START_BUDGET_S": "540",
+        "DOD_VERIFY_START_BUDGET_S": "2400",
     }
     assert caller["permissions"] == {"contents": "read", "pull-requests": "read"}
 

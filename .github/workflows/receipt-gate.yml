@@ -147,8 +147,11 @@ jobs:
       ACTIONS_RUNTIME_URL: ""
       # OMN-26725: the verifier pinned by omnimarket#7219 refuses with
       # DISPATCH_BUDGET_NOT_DECLARED unless the start-command budget (540 s)
-      # is declared; no default is assumed.
-      DOD_VERIFY_START_BUDGET_S: "540"
+      # is declared; no default is assumed. 540 s let only 60 of the 112 checks
+      # of the omnimarket OMN-19998 umbrella contract start (DISPATCH_BUDGET_EXHAUSTED,
+      # omnimarket#7268), so the budget is 2400 s, inside the 60-minute job limit
+      # and leaving room for setup and the must-fail control.
+      DOD_VERIFY_START_BUDGET_S: "2400"
     permissions:
       contents: read
       pull-requests: read

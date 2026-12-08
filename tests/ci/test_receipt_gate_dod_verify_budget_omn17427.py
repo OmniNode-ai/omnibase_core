@@ -31,4 +31,4 @@ def test_verify_noop_job_budget_unchanged() -> None:
 def test_dod_verify_job_declares_start_command_budget() -> None:
     """OMN-26725: the pinned verifier refuses DISPATCH_BUDGET_NOT_DECLARED without it."""
     workflow = yaml.safe_load(WORKFLOW_PATH.read_text())
-    assert workflow["jobs"]["dod-verify"]["env"]["DOD_VERIFY_START_BUDGET_S"] == "540"
+    assert workflow["jobs"]["dod-verify"]["env"]["DOD_VERIFY_START_BUDGET_S"] == "2400"
