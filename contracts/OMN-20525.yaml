@@ -1,0 +1,52 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-20525
+title: "pin_bump.py banner rewrite adds 8 leading spaces on every bump and breaks downstream yamllint
+  line-length"
+summary: "The pin bump banner rewrite kept the original indent in front of a replacement that carried
+  its own indent, so the banner grew on every bump until downstream yamllint line-length refused it. The
+  fix reuses the indent of the line it replaces."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn20525-ac2-accept-1745z:
+      - label: AC2
+        criterion_hash: sha256:76c394a0e546855774378c848011a3a29ded41fe72cd51a3cc9c3dd1ee5f10c8
+        proposed_by: lane=dod-closeout-bind-2026-12-08T1745Z-c0
+        accepted_by: lane=dod-closeout-accept-2026-12-08T1745Z-c0
+        accepted_at: '2026-12-08T18:21:00Z'
+requirements:
+  - id: req-omn20525-banner-indent
+    statement: "A pin bump keeps the banner comment's indent, so the banner does not grow between bumps."
+    acceptance:
+      - id: AC1
+        statement: "AC1: a bump preserves the existing indentation of the banner comment exactly and changes
+          only the pin sha and the sha12 in the banner text"
+      - id: AC2
+        statement: "AC2: two consecutive bumps leave the banner line length unchanged"
+      - id: AC3
+        statement: "AC3: the open downstream bump PRs are listed with the banner line length each carries"
+evidence_requirements:
+  - kind: tests
+    description: "The banner-length idempotence test passes at the checkout."
+    command: "uv run pytest tests/unit/scripts/test_pin_bump.py::test_bump_idempotent_indent_banner_length_stable_across_bumps
+      -q --no-cov"
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn20525-ac2-accept-1745z
+    description: "accepted AC2 binding: two consecutive bumps of a check-handshake.yml fixture (single-line
+      and two-line banner) leave the banner line length unchanged"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/scripts/test_pin_bump.py::test_bump_idempotent_indent_banner_length_stable_across_bumps
+          -q --no-cov"
+        cwd: .
