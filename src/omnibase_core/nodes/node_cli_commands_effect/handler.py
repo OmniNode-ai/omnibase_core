@@ -71,7 +71,10 @@ class NodeCliCommandsEffect:
             conn.close()
             return True, f"Kafka reachable at {host}:{port}"
         except (TimeoutError, OSError):
-            return False, f"Kafka not reachable at {host}:{port}"
+            return False, (
+                f"Kafka not reachable at {host}:{port}. "
+                "Fix: start Kafka or correct the message-bus address, then run onex health again."
+            )
 
 
 def check_kafka_reachable(raw: str | None = None) -> tuple[bool, str]:

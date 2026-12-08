@@ -21,6 +21,7 @@ from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.enums.enum_log_level import EnumLogLevel
 from omnibase_core.errors.exception_groups import PYDANTIC_MODEL_ERRORS
 from omnibase_core.errors.model_onex_error import ModelOnexError
+from omnibase_core.models.cli import model_cli_failure as _fail
 
 if TYPE_CHECKING:
     from omnibase_core.validation.validator_utils import ModelValidationResult
@@ -156,7 +157,11 @@ class _LazyCoreCommandGroup(click.Group):
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         if _surface.command_is_visible(cmd_name, ctx.meta):
-            return _surface.customer_view(cmd_name, self._load(ctx, cmd_name))
+            try:
+                command = self._load(ctx, cmd_name)
+            except (ModelOnexError, ImportError, AttributeError) as e:
+                _fail.load_failure(e, cmd_name, _surface.operator_switch_on())
+            return _surface.customer_view(cmd_name, command)
         # Hidden is unlisted, not unregistered (click hidden=True semantics).
         return _surface.resolve_hidden_command(self, ctx, cmd_name)
 
@@ -268,7 +273,7 @@ cli._lazy_commands = _LAZY_BUILTIN_COMMANDS
 @click.argument(
     "directories",
     nargs=-1,
-    type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
+    type=click.Path(file_okay=False, dir_okay=True, path_type=Path),
     required=False,
 )
 @click.option(
@@ -319,13 +324,10 @@ def validate(
         if default_path.exists():
             directories = (default_path,)
         else:
-            message = f"No directories specified and default '{default_path}' not found"
-            emit_log_event_sync(
-                EnumLogLevel.ERROR,
-                "No directories specified and no default source directory found",
-                {"cwd": str(Path.cwd()), "onex_src_dir": env_src_dir},
-            )
-            raise click.ClickException(message)
+            detail = f"default folder not found: {default_path} (cwd {Path.cwd()})"
+            raise _fail.failure("validate_no_folder", command="validate", detail=detail)
+
+    _fail.require_folders("validate", directories)
 
     if verbose and not quiet:
         emit_log_event_sync(
@@ -372,12 +374,9 @@ def validate(
                 click.echo(click.style("Validation failures detected.", fg="red"))
 
     except ModelOnexError as e:
-        emit_log_event_sync(
-            EnumLogLevel.ERROR,
-            "Validation failed with ONEX error",
-            {"error_code": str(e.error_code), "message": e.message},
-        )
-        raise click.ClickException(str(e)) from e
+        raise _fail.failure(
+            "validate_failed", command="validate", detail=f"{e.error_code}: {e}"
+        ) from e
     except (
         Exception
     ) as e:  # catch-all-ok: CLI catch-all for user-friendly error messages
@@ -385,12 +384,9 @@ def validate(
         # Examples: FileNotFoundError (missing files), PermissionError (access denied),
         # OSError (disk issues), RuntimeError (validation logic bugs)
         # All other exceptions are converted to user-friendly ClickException
-        emit_log_event_sync(
-            EnumLogLevel.ERROR,
-            "Unexpected error during validation",
-            {"error": str(e), "type": type(e).__name__},
-        )
-        raise click.ClickException(f"Unexpected error: {e}") from e
+        raise _fail.failure(
+            "validate_failed", command="validate", detail=f"{type(e).__name__}: {e}"
+        ) from e
 
     ctx.exit(EnumCLIExitCode.SUCCESS if overall_success else EnumCLIExitCode.ERROR)
 
@@ -470,11 +466,8 @@ def info(ctx: click.Context) -> None:
             # KeyError: metadata field missing (e.g., "Name")
             # AttributeError: malformed package object missing .version
             # TypeError: iteration/comparison issues with malformed metadata
-            click.echo(
-                click.style(
-                    f"\nWarning: Could not list ONEX packages: {e}", fg="yellow"
-                )
-            )
+            _fail.log_detail("info", f"{type(e).__name__}: {e}")
+            click.echo(click.style(f"\n{_fail.say('info_packages')}", fg="yellow"))
 
 
 @cli.command()

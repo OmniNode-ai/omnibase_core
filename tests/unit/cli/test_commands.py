@@ -706,10 +706,8 @@ class TestCliEdgeCases:
                 Path("src").mkdir()
                 result = runner.invoke(cli, ["validate"])
                 assert result.exit_code != 0
-                assert (
-                    "Unexpected" in result.output
-                    or "runtime error" in result.output.lower()
-                )
+                assert "could not finish" in result.output
+                assert "runtime error" not in result.output.lower()
 
     def test_health_with_check_exception(self) -> None:
         """Test that health handles exceptions in check functions gracefully."""
