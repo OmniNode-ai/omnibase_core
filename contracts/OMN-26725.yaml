@@ -12,9 +12,9 @@ requirements:
     acceptance:
       - id: AC1
         statement: >-
-          AC1: the receipt-gate dod-verify job env declares DOD_VERIFY_START_BUDGET_S as 540 -- falsifier:
-          uv run pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py -k declares_start_command_budget
-          fails at the merge base and passes on the change
+          AC1: the receipt-gate dod-verify job env declares DOD_VERIFY_START_BUDGET_S as the start-budget-seconds
+          input, default 3000 -- falsifier: uv run pytest tests/ci/test_receipt_gate_dod_verify_budget_omn17427.py
+          -k declares_start_command_budget fails at the merge base and passes on the change
 evidence_requirements:
   - kind: tests
     description: The receipt-gate budget test.

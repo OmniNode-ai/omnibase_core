@@ -62,6 +62,7 @@ def test_inputs_preserve_existing_defaults_and_expose_caller_verifier() -> None:
         "dod-verify-overlay": "",
         "factory-task-tickets": "",
         "check-timeout-seconds": "",
+        "start-budget-seconds": "",
     }
     assert set(inputs) == set(expected)
     for name, default in expected.items():
@@ -94,7 +95,7 @@ def test_jobs_run_without_conditions_and_preserve_caller_verification() -> None:
     assert caller["env"] == {
         "ACTIONS_CACHE_URL": "",
         "ACTIONS_RUNTIME_URL": "",
-        "DOD_VERIFY_START_BUDGET_S": "540",
+        "DOD_VERIFY_START_BUDGET_S": "${{ inputs.start-budget-seconds || '3000' }}",
     }
     assert caller["permissions"] == {"contents": "read", "pull-requests": "read"}
 

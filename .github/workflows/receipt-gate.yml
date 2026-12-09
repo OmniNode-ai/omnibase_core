@@ -110,6 +110,12 @@ on:
         required: false
         default: ""
 
+      start-budget-seconds:
+        description: "Wall-clock seconds the verifier's dispatch may spend starting checks (OMN-26725); empty keeps 3000, inside the 60-minute job limit."
+        type: string
+        required: false
+        default: ""
+
 permissions:
   contents: read
   pull-requests: read
@@ -148,7 +154,10 @@ jobs:
       # OMN-26725: the verifier pinned by omnimarket#7219 refuses with
       # DISPATCH_BUDGET_NOT_DECLARED unless the start-command budget (540 s)
       # is declared; no default is assumed.
-      DOD_VERIFY_START_BUDGET_S: "540"
+      # OMN-26725: a caller names the budget with start-budget-seconds; the
+      # default 3000 s stays inside this job's 60-minute limit and lets a
+      # 107-check umbrella contract finish (540 s ran only 51 of 107).
+      DOD_VERIFY_START_BUDGET_S: ${{ inputs.start-budget-seconds || '3000' }}
     permissions:
       contents: read
       pull-requests: read
