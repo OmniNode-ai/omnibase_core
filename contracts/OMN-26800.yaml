@@ -46,6 +46,15 @@ dod_evidence:
         cwd: "."
     binds_ac:
       - AC1
+  - id: dod-omn26800-failure-topic-default-ac-binding
+    description: >
+      Accepted binding of AC1 to the hermetic failure-topic-default regression test.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/runtime/test_runtime_local_adapter_failure_topic_default.py
+          -q"
+        cwd: "."
     ac_bindings:
       - label: AC1
         criterion_hash: sha256:1d7552a51e5ab5ffb9aa1969b4b55b6bb525b3706ec25c5143aeb58e353ad220
