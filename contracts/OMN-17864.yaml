@@ -12,7 +12,11 @@ requirements:
   - id: req-omn17864-bounded-recovery
     statement: CI Summary must allow eligible replacement producers and transient API failures to recover
       while rejecting unrelated events and failing closed at its configured deadline.
-    acceptance: []
+    acceptance:
+      - id: AC2
+        statement: 'AC2: the CI Summary job runs the generic ci_summary_verdict validator beside the old
+          gate and both return the same exit code on recorded good, pending and bad rows. -- falsifier:
+          uv run pytest tests/unit/validation/test_ci_summary_verdict_parity.py -q -o addopts=""'
 evidence_requirements:
   - kind: tests
     description: Execute the shipped poller and gate CLI with API and clock adapters, including deadline
@@ -53,6 +57,8 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/test_ci_summary_verdict_parity.py -q -o addopts=""
         cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC2
     supersedes_ac_binding:
       - item: dod-omn-17864-bounded-recovery
         label: AC1
