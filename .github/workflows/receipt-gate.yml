@@ -2405,6 +2405,33 @@ jobs:
               continue
             fi
             if [ "$(jq 'length' "$bound")" -eq 0 ]; then
+              # A retirement-only contract withdraws bindings (supersedes_ac_binding)
+              # and keeps no live criterion, so there is nothing a control could fail.
+              # It is exempt only when the head verdict also binds no check.
+              head_result="$RUNNER_TEMP/dod/head-$ticket.json"
+              if "$DOD_VERIFY_PY" - "$GITHUB_WORKSPACE/.dod-verify/head_home/$REPO_SHORT/contracts/$ticket.yaml" "$head_result" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          contract = yaml.safe_load(Path(sys.argv[1]).read_text())
+          items = contract.get("dod_evidence") if isinstance(contract, dict) else None
+          retires = any(
+              isinstance(item, dict) and item.get("supersedes_ac_binding")
+              for item in (items if isinstance(items, list) else [])
+          )
+          head = json.loads(Path(sys.argv[2]).read_text())
+          checks = head.get("checks") if isinstance(head, dict) else None
+          live = [c for c in (checks if isinstance(checks, list) else []) if c.get("binds_ac")]
+          sys.exit(0 if retires and not live else 1)
+          PY
+              then
+                echo "::notice::$ticket: retirement-only contract (supersedes_ac_binding, no live criterion); nothing is bound, so the must-fail control does not apply"
+                printf '%s\n' 'passed: retirement-only contract, no live criterion to control' > "$control"
+                continue
+              fi
               echo "::error::$ticket: zero bound checks (evidence ids: none); nothing is bound, so nothing can fail"
               failed=1
               continue
