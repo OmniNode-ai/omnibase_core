@@ -8,15 +8,11 @@ summary: The CI Summary workflow bounds paginated GitHub API reads and retry sle
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+delivers: [AC3, AC5, AC6]
 requirements:
   - id: req-omn17864-bounded-recovery
     statement: CI Summary must allow eligible replacement producers and transient API failures to recover
       while rejecting unrelated events and failing closed at its configured deadline.
-    acceptance:
-      - id: AC2
-        statement: 'AC2: the CI Summary job runs the generic ci_summary_verdict validator beside the old
-          gate and both return the same exit code on recorded good, pending and bad rows. -- falsifier:
-          uv run pytest tests/unit/validation/test_ci_summary_verdict_parity.py -q -o addopts=""'
 evidence_requirements:
   - kind: tests
     description: Execute the shipped poller and gate CLI with API and clock adapters, including deadline
@@ -72,3 +68,65 @@ dod_evidence:
         reason: AC1 is not on the live ticket, so this item proves no ticket criterion.
         retired_by: q-auto2373-0513x
         retired_at: '2026-12-06T06:10:00Z'
+  - id: dod-omn-17864-ac3-parity
+    description: The CI Summary verdict is also computed by the generic ci_summary_verdict validator;
+      the parity test shows its exit code equals the legacy gate's on recorded good, pending, ghost-in-progress,
+      bad and unknown-event rows.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/test_ci_summary_verdict_parity.py -q -o addopts=""
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC3
+    ac_bindings:
+      - label: AC3
+        criterion_hash: "sha256:a99662f08d5f7992a812cbdced1e9abe284e1cd7cbaf4fa1806d91e4eab7a136"
+        proposed_by: lane=q-5wcoreacdrift-0725cx
+  - id: dod-omn-17864-ac5-fail-closed
+    description: The generic validator keeps fail-closed semantics; a transient preflight red inside its
+      rerun window exits 2 (pending), a stable red and an unknown event exit 1.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/test_ci_summary_verdict.py -q -o addopts=""
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC5
+    ac_bindings:
+      - label: AC5
+        criterion_hash: "sha256:99e96dcb5e3bd491f86b92a160042199c41138a250c3a26381650c69986b048a"
+        proposed_by: lane=q-5wcoreacdrift-0725cx
+  - id: dod-omn-17864-ac6-shadow-step
+    description: CI Summary runs the generic validator as a shadow step; generic_rc appears in ci.yml
+      only in the assignment, the echo and the comparison that emits the warning annotation.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: command
+        check_value: grep -n generic_rc .github/workflows/ci.yml
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC6
+    ac_bindings:
+      - label: AC6
+        criterion_hash: "sha256:2437c40c102ec98eabd1a1deae2be3778a5f1210f3b733d629eb9ee1cdbf36db"
+        proposed_by: lane=q-5wcoreacdrift-0725cx
+  - id: dod-omn17864-criteria-reaccept
+    description: "Retires the bindings of criteria the live ticket no longer carries; the check is the
+      one of dod-omn-17864-bounded-recovery"
+    source: manual
+    checks:
+      - check_type: "test_passes"
+        check_value: "uv run pytest tests/ci/test_ci_summary_l4_wait_omn20522.py -q -o addopts=\"\""
+        cwd: "${OMNI_HOME}/omnibase_core"
+    supersedes_ac_binding:
+      - item: "dod-omn-17864-cutover-parity"
+        label: "AC2"
+        reason_kind: "no_longer_applicable"
+        reason: "The live ticket no longer carries AC2 and nothing on it replaces it; the item stays and
+          still runs."
+        retired_by: "q-5wcoreacdrift-0725cx"
+        retired_at: "2026-12-10T07:37:09Z"
