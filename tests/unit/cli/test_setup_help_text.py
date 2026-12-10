@@ -52,10 +52,10 @@ class TestSetupHelpText:
         assert "onex setup" in _help(name), f"{name} help does not point to onex setup"
 
     def test_root_quickstart_command_is_onex_setup(self) -> None:
+        # Amended 2026-12-06 (OMN-26620 Amendment 23, item 24): the root help no
+        # longer has a "Quickstart" heading; it opens with one "Start:" line.
         result = CliRunner().invoke(cli, ["--help"])
         assert result.exit_code == 0, result.output
-        quickstart = re.search(
-            r"Quickstart.*?\n\s+(onex \S+)", result.output, re.DOTALL
-        )
-        assert quickstart, result.output
-        assert quickstart.group(1) == "onex setup"
+        start = re.search(r"^\s*Start: (.+)$", result.output, re.MULTILINE)
+        assert start, result.output
+        assert start.group(1) == "onex (opens the onex TUI) or onex setup."

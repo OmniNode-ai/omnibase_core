@@ -51,6 +51,15 @@ requirements:
         statement: "AC12 (this repository's part): login, logout and settings are customer command groups,
           and a customer sees no operator subcommand of settings -- falsifier: uv run pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
           fails at the merge base, where the three groups are not declared"
+  - id: req-omn25070-uninstall-customer-command
+    statement: uninstall is a customer command group, so omnimarket can register the customer onex uninstall,
+      and core's package remover answers as the internal onex uninstall-package.
+    acceptance:
+      - id: AC34
+        statement: "AC34 (this repository's part): uninstall is a customer command group that omnimarket's
+          onex uninstall registers beside the core built-ins without a duplicate registration, and core's
+          package remover is onex uninstall-package and stays internal -- falsifier: uv run pytest tests/unit/cli/test_cli_uninstall_package_omn25070.py
+          fails at the merge base, where core registers its package remover as uninstall"
 evidence_requirements:
   - kind: tests
     description: The caller test and the workflow tests whose step lookups follow the module form.
@@ -63,6 +72,10 @@ evidence_requirements:
   - kind: tests
     description: The sign-in command surface test.
     command: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py -q --no-cov
+  - kind: tests
+    description: The uninstall command surface tests.
+    command: uv run --frozen pytest tests/unit/cli/test_cli_uninstall_package_omn25070.py tests/unit/cli/test_cli_command_surface_omn26518.py
+      -q --no-cov
 emergency_bypass:
   enabled: false
   justification: ''
@@ -120,6 +133,17 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac34-uninstall-customer-group
+    description: uninstall is a customer command group and core's package remover is the internal onex
+      uninstall-package. The bound tests fail at the merge base, where core registers its package remover
+      as uninstall.
+    source: manual
+    binds_ac: [AC34]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/cli/test_cli_uninstall_package_omn25070.py tests/unit/cli/test_cli_command_surface_omn26518.py
           -q --no-cov
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn25070-ac3-core-declares-no-launcher

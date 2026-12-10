@@ -21,6 +21,7 @@ from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.enums.enum_log_level import EnumLogLevel
 from omnibase_core.errors.exception_groups import PYDANTIC_MODEL_ERRORS
 from omnibase_core.errors.model_onex_error import ModelOnexError
+from omnibase_core.models.cli import model_cli_failure as _fail
 
 if TYPE_CHECKING:
     from omnibase_core.validation.validator_utils import ModelValidationResult
@@ -115,7 +116,7 @@ _LAZY_BUILTIN_COMMANDS: dict[str, tuple[str, str]] = {
     "registry": ("omnibase_core.cli.cli_registry", "registry"),
     "doctor": ("omnibase_core.cli.cli_doctor", "doctor"),
     "install": ("omnibase_core.cli.cli_install", "cli_install"),
-    "uninstall": ("omnibase_core.cli.cli_install", "cli_uninstall"),
+    "uninstall-package": ("omnibase_core.cli.cli_install", "cli_uninstall"),
     "scaffold-channel-adapter": (
         "omnibase_core.cli.cli_scaffold_channel",
         "cli_scaffold_channel_adapter",
@@ -156,7 +157,11 @@ class _LazyCoreCommandGroup(click.Group):
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         if _surface.command_is_visible(cmd_name, ctx.meta):
-            return _surface.customer_view(cmd_name, self._load(ctx, cmd_name))
+            try:
+                command = self._load(ctx, cmd_name)
+            except (ModelOnexError, ImportError, AttributeError) as e:
+                _fail.load_failure(e, cmd_name, _surface.operator_switch_on())
+            return _surface.customer_view(cmd_name, command)
         # Hidden is unlisted, not unregistered (click hidden=True semantics).
         return _surface.resolve_hidden_command(self, ctx, cmd_name)
 
@@ -171,7 +176,7 @@ class _LazyCoreCommandGroup(click.Group):
         }
         self.commands.update(helps)
         try:
-            super().format_commands(ctx, formatter)
+            _surface.write_command_sections(self, ctx, formatter)
         finally:
             for name in helps:
                 del self.commands[name]
@@ -227,25 +232,25 @@ def _interactive_terminal() -> bool:
 )
 @click.pass_context
 def cli(ctx: click.Context, verbose: bool) -> None:
-    """ONEX CLI - Command line tools for omnibase_core.
+    """onex: send coding tasks to the model that fits them.
+
+    Start: onex (opens the onex TUI) or onex setup.
 
     \b
-    Quickstart (new developer):
-        onex setup
+    Everyday:
+        onex delegate "explain this regex"   send one task to your models
+        onex models add <provider>           add a model
+        onex models test                     check that your models answer
+        onex doctor                          check this computer
+        onex --version                       show the version
 
     \b
-    Verbose Mode (-v, --verbose):
-        Enables detailed output. Supported by:
-        - validate: Shows file counts and error details
-        - info: Shows Python path, working directory, installed ONEX packages
-        - health: Shows detailed status messages for each check
+    For developers:
+        onex validate src/                   check onex compliance
+        onex info                            show the Python path and packages
+        onex --verbose health                show each health check in detail
 
-    \b
-    Examples:
-        onex --version
-        onex validate src/
-        onex info
-        onex --verbose health
+    -v, --verbose adds detail to validate, info and health.
     """
     ctx.ensure_object(dict)
     ctx.obj["verbose"] = verbose
@@ -268,7 +273,7 @@ cli._lazy_commands = _LAZY_BUILTIN_COMMANDS
 @click.argument(
     "directories",
     nargs=-1,
-    type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
+    type=click.Path(file_okay=False, dir_okay=True, path_type=Path),
     required=False,
 )
 @click.option(
@@ -291,7 +296,7 @@ def validate(
     strict: bool,
     quiet: bool,
 ) -> None:
-    """Validate ONEX compliance for directories.
+    """Validate onex compliance for directories.
 
     Runs ONEX architecture and pattern validation on the specified
     directories. If no directories are provided, defaults to 'src/'.
@@ -319,13 +324,10 @@ def validate(
         if default_path.exists():
             directories = (default_path,)
         else:
-            message = f"No directories specified and default '{default_path}' not found"
-            emit_log_event_sync(
-                EnumLogLevel.ERROR,
-                "No directories specified and no default source directory found",
-                {"cwd": str(Path.cwd()), "onex_src_dir": env_src_dir},
-            )
-            raise click.ClickException(message)
+            detail = f"default folder not found: {default_path} (cwd {Path.cwd()})"
+            raise _fail.failure("validate_no_folder", command="validate", detail=detail)
+
+    _fail.require_folders("validate", directories)
 
     if verbose and not quiet:
         emit_log_event_sync(
@@ -372,12 +374,9 @@ def validate(
                 click.echo(click.style("Validation failures detected.", fg="red"))
 
     except ModelOnexError as e:
-        emit_log_event_sync(
-            EnumLogLevel.ERROR,
-            "Validation failed with ONEX error",
-            {"error_code": str(e.error_code), "message": e.message},
-        )
-        raise click.ClickException(str(e)) from e
+        raise _fail.failure(
+            "validate_failed", command="validate", detail=f"{e.error_code}: {e}"
+        ) from e
     except (
         Exception
     ) as e:  # catch-all-ok: CLI catch-all for user-friendly error messages
@@ -385,12 +384,9 @@ def validate(
         # Examples: FileNotFoundError (missing files), PermissionError (access denied),
         # OSError (disk issues), RuntimeError (validation logic bugs)
         # All other exceptions are converted to user-friendly ClickException
-        emit_log_event_sync(
-            EnumLogLevel.ERROR,
-            "Unexpected error during validation",
-            {"error": str(e), "type": type(e).__name__},
-        )
-        raise click.ClickException(f"Unexpected error: {e}") from e
+        raise _fail.failure(
+            "validate_failed", command="validate", detail=f"{type(e).__name__}: {e}"
+        ) from e
 
     ctx.exit(EnumCLIExitCode.SUCCESS if overall_success else EnumCLIExitCode.ERROR)
 
@@ -438,7 +434,7 @@ def _display_validation_result(
 @cli.command()
 @click.pass_context
 def info(ctx: click.Context) -> None:
-    """Display information about omnibase_core.
+    """Display information about onex.
 
     Shows version, Python version, and package information.
     """
@@ -470,11 +466,8 @@ def info(ctx: click.Context) -> None:
             # KeyError: metadata field missing (e.g., "Name")
             # AttributeError: malformed package object missing .version
             # TypeError: iteration/comparison issues with malformed metadata
-            click.echo(
-                click.style(
-                    f"\nWarning: Could not list ONEX packages: {e}", fg="yellow"
-                )
-            )
+            _fail.log_detail("info", f"{type(e).__name__}: {e}")
+            click.echo(click.style(f"\n{_fail.say('info_packages')}", fg="yellow"))
 
 
 @cli.command()
@@ -526,7 +519,7 @@ def discover(ctx: click.Context, strict: bool) -> None:
 )
 @click.pass_context
 def health(ctx: click.Context, component: str | None, as_json: bool) -> None:
-    """Check health status of ONEX components.
+    """Check health status of onex components.
 
     Performs basic health checks on ONEX infrastructure including
     Kafka reachability. Use --json for structured output.
@@ -764,7 +757,7 @@ def _check_kafka_reachable() -> tuple[bool, str]:
 
 # Every built-in core command above (compliance, composition-report,
 # contract, demo, db, spdx, validate-shape, new, init, registry, doctor,
-# install, uninstall, scaffold-channel-adapter, port-openclaw, run,
+# install, uninstall-package, scaffold-channel-adapter, port-openclaw, run,
 # run-node, pack, bootstrap, config, refresh-credentials, hooks) is
 # registered lazily via _LAZY_BUILTIN_COMMANDS above (OMN-19444), not
 # imported and attached here.

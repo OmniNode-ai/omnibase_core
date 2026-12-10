@@ -54,7 +54,7 @@ class CheckStaleWorktrees(DoctorCheckBase):
                 name=self.check_name,
                 category=self.category,
                 status=EnumHealthStatusValue.DEGRADED,
-                message=f"{count} worktree directories (consider cleanup)",
+                message=f"{count} worktree directories. Fix: remove the ones you no longer use.",
                 duration_ms=elapsed,
             )
         return ModelDoctorCheckResult(

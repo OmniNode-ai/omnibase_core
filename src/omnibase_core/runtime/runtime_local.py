@@ -315,8 +315,7 @@ def load_workflow_contract(
     except OSError as exc:
         msg = f"Unable to read workflow contract: {path}"
         raise ModelOnexError(
-            error_code=EnumCoreErrorCode.FILE_NOT_FOUND,
-            message=msg,
+            error_code=EnumCoreErrorCode.FILE_NOT_FOUND, message=msg
         ) from exc
     try:
         data = yaml.safe_load(
@@ -325,8 +324,7 @@ def load_workflow_contract(
     except yaml.YAMLError as exc:
         msg = f"Workflow contract is not valid YAML: {path}"
         raise ModelOnexError(
-            error_code=EnumCoreErrorCode.VALIDATION_ERROR,
-            message=msg,
+            error_code=EnumCoreErrorCode.VALIDATION_ERROR, message=msg
         ) from exc
 
     if not isinstance(data, dict):
@@ -702,8 +700,7 @@ class RuntimeLocal:
             msg = f"Failed to resolve handler {module_name}.{class_name}: {exc}"
             logger.exception("RuntimeLocal: %s", msg)
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.INVALID_INPUT,
-                message=msg,
+                error_code=EnumCoreErrorCode.INVALID_INPUT, message=msg
             ) from exc
 
         kwargs: dict[str, object] = {}
@@ -1479,8 +1476,7 @@ class RuntimeLocal:
             logger.error(msg)
             self._last_error = msg
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.INVALID_INPUT,
-                message=msg,
+                error_code=EnumCoreErrorCode.INVALID_INPUT, message=msg
             )
 
         payload_spec, payload_source = resolved_spec
@@ -2576,6 +2572,11 @@ class RuntimeLocal:
                 # fallback-ok: persist a best-effort representation when the
                 # handler result cannot be fully serialized to JSON.
                 data["handler_result"] = repr(self._handler_result)
+        # OMN-26620 Amendment 23 fixer f10, item 5: the run's result holds the
+        # prompt's terminal and the answer, so it is this user's only (0600),
+        # set before any byte of it is written.
+        result_path.touch(mode=0o600)
+        result_path.chmod(0o600)
         result_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         logger.info("RuntimeLocal: wrote state to %s", result_path)
 

@@ -10,6 +10,8 @@ from string import Template
 
 import click
 
+from omnibase_core.models.cli import model_cli_failure as _fail
+
 NODE_TYPES = ("compute", "effect", "reducer", "orchestrator")
 
 # The unfinished-work marker the templates emit into GENERATED user code, where
@@ -275,7 +277,7 @@ def _detect_package_name(project_root: Path) -> str | None:
 
 @click.group("new")
 def new_group() -> None:  # stub-ok
-    """Scaffold new ONEX components."""
+    """Scaffold new onex components."""
 
 
 @new_group.command("node")
@@ -293,6 +295,7 @@ def new_group() -> None:  # stub-ok
     default=None,
     help="Project root (auto-detected if not specified).",
 )
+@_fail.plain_on_os_error("new_write", command="new")
 def new_node(node_name: str, node_type: str, project_root: Path | None) -> None:
     """Create a new ONEX node with contract, handler, and models.
 
@@ -301,13 +304,11 @@ def new_node(node_name: str, node_type: str, project_root: Path | None) -> None:
     if project_root is None:
         project_root = _find_project_root(Path.cwd())
         if project_root is None:
-            raise click.ClickException(
-                "Not inside an ONEX project. Run 'onex init' first, or use --project-root."
-            )
+            raise _fail.failure("new_not_in_project", command="new")
 
     package = _detect_package_name(project_root)
     if package is None:
-        raise click.ClickException(f"No Python package found in {project_root / 'src'}")
+        raise _fail.failure("new_no_package", command="new")
 
     snake = _to_snake(node_name)
     cls = _to_class(node_name)
@@ -321,7 +322,7 @@ def new_node(node_name: str, node_type: str, project_root: Path | None) -> None:
 
     node_dir = project_root / "src" / package / "nodes" / snake
     if node_dir.exists():
-        raise click.ClickException(f"Node directory already exists: {node_dir}")
+        raise _fail.failure("new_exists", command="new", item=node_name)
 
     node_dir.mkdir(parents=True)
     (node_dir / "__init__.py").write_text("")

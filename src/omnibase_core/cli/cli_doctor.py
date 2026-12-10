@@ -22,7 +22,7 @@ _BUILTIN_CHECKS = list(
 @click.option("--json", "use_json", is_flag=True, help="Output as JSON")
 @click.pass_context
 def doctor(ctx: click.Context, use_json: bool) -> None:
-    """Run diagnostic checks on your ONEX environment."""
+    """Run diagnostic checks on your onex environment."""
     registry = DoctorRegistry()
 
     _bootstrap = ModelEnvironmentBootstrap.capture_process_environment(

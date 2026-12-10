@@ -74,7 +74,9 @@ DECIDED_CUSTOMER_6 = frozenset(
     {"setup", "tui", "models", "delegation", "plugins", "stack"}
 )
 
-CUSTOMER_25 = CUSTOMER_18 | DECIDED_CUSTOMER_6 | {"update"}
+# Amended 2026-12-08 (OMN-25070 amendment 7, AC34): `uninstall` is the customer
+# command omnimarket registers; core's package remover is `uninstall-package`.
+CUSTOMER_26 = CUSTOMER_18 | DECIDED_CUSTOMER_6 | {"update", "uninstall"}
 
 UNCLEAR_11 = frozenset(
     {
@@ -82,7 +84,7 @@ UNCLEAR_11 = frozenset(
         "demo",
         "registry",
         "install",
-        "uninstall",
+        "uninstall-package",
         "run",
         "run-node",
         "config",
@@ -186,8 +188,8 @@ def test_command_surface_default_customer_list_commands_hides_internal_groups(
 ) -> None:
     listed = set(_listed(cli))
     assert listed, "the default view must not be empty"
-    assert listed <= CUSTOMER_25, (
-        f"internal groups in the default view: {listed - CUSTOMER_25}"
+    assert listed <= CUSTOMER_26, (
+        f"internal groups in the default view: {listed - CUSTOMER_26}"
     )
     # the core-registered customer groups are all present
     assert {"validate", "info", "health", "doctor", "init", "new"} <= listed
@@ -214,8 +216,8 @@ def test_command_surface_default_customer_shell_completion_lists_only_customer_g
     completer = ShellComplete(cli, {}, "onex", "_ONEX_COMPLETE")
     names = {item.value for item in completer.get_completions([], "")}
     assert names, "completion must offer the customer groups"
-    assert names <= CUSTOMER_25, (
-        f"internal groups offered by completion: {names - CUSTOMER_25}"
+    assert names <= CUSTOMER_26, (
+        f"internal groups offered by completion: {names - CUSTOMER_26}"
     )
 
 
@@ -306,7 +308,7 @@ def test_command_surface_operator_switch_off_values_keep_the_default_view(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     monkeypatch.setenv(SWITCH, value)
-    assert set(_listed(cli)) <= CUSTOMER_25
+    assert set(_listed(cli)) <= CUSTOMER_26
 
 
 # --------------------------------------------------------------------------
@@ -354,9 +356,9 @@ def test_command_surface_audit_reads_declaration_a_reclassified_group_leaves_the
 
 
 def test_command_surface_seed_customer_set_includes_all_classified_groups() -> None:
-    assert _surface().customer_command_names() == CUSTOMER_25
+    assert _surface().customer_command_names() == CUSTOMER_26
     assert len(CUSTOMER_18) == 18
-    assert len(CUSTOMER_25) == 25
+    assert len(CUSTOMER_26) == 26
 
 
 @pytest.mark.parametrize("name", sorted(DECIDED_CUSTOMER_6))
@@ -391,9 +393,9 @@ def test_command_surface_seed_unclear_11_are_internal_until_the_operator_decides
 def test_command_surface_seed_declares_all_classified_groups() -> None:
     surface = _surface()
     assert (
-        len(surface.CLI_COMMAND_SURFACES) == 69
-    )  # 63 seeded, stack, sign-in groups, and tenant
-    assert len(surface.internal_command_names()) == 44  # 33 internal + 11 unclear
+        len(surface.CLI_COMMAND_SURFACES) == 71
+    )  # 63 seeded, stack, sign-in groups, tenant, delegation-hook, and uninstall
+    assert len(surface.internal_command_names()) == 45  # 34 internal + 11 unclear
 
 
 # --------------------------------------------------------------------------
@@ -449,3 +451,39 @@ def test_command_surface_customer_can_invoke_update(
     assert result.exit_code == 0, result.output
     assert "Updating onex" in result.output
     assert "update" in _listed(probe)
+
+
+# --------------------------------------------------------------------------
+# command_surface_delegation_hook (OMN-26620)
+# --------------------------------------------------------------------------
+
+
+def test_command_surface_delegation_hook_is_declared_internal() -> None:
+    """omnimarket registers ``delegation-hook``, the command the onex Claude Code
+    plugin's hook runs. It is not a customer command, and it is declared rather
+    than left to the undeclared default (OMN-26620 amendment 21)."""
+    surface = _surface()
+    assert (
+        surface.declared_surface("delegation-hook")
+        is surface.EnumCliCommandSurface.INTERNAL
+    )
+    assert "delegation-hook" not in surface.customer_command_names()
+
+
+def test_command_surface_delegation_hook_is_unlisted_but_runs_by_name_without_switch(
+    switch_off: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The plugin's hook calls ``onex delegation-hook`` by name: it must resolve
+    with the switch unset, and ``onex --help`` must not list it."""
+    command = click.Command(name="delegation-hook")
+    probe = _LazyCoreCommandGroup(name="probe", lazy_commands={})
+    monkeypatch.setattr(
+        "omnibase_core.cli.cli_commands._load_extension_command",
+        lambda _entry_point: command,
+    )
+    register_lazy_cli_extensions(
+        probe,
+        [EntryPoint("delegation-hook", "x.y:delegation_hook", _CLI_EXTENSION_GROUP)],
+    )
+    assert "delegation-hook" not in _listed(probe)
+    assert probe.get_command(click.Context(probe), "delegation-hook") is command
