@@ -9,6 +9,20 @@ is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
 delivers: [AC3, AC5, AC6]
+context:
+  ac_binding_provenance:
+    dod-omn-17864-ac3-parity:
+      - label: AC3
+        criterion_hash: "sha256:a99662f08d5f7992a812cbdced1e9abe284e1cd7cbaf4fa1806d91e4eab7a136"
+        proposed_by: lane=q-5wcoreacdrift-0725cx
+    dod-omn-17864-ac5-fail-closed:
+      - label: AC5
+        criterion_hash: "sha256:99e96dcb5e3bd491f86b92a160042199c41138a250c3a26381650c69986b048a"
+        proposed_by: lane=q-5wcoreacdrift-0725cx
+    dod-omn-17864-ac6-shadow-step:
+      - label: AC6
+        criterion_hash: "sha256:2437c40c102ec98eabd1a1deae2be3778a5f1210f3b733d629eb9ee1cdbf36db"
+        proposed_by: lane=q-5wcoreacdrift-0725cx
 requirements:
   - id: req-omn17864-bounded-recovery
     statement: CI Summary must allow eligible replacement producers and transient API failures to recover
@@ -80,10 +94,6 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC3
-    ac_bindings:
-      - label: AC3
-        criterion_hash: "sha256:a99662f08d5f7992a812cbdced1e9abe284e1cd7cbaf4fa1806d91e4eab7a136"
-        proposed_by: lane=q-5wcoreacdrift-0725cx
   - id: dod-omn-17864-ac5-fail-closed
     description: The generic validator keeps fail-closed semantics; a transient preflight red inside its
       rerun window exits 2 (pending), a stable red and an unknown event exit 1.
@@ -95,10 +105,6 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC5
-    ac_bindings:
-      - label: AC5
-        criterion_hash: "sha256:99e96dcb5e3bd491f86b92a160042199c41138a250c3a26381650c69986b048a"
-        proposed_by: lane=q-5wcoreacdrift-0725cx
   - id: dod-omn-17864-ac6-shadow-step
     description: CI Summary runs the generic validator as a shadow step; generic_rc appears in ci.yml
       only in the assignment, the echo and the comparison that emits the warning annotation.
@@ -110,10 +116,6 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC6
-    ac_bindings:
-      - label: AC6
-        criterion_hash: "sha256:2437c40c102ec98eabd1a1deae2be3778a5f1210f3b733d629eb9ee1cdbf36db"
-        proposed_by: lane=q-5wcoreacdrift-0725cx
   - id: dod-omn17864-criteria-reaccept
     description: "Retires the bindings of criteria the live ticket no longer carries; the check is the
       one of dod-omn-17864-bounded-recovery"
