@@ -15,6 +15,14 @@ interface_change: false
 interfaces_touched: []
 delivers:
   - AC1
+context:
+  ac_binding_provenance:
+    dod-omn26800-failure-topic-default:
+      - label: AC1
+        criterion_hash: sha256:1d7552a51e5ab5ffb9aa1969b4b55b6bb525b3706ec25c5143aeb58e353ad220
+        proposed_by: lane=dod-closeout-bind-2026-12-09T1945Z-c3
+        accepted_by: lane=dod-closeout-accept-2026-12-09T1945Z-c3
+        accepted_at: '2026-12-09T20:26:40Z'
 requirements:
   - id: req-omn26800-failure-topic-default
     statement: "A failing result lands only on its declared failure topic by default."
@@ -57,9 +65,3 @@ dod_evidence:
         cwd: "."
     binds_ac:
       - AC1
-    ac_bindings:
-      - label: AC1
-        criterion_hash: sha256:1d7552a51e5ab5ffb9aa1969b4b55b6bb525b3706ec25c5143aeb58e353ad220
-        proposed_by: lane=dod-closeout-bind-2026-12-09T1945Z-c3
-        accepted_by: lane=dod-closeout-accept-2026-12-09T1945Z-c3
-        accepted_at: '2026-12-09T20:26:40Z'
