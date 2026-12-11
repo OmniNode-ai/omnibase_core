@@ -3,6 +3,118 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.92 (2026-12-11)
+
+### Release
+- Cut omnibase-core from dev at 0.47.92 by the scheduled release train.
+- 1 release-relevant commit(s) merged since v0.47.91.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.91
+- : CI Summary cutover shadow step and parity tests (#2373)
+
+## v0.47.91 (2026-12-08)
+
+### Release
+- Cut omnibase-core from dev at 0.47.91 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.90.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.90
+- feat: core package remover is onex uninstall-package, uninstall is a customer group (#2431)
+- fix: the customer commands built into core fail in one plain sentence (AC169) (#2432)
+
+## v0.47.90 (2026-12-06)
+
+### Release
+- Cut omnibase-core from dev at 0.47.90 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.89.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.89
+- feat: onex 0.0.3 core: plain root help and private run files (#2429)
+- : add optional delivers tuple to ModelTicketContract (#2428)
+
+## v0.47.89 (2026-12-06)
+
+### Release
+- Cut omnibase-core from dev at 0.47.89 by the scheduled release train.
+- 1 release-relevant commit(s) merged since v0.47.88.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.88
+- feat: scheduled downstream pin bump when a consumer is within one release of the bound (#2416)
+
+## v0.47.88 (2026-12-05)
+
+### Release
+- Cut omnibase-core from dev at 0.47.88 by the scheduled release train.
+- 3 release-relevant commit(s) merged since v0.47.87.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.87
+- : extend hook_rev_exemptions expiry for rev 1c9566e2c249 and add OPERATOR-CONSENT ruling (#2423)
+- : Add ModelContractDeliveredBy and delivered_by field (#2422)
+- : partner_mcp contract block and core validator (#2420)
+
+## v0.47.87 (2026-12-04)
+
+### Release
+- Cut omnibase-core from dev at 0.47.87 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.86.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.86
+- : launch integration branch tracking PR (parent of stacked PRs) (#2408)
+- : Try the omnibase_core head in omnimarket and omnibase_infra (consumer check, first slice) (#2377)
+
+## v0.47.86 (2026-12-03)
+
+### Release
+- Cut omnibase-core from dev at 0.47.86 by the scheduled release train.
+- 1 release-relevant commit(s) merged since v0.47.85.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.85
+- get_command resolves internal command groups (#2406)
+
+## v0.47.85 (2026-12-03)
+
+### Release
+- Cut omnibase-core from dev at 0.47.85 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.84.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.84
+- feat: add WORKER_LAUNCH_FAILED to EnumLaneWorkBlockedReason (#2410)
+- fix: the six command groups omnimarket registers are customer commands (#2392)
+
+## v0.47.84 (2026-12-02)
+
+### Release
+- Cut omnibase-core from dev at 0.47.84 by the scheduled release train.
+- 2 release-relevant commit(s) merged since v0.47.83.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.83
+- feat: login, logout and settings are customer commands (#2402)
+- fix: Route RuntimeLocal results unconditionally (#2407)
+
+## v0.47.83 (2026-12-01)
+
+### Release
+- Cut omnibase-core from dev at 0.47.83 by the scheduled release train.
+- 6 release-relevant commit(s) merged since v0.47.82.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.82
+- : Declare onex.cli tenant group as CUSTOMER (#2401)
+- : pin the git describe abbreviation to the length the locks carry (#2398)
+- feat: a node announcement carries its contract's mcp block (#2385)
+- : retire advisory-job-gate.yml, fold the caller into ci.yml (#2394)
+- fix: accept sha256: prefix in criterion_hash validation (#2391)
+- feat: ModelDodReceipt carries host, known_good and known_bad (#2387)
+
 ## v0.47.82 (2026-11-29)
 
 ### Release

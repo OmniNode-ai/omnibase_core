@@ -31,8 +31,10 @@ import yaml
 from pydantic import (
     ConfigDict,
     Field,
+    SerializerFunctionWrapHandler,
     ValidationError,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -52,6 +54,7 @@ from omnibase_core.models.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.ticket.model_clarifying_question import (
     ModelClarifyingQuestion,
 )
+from omnibase_core.models.ticket.model_contract_delivered_by import AC_LABEL_RE
 from omnibase_core.models.ticket.model_contract_dod_item import (
     BINDS_AC_CHECK_TYPE_RULE,
     BINDS_AC_CHECK_TYPES,
@@ -205,6 +208,17 @@ class ModelTicketContract(ModelTicketStandardFormFields):
             "to executable checks for automated verification."
         ),
         max_length=_MAX_DOD_EVIDENCE_ITEMS,
+    )
+
+    # OMN-26961: the criteria of the ticket this change delivers. The hand-off
+    # criteria-drift check holds the change to these only; the ticket closer still
+    # needs every criterion of the ticket bound and proven before Done.
+    delivers: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Acceptance-criterion labels (`AC2`) this change delivers. Empty means "
+            "the change delivers every live criterion of its ticket."
+        ),
     )
 
     # Contract completeness level (drives tooling decisions)
@@ -361,6 +375,59 @@ class ModelTicketContract(ModelTicketStandardFormFields):
             msg = (
                 "interfaces_touched must be empty when interface_change is false. "
                 "If no interfaces are touched, set interfaces_touched to []."
+            )
+            raise ValueError(msg)
+        return self
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_delivers(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        """Leave an empty ``delivers`` out of the dump (OMN-26961).
+
+        The contract fingerprint hashes the dump, so a fingerprint written
+        before the field existed must still recompute equal.
+        """
+        data: dict[str, Any] = handler(self)
+        if not data.get("delivers"):
+            data.pop("delivers", None)
+        return data
+
+    @field_validator("delivers")
+    @classmethod
+    def _validate_delivers_labels(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        """Each label is an acceptance-criterion label; none repeats (OMN-26961)."""
+        labels = tuple(label.strip() for label in value)
+        malformed = [label for label in labels if not AC_LABEL_RE.match(label)]
+        if malformed:
+            rendered = ", ".join(repr(label) for label in malformed)
+            msg = f"delivers label is not an acceptance-criterion label: {rendered}"
+            raise ValueError(msg)
+        normalized = [cls._normalize_criterion_label(label) for label in labels]
+        repeated = sorted({n for n in normalized if normalized.count(n) > 1})
+        if repeated:
+            msg = f"delivers has duplicate labels: {', '.join(repeated)}"
+            raise ValueError(msg)
+        return labels
+
+    @model_validator(mode="after")
+    def _validate_delivers_are_bound(self) -> ModelTicketContract:
+        """Each delivered label is bound in this contract (OMN-26961)."""
+        bound: set[str] = set()
+        for item in self.dod_evidence:
+            bound.update(self._normalize_criterion_label(b) for b in item.binds_ac)
+            bound.update(
+                self._normalize_criterion_label(d.label) for d in item.delivered_by
+            )
+        missing = [
+            label
+            for label in self.delivers
+            if self._normalize_criterion_label(label) not in bound
+        ]
+        if missing:
+            msg = (
+                "delivers names criteria no dod_evidence item binds: "
+                f"{', '.join(missing)}"
             )
             raise ValueError(msg)
         return self

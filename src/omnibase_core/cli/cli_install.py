@@ -438,7 +438,9 @@ def cli_install(
             click.echo("Warning: golden chain tests failed", err=True)
 
 
-@click.command("uninstall")
+# `uninstall-package`, not `uninstall`: `onex uninstall` is the customer command
+# that removes onex itself, registered by omnimarket (OMN-25070).
+@click.command("uninstall-package")
 @click.argument("package_name")
 def cli_uninstall(package_name: str) -> None:
     """Uninstall an ONEX contract package and deregister from local registry."""

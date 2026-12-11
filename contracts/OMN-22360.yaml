@@ -38,6 +38,17 @@ requirements:
       - id: AC6
         statement: "AC6: no rule value is a literal in the validator code: a test swaps the layer order
           and the policy through the overlay and the verdicts follow the overlay"
+      - id: AC7
+        statement: "AC7: every registry repository with a dependency manifest runs the check as a required
+          context on its landing branch, and the check refuses a canary branch that adds an upward pin
+          -- falsifier: gh api repos/OmniNode-ai/omnibase_core/contents/.github/workflows/dependency-pins.yml
+          plus a canary run of uv run python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check
+          on the canary tree exiting 1"
+      - id: AC8
+        statement: "AC8: every violation the validator reports on the registry repositories at origin
+          of 2026-11-03 is fixed by a pull request named in a comment here, and none is recorded in a
+          baseline or allowlist -- falsifier: uv run python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check
+          run in each consumer clone at its landing-branch head exits 0"
 evidence_requirements:
   - kind: tests
     description: Every rule fires and passes with the overlays given in memory and from files; overlay
@@ -110,3 +121,37 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC6
+  - id: dod-omn22360-scheduled-pin-bump
+    description: "a consumer two releases behind is due and its bump branch validates with exit 0, a consumer
+      on the newest release is not due and the bump changes nothing, and the scheduled dispatch goes through
+      the existing publish-downstream-pin-bump.yml gate with override_tag"
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/dependency_pins/test_scheduled_pin_bump.py tests/unit/scripts/test_schedule_downstream_pin_bump_workflow.py
+          -q -o addopts=''
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn22360-ac7-canary-and-own-ci
+    description: "core's own CI runs the check through the reusable workflow every consumer calls, the
+      workflow runs the validator module, and the check refuses a tree that adds an upward pin with exit
+      1 (the consumer repositories' required contexts are read from each repository, not from this test)"
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/dependency_pins/test_dependency_pins_wiring.py
+          tests/unit/validation/dependency_pins/test_runtime_dependency_pins.py -q -o addopts='' -k "own_ci
+          or reusable_workflow or scheduled_due_check or runtime_passes_and_fails"
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC7
+  - id: dod-omn22360-ac8-no-baseline
+    description: "the pin policy holds no baseline or allowlist key, so no violation is recorded instead
+      of fixed (the per-consumer exit 0 runs are read from each consumer clone, not from this test)"
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/dependency_pins/test_dependency_pins_wiring.py
+          -q -o addopts='' -k due_margin
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC8

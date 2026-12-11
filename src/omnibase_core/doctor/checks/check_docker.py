@@ -25,14 +25,8 @@ class CheckDocker(DoctorCheckBase):
                 check=False,
             )
             ok = proc.returncode == 0
-        except (FileNotFoundError, subprocess.TimeoutExpired) as e:
-            return ModelDoctorCheckResult(
-                name=self.check_name,
-                category=self.category,
-                status=EnumHealthStatusValue.UNHEALTHY,
-                message=str(e),
-                duration_ms=int((time.monotonic() - start) * 1000),
-            )
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            ok = False
         return ModelDoctorCheckResult(
             name=self.check_name,
             category=self.category,
@@ -41,6 +35,6 @@ class CheckDocker(DoctorCheckBase):
             else EnumHealthStatusValue.UNHEALTHY,
             message="Docker daemon is running"
             if ok
-            else "Docker daemon not responding",
+            else "Docker did not answer. Fix: start Docker, then run onex doctor again.",
             duration_ms=int((time.monotonic() - start) * 1000),
         )

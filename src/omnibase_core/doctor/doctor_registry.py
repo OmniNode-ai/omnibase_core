@@ -8,6 +8,7 @@ import threading
 import time
 from importlib.metadata import entry_points
 
+from omnibase_core.models.cli import model_cli_failure as _fail
 from omnibase_core.models.doctor.model_doctor_check_result import (
     ModelDoctorCheckResult,
 )
@@ -50,11 +51,8 @@ class DoctorRegistry:
             start = time.monotonic()
             try:
                 result = check.run()
-            except (OSError, TypeError, ValueError):
-                module = importlib.import_module(
-                    "omnibase_core.nodes.node_doctor_registry_effect.handler"
-                )
-                result = module.crashed_result(check)
+            except _fail.CHECK_FAULTS as error:
+                result = _fail.crashed_check_result(check, error)
             elapsed_ms = int((time.monotonic() - start) * 1000)
             # Attach timing if not already set
             if result.duration_ms == 0:

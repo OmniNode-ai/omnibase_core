@@ -144,34 +144,18 @@ def test_operator_switch_keeps_the_full_packaging_defect_error(
     assert _DIST_NAME in message
 
 
-def test_customer_mode_hidden_healthy_extension_stays_no_such_command(
+def test_customer_mode_hidden_healthy_extension_is_callable_but_not_listed(
     customer_mode: None,
 ) -> None:
+    """Hidden means left out of the listing only: the typed name still runs."""
     root = _root(_StubEntryPoint("healthy-hidden", "pkg:cmd", loaded=_healthy))
 
+    assert root.list_commands(click.Context(root)) == []
     result = CliRunner().invoke(root, ["healthy-hidden"])
 
-    assert result.exit_code == 2
-    assert "No such command 'healthy-hidden'" in result.output
-
-
-def test_customer_mode_hidden_healthy_extension_is_not_suggested_back(
-    customer_mode: None,
-) -> None:
-    """Resolving a hidden healthy name must not leave it in the suggestion pool.
-
-    click offers ``Did you mean`` from the group's registered commands; loading
-    the extension to learn it is healthy must not register it there, or the
-    typed hidden name is echoed back as a suggestion (an existence oracle).
-    """
-    root = _root(_StubEntryPoint("healthy-hidden", "pkg:cmd", loaded=_healthy))
-
-    first = CliRunner().invoke(root, ["healthy-hidden"])
-    second = CliRunner().invoke(root, ["healthy-hidden"])
-
-    assert "Did you mean" not in first.output
-    assert "Did you mean" not in second.output
-    assert "healthy-hidden" not in root.commands
+    assert result.exit_code == 0, result.output
+    assert "No such command" not in result.output
+    assert root.list_commands(click.Context(root)) == []
 
 
 def test_customer_mode_unregistered_name_stays_no_such_command(

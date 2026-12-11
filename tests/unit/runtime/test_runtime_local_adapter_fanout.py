@@ -5,8 +5,8 @@
 Barrier-2 RED->GREEN for the RuntimeLocal path: a def-B handler that returns a
 ``Sequence[BaseModel]`` (fan-out) or a single ``BaseModel`` whose topic varies by
 class must publish to the contract-declared topic(s) via ``published_events`` —
-NOT collapse to a single ``output_topic``. The seam is default-OFF; these tests
-assert both the OFF (unchanged / warn-drop) and ON (publish N) behavior.
+NOT collapse to a single ``output_topic``. The routing is unconditional (OMN-26800: the
+environment seam is removed); these tests assert the publish-N behavior.
 """
 
 from __future__ import annotations
@@ -117,7 +117,6 @@ def _adapter(
     handler: object,
     bus: _FakeBus,
     *,
-    seam_enabled: bool,
     published_events: dict[str, str] | None,
     output_topic: str | None = "onex.evt.fallback.v1",
     on_error: Callable[[], None] | None = None,
@@ -130,16 +129,13 @@ def _adapter(
         bus=cast(ProtocolLocalRuntimeBus, bus),
         on_error=on_error,
         published_events=published_events,
-        multi_event_seam_enabled=seam_enabled,
     )
 
 
 @pytest.mark.asyncio
-async def test_fanout_seam_on_publishes_two_topics_in_order() -> None:
+async def test_fanout_publishes_two_topics_in_order() -> None:
     bus = _FakeBus()
-    adapter = _adapter(
-        _FanoutHandler(), bus, seam_enabled=True, published_events=_PUBLISHED
-    )
+    adapter = _adapter(_FanoutHandler(), bus, published_events=_PUBLISHED)
     await adapter.on_message(_msg(7))
 
     assert [topic for topic, _ in bus.published] == [
@@ -157,44 +153,18 @@ async def test_fanout_seam_on_publishes_two_topics_in_order() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fanout_seam_off_drops_and_publishes_nothing() -> None:
+async def test_single_emit_routes_via_published_events() -> None:
     bus = _FakeBus()
-    adapter = _adapter(
-        _FanoutHandler(), bus, seam_enabled=False, published_events=_PUBLISHED
-    )
-    await adapter.on_message(_msg(7))
-    # Seam OFF: warn-drop the sequence, publish nothing (the census channel).
-    assert bus.published == []
-
-
-@pytest.mark.asyncio
-async def test_single_emit_seam_on_routes_via_published_events() -> None:
-    bus = _FakeBus()
-    adapter = _adapter(
-        _SingleAlphaHandler(), bus, seam_enabled=True, published_events=_PUBLISHED
-    )
+    adapter = _adapter(_SingleAlphaHandler(), bus, published_events=_PUBLISHED)
     await adapter.on_message(_msg(3))
     # Topic comes from the model's class, NOT the single output_topic.
     assert [topic for topic, _ in bus.published] == ["onex.evt.omni.alpha.v1"]
 
 
 @pytest.mark.asyncio
-async def test_single_emit_seam_off_uses_output_topic() -> None:
+async def test_single_emit_no_published_events_uses_output_topic() -> None:
     bus = _FakeBus()
-    adapter = _adapter(
-        _SingleAlphaHandler(), bus, seam_enabled=False, published_events=_PUBLISHED
-    )
-    await adapter.on_message(_msg(3))
-    # Seam OFF: unchanged — single output_topic path.
-    assert [topic for topic, _ in bus.published] == ["onex.evt.fallback.v1"]
-
-
-@pytest.mark.asyncio
-async def test_single_emit_seam_on_no_published_events_uses_output_topic() -> None:
-    bus = _FakeBus()
-    adapter = _adapter(
-        _SingleAlphaHandler(), bus, seam_enabled=True, published_events=None
-    )
+    adapter = _adapter(_SingleAlphaHandler(), bus, published_events=None)
     await adapter.on_message(_msg(3))
     # No published_events declared -> unchanged single output_topic path.
     assert [topic for topic, _ in bus.published] == ["onex.evt.fallback.v1"]
@@ -211,7 +181,6 @@ async def test_single_emit_unmapped_class_fails_closed() -> None:
     adapter = _adapter(
         _SingleUnmappedHandler(),
         bus,
-        seam_enabled=True,
         published_events=_PUBLISHED,
         on_error=_on_error,
     )
@@ -228,7 +197,6 @@ async def test_fanout_batch_unmapped_class_fails_closed() -> None:
     adapter = _adapter(
         _FanoutWithUnmappedHandler(),
         bus,
-        seam_enabled=True,
         published_events=_PUBLISHED,
         on_error=lambda: errors.append(True),
     )

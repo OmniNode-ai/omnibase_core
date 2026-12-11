@@ -17,11 +17,17 @@
 #       dependency_pin: optional; opt in to dev merge tag dependency bumps
 #         pyproject: repo-relative pyproject path (default: pyproject.toml)
 #         lock: repo-relative lockfile path (default: uv.lock)
+#         pre_commit: repo-relative hook config (default: .pre-commit-config.yaml); every
+#                     dev-tag rev of a policy hook repository moves to the new tag
+#         companions: repo-relative files whose omnibase_core dev tag references
+#                     (workflow `uses: .../omnibase_core/...@<dev tag>`) move with the pin
 #       notes: optional human context
 #
 # omnidash, omniweb, omninode_infra and omnimarket are deliberately excluded from
 # dependency_pin bumps; their handshake pin_sites (if any) remain independent.
-# No repo is opted in today: see omnimarket's note (OMN-17427) for why a core-only
+# omnibase_infra is opted in (OMN-22360): schedule-downstream-pin-bump.yml dispatches
+# publish-downstream-pin-bump.yml with override_tag when it is within one release of the
+# dependency-pin bound. See omnimarket's note (OMN-17427) for why a core-only
 # dependency bump cannot resolve in a consumer that also pins omnibase_infra by a
 # dev merge tag.
 #
@@ -41,6 +47,14 @@ repos:
     pin_sites:
       - path: .github/workflows/check-handshake.yml
         pattern: "ref:\\s*([0-9a-f]{40})"
+    dependency_pin:
+      companions:
+        - .github/workflows/ci.yml
+        - .github/workflows/imperative-contract-guard.yml
+    notes: "OMN-22360: the dependency bump moves the pyproject git source tag, the uv.lock entry (uv lock),
+      every omnibase_core hook rev in .pre-commit-config.yaml and the two workflows that call omnibase_core's
+      reusable workflows at the dev tag. A hook rev that is not a dev tag (a dated exemption's commit)
+      stays where it is."
 
   - name: omniclaude
     owner: OmniNode-ai

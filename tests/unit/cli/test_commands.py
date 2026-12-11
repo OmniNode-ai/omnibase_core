@@ -141,7 +141,9 @@ class TestCliGroup:
         runner = CliRunner()
         result = runner.invoke(cli, ["--help"])
         assert result.exit_code == 0
-        assert "ONEX CLI" in result.output
+        # Amended 2026-12-06 (OMN-26620 Amendment 23, item 24): the page opens
+        # "onex: send coding tasks to the model that fits them."
+        assert "send coding tasks to the model that fits them" in result.output
         assert "validate" in result.output
         assert "info" in result.output
         assert "health" in result.output
@@ -151,7 +153,9 @@ class TestCliGroup:
         runner = CliRunner()
         result = runner.invoke(cli, [])
         assert result.exit_code == 0
-        assert "ONEX CLI" in result.output
+        # Amended 2026-12-06 (OMN-26620 Amendment 23, item 24): the page opens
+        # "onex: send coding tasks to the model that fits them."
+        assert "send coding tasks to the model that fits them" in result.output
 
     def test_cli_version_flag(self) -> None:
         """Test the --version flag."""
@@ -179,7 +183,8 @@ class TestValidateCommand:
         runner = CliRunner()
         result = runner.invoke(cli, ["validate", "--help"])
         assert result.exit_code == 0
-        assert "Validate ONEX compliance" in result.output
+        # Amended 2026-12-06 (OMN-26620 Amendment 23, item 7): "onex" in help lines.
+        assert "Validate onex compliance" in result.output
         assert "--strict" in result.output
         assert "--quiet" in result.output
 
@@ -701,10 +706,8 @@ class TestCliEdgeCases:
                 Path("src").mkdir()
                 result = runner.invoke(cli, ["validate"])
                 assert result.exit_code != 0
-                assert (
-                    "Unexpected" in result.output
-                    or "runtime error" in result.output.lower()
-                )
+                assert "could not finish" in result.output
+                assert "runtime error" not in result.output.lower()
 
     def test_health_with_check_exception(self) -> None:
         """Test that health handles exceptions in check functions gracefully."""

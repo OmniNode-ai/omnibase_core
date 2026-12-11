@@ -44,6 +44,22 @@ requirements:
         statement: "AC7: with omninode-onex installed, onex --version prints its version (onex version
           0.0.1 for 0.0.1); without it, the omnibase_core version -- falsifier: uv run pytest tests/unit/cli/test_onex_version_customer_package_omn25070.py
           fails at the merge base, where get_version() reads only omnibase_core's metadata"
+  - id: req-omn25070-sign-in-customer-commands
+    statement: Login, logout and settings are customer command groups.
+    acceptance:
+      - id: AC12
+        statement: "AC12 (this repository's part): login, logout and settings are customer command groups,
+          and a customer sees no operator subcommand of settings -- falsifier: uv run pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
+          fails at the merge base, where the three groups are not declared"
+  - id: req-omn25070-uninstall-customer-command
+    statement: uninstall is a customer command group, so omnimarket can register the customer onex uninstall,
+      and core's package remover answers as the internal onex uninstall-package.
+    acceptance:
+      - id: AC34
+        statement: "AC34 (this repository's part): uninstall is a customer command group that omnimarket's
+          onex uninstall registers beside the core built-ins without a duplicate registration, and core's
+          package remover is onex uninstall-package and stays internal -- falsifier: uv run pytest tests/unit/cli/test_cli_uninstall_package_omn25070.py
+          fails at the merge base, where core registers its package remover as uninstall"
 evidence_requirements:
   - kind: tests
     description: The caller test and the workflow tests whose step lookups follow the module form.
@@ -52,6 +68,13 @@ evidence_requirements:
   - kind: tests
     description: The version test and the existing CLI command tests.
     command: uv run --frozen pytest tests/unit/cli/test_onex_version_customer_package_omn25070.py tests/unit/cli/test_commands.py
+      -q --no-cov
+  - kind: tests
+    description: The sign-in command surface test.
+    command: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py -q --no-cov
+  - kind: tests
+    description: The uninstall command surface tests.
+    command: uv run --frozen pytest tests/unit/cli/test_cli_uninstall_package_omn25070.py tests/unit/cli/test_cli_command_surface_omn26518.py
       -q --no-cov
 emergency_bypass:
   enabled: false
@@ -102,3 +125,48 @@ dod_evidence:
           "tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py::test_a_launcher_script_under_scripts_is_scanned"
           "tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py::test_no_ci_caller_runs_the_onex_launcher[omnibase_core]"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac12-sign-in-customer-commands
+    description: Login, logout and settings are customer command groups. The bound test fails at the merge
+      base, where the three groups are not declared.
+    source: manual
+    binds_ac: [AC12]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/cli/test_cli_command_surface_sign_in_omn25070.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac34-uninstall-customer-group
+    description: uninstall is a customer command group and core's package remover is the internal onex
+      uninstall-package. The bound tests fail at the merge base, where core registers its package remover
+      as uninstall.
+    source: manual
+    binds_ac: [AC34]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/cli/test_cli_uninstall_package_omn25070.py tests/unit/cli/test_cli_command_surface_omn26518.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac3-core-declares-no-launcher
+    description: omnibase_core declares neither onex nor omni-agent, so the customer package omninode-onex
+      is their only owner (AC3's one-owner rule), and the same CLI still runs as python -m omnibase_core.cli.cli_commands.
+      The bound test fails at the merge base, where pyproject.toml declares both.
+    source: manual
+    binds_ac: [AC3]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_core_declares_no_customer_launchers_omn25070.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac3-installed-check-runs-python-m
+    description: "AC3 (a caller of the launcher in this repository's tests): the installed-package check
+      (OMN-26616 AC4) builds the core wheel, finds no onex launcher in it, and runs onex doctor and onex
+      health as python -m omnibase_core.cli.cli_commands; both exit 0. The control runs it with #2354's
+      launcher removal reverted, where the wheel installs bin/onex and the check fails."
+    source: manual
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: env OMN_26616_INSTALLED_E2E=1 uv run pytest tests/integration/test_omn26616_installed_package_e2e.py
+          -q -n 0 --reruns 0 --no-cov -p no:cacheprovider
+        cwd: .

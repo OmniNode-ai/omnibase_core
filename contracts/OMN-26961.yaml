@@ -1,0 +1,77 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26961
+title: "OMN-26961: delivers field on the ticket contract model"
+summary: "The omnibase_core slice of OMN-26961: ModelTicketContract accepts an optional top-level delivers
+  tuple (labels of the ticket's criteria this change delivers) with the delivered_by label rule, no duplicates,
+  each label bound in the contract. The hand-off and closer checks live in omniclaude-internal and omnimarket."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26961-delivers
+    statement: A change declares which of its ticket's criteria it delivers; this slice makes the contract
+      model accept that declaration.
+    acceptance:
+      - id: AC1
+        statement: "AC1: a change whose contract lists `delivers: [AC2, AC3]` passes the hand-off criteria-drift
+          check when the ticket has AC1 to AC4 and the contract binds AC2 and AC3, and is refused when
+          it binds only AC2 -- falsifier: a pytest case in the pr-handoff tests that runs the drift check
+          on both fixtures and asserts accept and refuse"
+      - id: AC2
+        statement: "AC2: a contract with no `delivers` list keeps today's behaviour (every live criterion
+          must be bound) -- falsifier: the existing criteria-drift tests pass unchanged under uv run pytest"
+      - id: AC3
+        statement: "AC3: the ticket closer still sets Done only when every criterion of the ticket is
+          bound and proven across all its changes, whatever each change declares -- falsifier: a closer
+          test with two changes each delivering half the criteria, asserting Done only after both are
+          proven"
+evidence_requirements:
+  - kind: tests
+    description: "The delivers tests fail without the change and pass with it."
+    command: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py -q
+      --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26961-ac1
+    description: "AC1 (core slice): a contract listing delivers validates and round-trips, so the hand-off
+      drift check can read it; the drift check itself is in omniclaude-internal."
+    source: manual
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py
+          -k test_ac1 -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26961-ac2
+    description: "AC2 (core slice): a contract without delivers validates and dumps exactly as before."
+    source: manual
+    binds_ac: [AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py
+          -k test_ac2 -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26961-ac3
+    description: "AC3 (core slice): a malformed, duplicate or unbound delivers label is refused, and this
+      contract binds every live criterion; the closer is in omnimarket."
+    source: manual
+    binds_ac: [AC3]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py
+          -k "test_ac3 or test_own_contract" -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn26961-deploy-checkout
+    description: "Deploy-gate evidence: the change adds a contract field and checks only; no topic, migration,
+      image or service deploy is needed. The new test file runs at the checkout on a hosted runner."
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/ticket/test_model_ticket_contract_delivers_omn26961.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core

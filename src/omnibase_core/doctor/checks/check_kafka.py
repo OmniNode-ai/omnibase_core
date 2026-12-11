@@ -8,6 +8,7 @@ import time
 from omnibase_core.doctor.doctor_check_base import DoctorCheckBase
 from omnibase_core.enums.enum_doctor_category import EnumDoctorCategory
 from omnibase_core.enums.enum_health_status_value import EnumHealthStatusValue
+from omnibase_core.models.cli.model_cli_failure import log_detail, say
 from omnibase_core.models.doctor.model_doctor_check_result import ModelDoctorCheckResult
 
 
@@ -26,9 +27,7 @@ def _parse_kafka_bootstrap() -> tuple[str, int] | None:
         return host, int(port_str)
     except ValueError:
         # error-ok: re-raising with better message at system boundary
-        raise ValueError(
-            f"Bootstrap server address contains a non-numeric port: {port_str!r}"
-        )
+        raise ValueError(say("doctor_kafka_port"))
 
 
 class CheckKafka(DoctorCheckBase):
@@ -41,11 +40,12 @@ class CheckKafka(DoctorCheckBase):
         try:
             parsed = _parse_kafka_bootstrap()
         except ValueError as exc:
+            log_detail("doctor", f"kafka: {exc!r}, from {exc.__context__!r}")
             return ModelDoctorCheckResult(
                 name=self.check_name,
                 category=self.category,
                 status=EnumHealthStatusValue.UNHEALTHY,
-                message=str(exc),
+                message=say("doctor_kafka_port"),
                 duration_ms=int((time.monotonic() - start) * 1000),
             )
         if parsed is None:
@@ -69,6 +69,6 @@ class CheckKafka(DoctorCheckBase):
             status=EnumHealthStatusValue.HEALTHY
             if ok
             else EnumHealthStatusValue.UNHEALTHY,
-            message="Redpanda reachable" if ok else "Redpanda not reachable",
+            message="Redpanda reachable" if ok else say("doctor_kafka_down"),
             duration_ms=int((time.monotonic() - start) * 1000),
         )

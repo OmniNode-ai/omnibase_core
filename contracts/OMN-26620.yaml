@@ -1,0 +1,78 @@
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-26620"
+title: "onex root help says what onex is for, and a run's files stay private"
+summary: "The omnibase_core part of the onex 0.0.3 work (OMN-26620 Amendment 23 items 3, 5 and 24). onex
+  --help opens with what onex is for, lists the customer commands before the developer ones and names
+  no ticket; a run's workflow_result.json is written 600 and a loose one is tightened; the artifact store
+  creates its folders 700."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn26620-core-help-private
+    statement: "onex --help speaks to a customer, and the files a run writes are private to the user."
+    acceptance:
+      - id: AC136
+        statement: 'AC136: onex --help opens with what onex is for, lists customer commands before developer
+          ones, names no ticket, and every command still resolves by name; Falsifier: tests/unit/cli/test_a23_lane1_root_help_omn26620.py::test_the_page_opens_with_what_onex_is_for'
+      - id: AC120
+        statement: 'AC120: a run''s workflow_result.json is 600 under umask 002 and a loose one is tightened,
+          and the artifact store creates its folders 700; Falsifier: tests/unit/runtime/test_a23_f10_workflow_result_private_omn26620.py::test_workflow_result_is_written_private'
+  - id: req-omn26620-core-commands-fail-plain
+    statement: "The customer commands built into omnibase_core fail in one plain sentence with a fix,
+      and the raw text goes to the log."
+    acceptance:
+      - id: AC169
+        statement: 'AC169 (this repository''s part): a customer command built into omnibase_core that
+          fails shows one plain sentence and a Fix, never a traceback, raw OS or Python text or a secret,
+          and writes the raw text to the log only; Falsifier: uv run pytest tests/unit/cli/test_omn26620_core_commands_fail_plain_ac169.py
+          tests/unit/cli/test_omn26620_core_commands_ac169_review_fixes.py fails at the merge base'
+evidence_requirements:
+  - kind: tests
+    description: The OMN-26620 core tests pass.
+    command: uv run --frozen pytest tests/unit/cli/test_a23_lane1_root_help_omn26620.py tests/unit/cli/test_a23_f10_root_help_words_omn26620.py
+      tests/unit/runtime/test_a23_f10_workflow_result_private_omn26620.py tests/unit/artifacts/test_a23_f14_artifact_store_private_omn26620.py
+      -q --no-cov -n 0 -p no:cacheprovider
+  - kind: tests
+    description: The AC169 core command failure tests pass.
+    command: uv run --frozen pytest tests/unit/cli/test_omn26620_core_commands_fail_plain_ac169.py tests/unit/cli/test_omn26620_core_commands_ac169_review_fixes.py
+      -q --no-cov -n 0 -p no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn26620-core-ac136
+    description: 'AC136: onex --help opens with what onex is for, customer commands first, no ticket id,
+      no command lost.'
+    source: manual
+    binds_ac:
+      - AC136
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/cli/test_a23_lane1_root_help_omn26620.py tests/unit/cli/test_a23_f10_root_help_words_omn26620.py
+          -q --no-cov -n 0 -p no:cacheprovider
+        cwd: .
+  - id: dod-omn26620-core-ac120
+    description: 'AC120: workflow_result.json is 600 and a loose one is tightened; artifact store folders
+      are 700.'
+    source: manual
+    binds_ac:
+      - AC120
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/runtime/test_a23_f10_workflow_result_private_omn26620.py
+          tests/unit/artifacts/test_a23_f14_artifact_store_private_omn26620.py -q --no-cov -n 0 -p no:cacheprovider
+        cwd: .
+  - id: dod-omn26620-core-ac169
+    description: 'AC169: the customer commands built into core fail in one plain sentence with a Fix;
+      raw text and secrets go to the log only. The bound tests fail at the merge base.'
+    source: manual
+    binds_ac:
+      - AC169
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/cli/test_omn26620_core_commands_fail_plain_ac169.py
+          tests/unit/cli/test_omn26620_core_commands_ac169_review_fixes.py -q --no-cov -n 0 -p no:cacheprovider
+        cwd: .

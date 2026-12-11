@@ -1,7 +1,11 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 
-"""Bump an opted-in consumer's omnibase-core dev tag (OMN-21478).
+"""Bump an opted-in consumer's omnibase-core dev tag (OMN-21478, OMN-22360).
+
+The bump moves the pyproject git source tag, then the consumer's hook revisions of
+the policy's hook repositories and the declared companion files that cite the core
+dev tag, so the whole tree validates against the dependency-pin check together.
 
 Run with ``python -m omnibase_core.nodes.node_dependency_pin_bump_effect.runtime_dependency_pin_bump``.
 The workflow refreshes the consumer's lockfile after this handler succeeds.
@@ -12,6 +16,7 @@ from __future__ import annotations
 import re
 import tomllib
 from importlib import resources
+from pathlib import Path
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.errors.model_onex_error import ModelOnexError
@@ -31,6 +36,10 @@ from omnibase_core.models.version_drift.model_dependency_pin_manifest import (
     ModelDependencyPinManifest,
 )
 from omnibase_core.utils.util_safe_yaml_loader import load_yaml_content_as_model
+from omnibase_core.validation.checker_dependency_pins import bounded_hook_pins
+from omnibase_core.validation.validator_dependency_pins import (
+    load_dependency_pin_policy,
+)
 from omnibase_core.validation.validator_first_party_ref import dev_tag_pattern
 
 __all__ = ["HandlerDependencyPinBump"]
@@ -49,6 +58,48 @@ def _source_url() -> str:
     repo = next(e.repo for e in layer_map.repos if _DISTRIBUTION in e.distributions)
     git_host = ModelNetworkDefaults.load().source_control_host
     return f"https://{git_host}/{layer_map.github_org}/{repo}"
+
+
+def _rewrite_hook_revs(
+    path: Path, request: ModelDependencyPinBumpRequest, dependency_tag: str
+) -> bool:
+    """Move each dev-tag rev of a policy hook repository to ``dependency_tag``.
+
+    A rev that is not a dev merge tag (a dated exemption's commit) is left alone.
+    """
+    if not path.is_file():
+        return False
+    text = path.read_bytes().decode("utf-8")
+    lines = text.splitlines(keepends=True)
+    changed = False
+    for pin in bounded_hook_pins(text, load_dependency_pin_policy(request.policy)):
+        if (
+            pin.rev == dependency_tag
+            or re.fullmatch(dev_tag_pattern(), pin.rev) is None
+        ):
+            continue
+        line = lines[pin.line - 1]
+        updated = line.replace(pin.rev, dependency_tag, 1)
+        changed = changed or updated != line
+        lines[pin.line - 1] = updated
+    if changed:
+        path.write_bytes("".join(lines).encode("utf-8"))
+    return changed
+
+
+def _rewrite_companion(path: Path, source_url: str, dependency_tag: str) -> bool:
+    """Move each core dev tag that follows the core repository name in ``path``."""
+    if not path.is_file():
+        return False
+    repo = source_url.rsplit("/", 1)[-1]
+    tag = dev_tag_pattern().strip("^$")
+    reference = re.compile(r"(" + re.escape(repo) + r"[^\s\"'@]*@)(" + tag + r")")
+    text = path.read_bytes().decode("utf-8")
+    updated = reference.sub(lambda m: m.group(1) + dependency_tag, text)
+    if updated == text:
+        return False
+    path.write_bytes(updated.encode("utf-8"))
+    return True
 
 
 class HandlerDependencyPinBump:
@@ -108,21 +159,38 @@ class HandlerDependencyPinBump:
                 error_code=EnumCoreErrorCode.INVALID_INPUT,
             )
         old_tag = source["tag"]
-        if old_tag == dependency_tag:
-            return ModelDependencyPinBumpResult()
-        source["tag"] = dependency_tag
-        for match in re.finditer(r"([\"'])(" + re.escape(old_tag) + r")\1", content):
-            updated = (
-                content[: match.start(2)] + dependency_tag + content[match.end(2) :]
-            )
-            try:
-                matches_document = tomllib.loads(updated) == document
-            except tomllib.TOMLDecodeError:
-                continue
-            if matches_document:
-                path.write_bytes(updated.encode("utf-8"))
-                return ModelDependencyPinBumpResult(changed_path=path)
-        raise ModelOnexError(
-            message=(f"{path}: cannot rewrite omnibase-core tag preserving TOML"),
-            error_code=EnumCoreErrorCode.INVALID_INPUT,
+        changed: list[Path] = []
+        if old_tag != dependency_tag:
+            source["tag"] = dependency_tag
+            for match in re.finditer(
+                r"([\"'])(" + re.escape(old_tag) + r")\1", content
+            ):
+                updated = (
+                    content[: match.start(2)] + dependency_tag + content[match.end(2) :]
+                )
+                try:
+                    matches_document = tomllib.loads(updated) == document
+                except tomllib.TOMLDecodeError:
+                    continue
+                if matches_document:
+                    path.write_bytes(updated.encode("utf-8"))
+                    changed.append(path)
+                    break
+            else:
+                raise ModelOnexError(
+                    message=(
+                        f"{path}: cannot rewrite omnibase-core tag preserving TOML"
+                    ),
+                    error_code=EnumCoreErrorCode.INVALID_INPUT,
+                )
+        hooks = repo_root / entry.dependency_pin.pre_commit
+        if _rewrite_hook_revs(hooks, request, dependency_tag):
+            changed.append(hooks)
+        for companion in entry.dependency_pin.companions:
+            target = repo_root / companion
+            if _rewrite_companion(target, source_url, dependency_tag):
+                changed.append(target)
+        return ModelDependencyPinBumpResult(
+            changed_path=path if path in changed else None,
+            changed_paths=tuple(changed),
         )

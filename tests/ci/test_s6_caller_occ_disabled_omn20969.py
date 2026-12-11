@@ -136,6 +136,26 @@ VERIFIER_PIN_COMMENT_RESTORES = (
 )
 
 
+# OMN-26715: the caller no longer filters pull_request to dev and main, so a
+# pull request into an integration branch produces the asserted context. Restore
+# the merge base's filter and header line so every other byte compares.
+BASE_BRANCH_FILTER_RESTORES = (
+    (
+        """    # OMN-26715: no branches filter -- CI Summary asserts repo-evidence / dod-verify
+    # on every pull request, so a PR into an integration branch must produce it too.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+""",
+        """    types: [opened, synchronize, reopened, edited, ready_for_review]
+    branches: [dev, main]
+""",
+    ),
+    (
+        "# The caller fires for a pull request on any base branch. The activity types",
+        "# dev and main are the integration branches. The activity types",
+    ),
+)
+
+
 def _without_s5_comment(text: str) -> str:
     return re.sub(
         r"# S5 shadow count.*?(?=#\n# PR-workflow budget)", "", text, flags=re.DOTALL
@@ -156,6 +176,8 @@ def _assert_preserved(text: str) -> None:
     text = text.replace(DEV_MERGE_TAG_USES_TAIL, base_uses_tail)
     text = text.replace(VERIFIER_TAG_LINE, BASE_VERIFIER_VERSION_LINE)
     for current, base_text in VERIFIER_PIN_COMMENT_RESTORES:
+        text = text.replace(current, base_text)
+    for current, base_text in BASE_BRANCH_FILTER_RESTORES:
         text = text.replace(current, base_text)
     header_start = BASE_CALLER.index("# Why pull_request_target:")
     header_end = BASE_CALLER.index("#\n# dev and main are the integration branches.")

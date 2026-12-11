@@ -51,6 +51,11 @@ hook_repos:
     repo: omnibase_core
 hook_rev_max_releases_behind: 14
 
+# A consumer is due for a bump when either bound is this many releases away: the
+# scheduled dispatch (schedule-downstream-pin-bump.yml) moves the pin through
+# publish-downstream-pin-bump.yml before the validator turns the consumer red.
+due_margin_releases: 1
+
 # One dated exemption per revision, never a baseline: each entry names the exact hook
 # revision, the last day it applies, the operator ruling that allows it and the ticket
 # that moves the pin and deletes the entry. An entry for any other revision needs its own
@@ -62,8 +67,9 @@ hook_rev_exemptions:
   # to hosted runners (OMN-22867); that lane then bumps the pin and deletes this entry.
   - url: https://github.com/OmniNode-ai/omnibase_core
     rev: 1c9566e2c249
-    expires: 2026-12-04
+    expires: 2026-12-15
     ruling: 'RULING 2026-11-09T01:57:48Z lane=orchestrator-31d9 (OMN-22867, amends 2026-11-09T00:07:37Z),
       extended one week by RULING 2026-11-18T01:29:21Z lane=orchestrator-31d9-swarm, extended to 2026-12-04
-      by RULING 2026-11-25T02:33:04Z lane=orchestrator-31d9-swarm'
+      by RULING 2026-11-25T02:33:04Z lane=orchestrator-31d9-swarm, extended to 2026-12-15 by OPERATOR-CONSENT
+      2026-12-05T03:48:00Z lane=orchestrator-31d9-swarm (OMN-26896)'
     ticket: OMN-22867

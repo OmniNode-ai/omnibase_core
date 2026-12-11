@@ -26,6 +26,10 @@ requirements:
         statement: "AC3: a profile of onex --help names what took the time before and after, saved as
           a repeatable artifact; Falsifier: records/evidence/OMN-26615/README.md and the before and after
           importtime.txt files"
+      - id: AC4
+        statement: "AC4: setup, tui, models, delegation, plugins and stack are customer groups. Each registered
+          group is listed and resolves without the all-commands switch. Falsifier: the customer-groups
+          test fails if any group is hidden or cannot resolve."
 evidence_requirements:
   - kind: tests
     description: The help page reads a declared help line from metadata without importing the extension,
@@ -92,6 +96,17 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/cli/test_cli_extension_loader_fail_loud_omn16967.py tests/unit/cli/test_lazy_cli_extensions_omn19444.py
           tests/unit/cli/test_lazy_cli_loading_omn19444.py tests/unit/cli/test_cli_kafka.py tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_help_page_does_not_import_a_declared_extension
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn26615-ac4-customer-groups
+    description: "AC4: each of the six omnimarket groups is listed and resolves in the default command
+      surface."
+    source: manual
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_command_surface_omn26518.py::test_command_surface_seed_decided_six_are_customer_and_visible_without_switch
           -q -n 0 --no-cov -p no:cacheprovider
         cwd: .
   - id: dod-omn26615-ac3-mechanism

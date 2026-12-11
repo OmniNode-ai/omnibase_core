@@ -56,7 +56,7 @@ class CheckReposSynced(DoctorCheckBase):
                 name=self.check_name,
                 category=self.category,
                 status=EnumHealthStatusValue.UNKNOWN,
-                message=f"Skipped: OMNI_HOME not found ({omni_home})",
+                message="Skipped: OMNI_HOME names a folder that is not there. Fix: set OMNI_HOME to your omni folder, or unset it.",
                 duration_ms=int((time.monotonic() - start) * 1000),
             )
         for child in omni_home.iterdir():

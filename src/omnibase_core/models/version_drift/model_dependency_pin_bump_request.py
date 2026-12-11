@@ -19,3 +19,4 @@ class ModelDependencyPinBumpRequest(BaseModel):
     repo: str
     repo_root: Path
     dependency_tag: str
+    policy: Path | None = None

@@ -14,6 +14,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError as SchemaValidationError
 from pydantic import ValidationError
 
+from omnibase_core.enums.enum_mcp_tool_access_class import EnumMcpToolAccessClass
 from omnibase_core.models.contracts.model_contract_base import ModelContractBase
 
 pytestmark = pytest.mark.unit
@@ -30,6 +31,7 @@ ENTRY_FIELDS = (
     "command_topic",
     "completed_topic",
     "failed_topic",
+    "access_class",
 )
 
 
@@ -163,6 +165,38 @@ def test_timeout_must_be_above_zero() -> None:
         McpContract.model_validate(data)
 
 
+@pytest.mark.parametrize("access_class", ["read", "write", "destructive"])
+def test_access_class_takes_each_declared_value(access_class: str) -> None:
+    data = _fixture()
+    data["mcp"]["tools"][0]["access_class"] = access_class
+    contract = McpContract.model_validate(data)
+    assert contract.mcp is not None
+    assert contract.mcp.tools[0].access_class == access_class
+    _schema_validator().validate(data)
+
+
+@pytest.mark.parametrize("bad", ["admin", "READ", "", None])
+def test_access_class_outside_the_three_values_is_refused(bad: object) -> None:
+    data = _fixture()
+    data["mcp"]["tools"][0]["access_class"] = bad
+    with pytest.raises(ValidationError) as exc_info:
+        McpContract.model_validate(data)
+    assert any(e["loc"][-1] == "access_class" for e in exc_info.value.errors())
+    with pytest.raises(SchemaValidationError):
+        _schema_validator().validate(data)
+
+
+def test_access_class_enum_has_exactly_three_members() -> None:
+    assert {m.value for m in EnumMcpToolAccessClass} == {"read", "write", "destructive"}
+
+
+def test_schema_requires_access_class() -> None:
+    data = _fixture()
+    del data["mcp"]["tools"][0]["access_class"]
+    with pytest.raises(SchemaValidationError, match="access_class"):
+        _schema_validator().validate(data)
+
+
 def test_exported_schema_matches_model() -> None:
     """The committed schema is generated from the owning model, never hand edited."""
     assert json.loads(SCHEMA_PATH.read_text()) == ModelContractBase.model_json_schema()
@@ -224,3 +258,12 @@ def test_schema_refuses_unknown_keys(seed: str) -> None:
     target["retries"] = 3
     with pytest.raises(SchemaValidationError):
         _schema_validator().validate(data)
+
+
+def test_two_entry_fixture_validates_and_keeps_entries_distinct() -> None:
+    """AC1: the two-entry fixture validates and its entries stay two separate tools."""
+    contract = McpContract.model_validate(_fixture())
+    assert contract.mcp is not None
+    assert len(contract.mcp.tools) == 2
+    assert len({t.tool_name for t in contract.mcp.tools}) == 2
+    assert len({t.command_topic for t in contract.mcp.tools}) == 2

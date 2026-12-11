@@ -757,13 +757,13 @@ class TestExternalContextEventContracts:
             actual[event_name] = tuple(emitted)
         assert actual == EXTERNAL_CONTEXTS_BY_EVENT
 
-    def test_l4_producers_retrigger_when_ci_summary_retriggers_on_pr_edit(self) -> None:
-        """A body evidence update must replace a stale L4 preflight verdict."""
+    def test_l4_producers_retrigger_on_pr_edit_while_main_ci_does_not(self) -> None:
+        """OMN-26830: main CI ignores a description edit; the L4 producers still re-run on it."""
 
         ci_document = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))
         ci_pull_request = _on_block(ci_document)["pull_request"]
         assert isinstance(ci_pull_request, dict)
-        assert "edited" in ci_pull_request["types"]
+        assert "edited" not in ci_pull_request["types"]
 
         expected_default_activities = {"opened", "synchronize", "reopened", "edited"}
         for context in ("DB ownership CI twin (B1)",):
@@ -1909,6 +1909,8 @@ class TestExternalSweepExclusions:
             "Enable Auto-Merge",
             PROPAGATE_PLACEHOLDER,
             "Harvest shadow records",
+            "Consumer Check / Consumer Check (omnimarket)",
+            "Consumer Check / Consumer Check (omnibase_infra)",
         }
         assert gate.validate_sweep_exclusions(gate.EXTERNAL_SWEEP_EXCLUSIONS) == []
         active, expired = gate.active_sweep_exclusions(
@@ -1919,8 +1921,13 @@ class TestExternalSweepExclusions:
         assert not active.intersection(EXPECTED_EXTERNAL_CONTEXTS)
         for name, entry in gate.EXTERNAL_SWEEP_EXCLUSIONS.items():
             assert entry.reason.strip()
-            assert entry.ticket == "OMN-17427"
-            assert entry.added in {"2026-10-17", "2026-10-18", "2026-10-19"}
+            if name.startswith("Consumer Check / "):
+                # OMN-21592: report-only consumer check, an operator choice to require
+                assert entry.ticket == "OMN-21592"
+                assert entry.added == "2026-11-25"
+            else:
+                assert entry.ticket == "OMN-17427"
+                assert entry.added in {"2026-10-17", "2026-10-18", "2026-10-19"}
             assert entry.expires == "2026-12-20"
         with pytest.raises(FrozenInstanceError):
             self.ENTRY.reason = "changed"

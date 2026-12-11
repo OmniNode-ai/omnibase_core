@@ -11,7 +11,7 @@ on:
     # on a draft->ready flip. `ready_for_review` ensures undrafting a dev PR
     # fires a full CI evaluation against the current head without requiring a
     # new push -- see test-parallel's/tests-integration's `if:` below.
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
     branches: [main, dev]
   workflow_dispatch:
@@ -23,8 +23,14 @@ on:
 # same PR queued behind the first and then ran in full anyway: on head f1fbad47
 # the second run waited 29 minutes before a 34.5 minute run, and 9 of 19 head
 # SHAs sampled had two or more run ids (ci-validator-scope audit, 2026-09-25).
-# The `edited` trigger type stays: a PR body PATCH (the change-control autobind
-# stamp) must still re-run CI Summary so it re-reads the Receipt Gate it polls.
+# The `edited` trigger type is NOT listed (OMN-26830): a PR description or title
+# edit restarted the whole CI run (and cancelled the one in flight) while no job
+# here reads the description. The old reason for keeping it, the change-control
+# autobind body PATCH that CI Summary had to re-read, ended with the OCC
+# retirement (OMN-20074): the evidence verdict is the caller-mode
+# `repo-evidence / dod-verify` context, produced by call-repo-evidence-gate.yml,
+# which has its own `edited` trigger, its own per-PR concurrency group, its own
+# pull-request-workflow-budget entry and its own required-checks row.
 # Cancelling can only finish sooner: the queued run would have run in full.
 #
 # merge_group is unchanged. Its group MUST be unique per queued batch commit:
@@ -3867,6 +3873,20 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/full-suite-reuse.yml
 
+  # OMN-21592: try this head in omnimarket dev and omnibase_infra dev (import smoke, contract and CLI-surface
+  # tests). Report-only for now: the two jobs are on SOFT_ALLOWLIST in scripts/ci/ci_summary_gate.py, so a red
+  # one does not turn CI Summary red; requiring it is the operator's choice. A consumer that cannot be read fails.
+  consumer-check:
+    name: Consumer Check
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    uses: ./.github/workflows/consumer-check-reusable.yml
+    with:
+      core_sha: ${{ github.event.pull_request.head.sha }}
+    secrets:
+      consumer_token: ${{ secrets.CONSUMER_READ_TOKEN }}
+
   # OMN-16625: detached from `needs: [quality-gate]`. This job used to run
   # AFTER quality-gate's ~26 leaf validators finished -- too late to gate
   # those leaves themselves on docs_only, only useful for the Phase 2 test
@@ -3966,6 +3986,25 @@ jobs:
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "Zone filter: ERROR (rc=$RC) - defaulting to full matrix." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ---------------------------------------------------------------------------
+  # OMN-26670: a core change is installed into its consumers before it can merge.
+  # On 2026-11-23 omnibase_core 0.47.77 removed omnibase_core.cli.cli_work_ledger_render,
+  # which omnimarket's core_ticket_guard imported; nothing saw it until after the release.
+  # The logic is node_consumer_install_check_effect (contract, handler) and its overlay
+  # config/onex/overlays/node_consumer_install_check_effect.overlay.yaml; the
+  # reusable workflow below builds the head's wheel and calls the node. Tests Gate
+  # requires its success before CI Summary can pass. For docs-only diffs the job
+  # reports success after a notice and skips checkout, build and probing.
+  # ---------------------------------------------------------------------------
+  consumer-install-check:
+    needs: [zone-filter]
+    uses: ./.github/workflows/consumer-install-check.yml
+    with:
+      candidate-distribution: omnibase-core
+      docs-only: ${{ needs.zone-filter.outputs.docs_only }}
+    permissions:
+      contents: read
 
   # ---------------------------------------------------------------------------
   # Phase 1.6 - Detect Changes (shadow mode)
@@ -4136,7 +4175,7 @@ jobs:
     if: >-
       always() && needs.quality-gate.result == 'success' &&
       needs.zone-filter.outputs.docs_only != 'true' &&
-      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft)
+      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/'))
       && needs.full-suite-reuse.outputs.reuse != 'true'
     # Self-hosted runners can slow sharply under memory pressure when the
     # duration cache is cold; keep the full-suite split timeout above the
@@ -4451,7 +4490,7 @@ jobs:
     if: >-
       always() && needs.quality-gate.result == 'success' &&
       needs.zone-filter.outputs.docs_only != 'true' &&
-      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft)
+      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/'))
       && needs.full-suite-reuse.outputs.reuse != 'true'
     strategy:
       fail-fast: false
@@ -4541,7 +4580,7 @@ jobs:
     # skips test-parallel/tests-integration via their own `quality-gate ==
     # success` precondition. Without this, that skip would be indistinguishable
     # from a legitimate docs-only skip and this gate would wrongly pass.
-    needs: [test-parallel, tests-integration, zone-filter, quality-gate, full-suite-reuse]
+    needs: [test-parallel, tests-integration, zone-filter, quality-gate, full-suite-reuse, consumer-install-check]
     if: always()
 
     steps:
@@ -4552,6 +4591,7 @@ jobs:
 
           parallel="${{ needs.test-parallel.result }}"
           integration="${{ needs.tests-integration.result }}"
+          consumer="${{ needs.consumer-install-check.result }}"
           docs_only="${{ needs.zone-filter.outputs.docs_only }}"
           quality="${{ needs.quality-gate.result }}"
           reuse="${{ needs.full-suite-reuse.outputs.reuse }}"
@@ -4561,9 +4601,17 @@ jobs:
           echo "|-------|--------|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Parallel Tests (dynamic splits) | $parallel |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Integration Tests (4 splits) | $integration |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Consumer install check | ${consumer:-(unset)} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| zone-filter docs_only | ${docs_only:-(unset)} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| quality-gate | $quality |" >> "$GITHUB_STEP_SUMMARY"
           echo "| full-suite reuse (OMN-19998) | ${reuse:-(unset)} ${reuse_run:+run $reuse_run} |" >> "$GITHUB_STEP_SUMMARY"
+
+          # The reusable consumer job reports success after its docs-only notice.
+          if [ "$consumer" != "success" ]; then
+            echo "**Tests Gate: FAILED**" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::consumer-install-check did not pass (result: ${consumer:-unset})"
+            exit 1
+          fi
 
           # OMN-15315 (OMN-15304 vector 6 — result triage). The previous pass
           # condition admitted `success` OR `skipped` for both upstreams, so a
@@ -4877,6 +4925,10 @@ jobs:
     steps:
       - name: Checkout (gate script)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install uv (generic verdict validator, OMN-17864)
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+      - name: Install the generic verdict validator (OMN-17864)
+        run: uv sync --frozen
       - name: Poll run jobs and compute fail-closed CI Summary verdict
         working-directory: ${{ github.workspace }}
         env:
@@ -5009,6 +5061,29 @@ jobs:
             fi
             python3 scripts/ci/ci_summary_gate.py --jobs-file jobs.json --run-attempt "${RUN_ATTEMPT}" --external-check-runs-file external_check_runs.json --workflow-runs-file workflow_runs.json --event-name "${EVENT_NAME}"
             rc=$?
+            # OMN-17864 (cutover, shadow leg): write the rows this poll observed and run
+            # the generic ci_summary_verdict validator over them. The old gate's rc above
+            # stays the verdict; the two are compared and a disagreement is a ::warning::
+            # until a live run of this pull request shows they agree.
+            # ROWS_JQ_BEGIN
+            rows_jq='def row: {id, name, run_attempt, started_at, completed_at, conclusion,
+                status: (if (.status != "completed" and (.conclusion // "") != "" and (.completed_at // "") != "") then "completed" else .status end)};
+            {
+              observed_at: $observed, deadline_at: $deadline, event_name: $event,
+              jobs: ($jobs[0] | map(row)),
+              check_runs: ($checks[0] | map(row))
+            }'
+            # ROWS_JQ_END
+            jq -n --slurpfile jobs jobs.json --slurpfile checks external_check_runs.json \
+              --arg observed "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              --arg deadline "$(date -u -d "@${deadline}" +%Y-%m-%dT%H:%M:%SZ)" \
+              --arg event "${EVENT_NAME}" "${rows_jq}" > ci_summary_rows.json
+            uv run --frozen python -m omnibase_core.validation.validator_ci_summary_verdict ci_summary_rows.json
+            generic_rc=$?
+            echo "CI Summary parity: old gate rc=${rc} generic validator rc=${generic_rc}"
+            if [ "${generic_rc}" -ne "${rc}" ]; then
+              echo "::warning::CI Summary parity: old gate rc=${rc} and generic validator rc=${generic_rc} disagree (OMN-17864 cutover shadow)"
+            fi
             case "${rc}" in
               0) echo "::notice::CI Summary = SUCCESS (all gating jobs provably passed)"; exit 0 ;;
               1) echo "::error::CI Summary = FAILURE (fail-closed: a gating job failed/cancelled)"; exit 1 ;;

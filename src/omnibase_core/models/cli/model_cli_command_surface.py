@@ -3,8 +3,8 @@
 
 """The declared surface of every ``onex`` command group (OMN-26518).
 
-One declaration, three readers: ``onex --help`` / ``list_commands`` / shell
-completion (``_LazyCoreCommandGroup``), ``get_command``, and the customer-surface
+One declaration, two readers: ``onex --help`` / ``list_commands`` / shell
+completion (``_LazyCoreCommandGroup``), and the customer-surface
 parameter audit, which calls :func:`customer_command_names`. The audit lives in
 another repository; it must read this function, never a second list.
 
@@ -12,21 +12,26 @@ A group is CUSTOMER or INTERNAL. A group that is registered with no entry here
 fails ``tests/unit/cli/test_cli_command_surface_omn26518.py`` (never defaulted
 silently). At runtime an undeclared group (for example an ``onex.cli`` extension
 another distribution registered after this table was written) is treated as
-INTERNAL: hidden from the default view, listed and resolvable with the operator
-switch on. Fail closed, so a customer never sees a group nobody classified.
+INTERNAL: left out of the default listing, listed with the operator switch on.
+Hidden means unlisted only (click ``hidden=True``): every registered group stays
+callable by name, so in-house callers of ``onex scm`` need no switch. Fail closed, so a customer never sees a group nobody classified.
 
-Seeded from the operator's customer-command-list proposal of 2026-11-23: 14
-customer groups, 33 internal groups, and 16 unclear groups that are INTERNAL only
-because the operator has not decided them yet (see
-:data:`UNCLEAR_PENDING_OPERATOR_DECISION`). The mechanism does not decide the
-list; changing a group's surface is a one-line edit to the table below.
+The operator's 2026-11-23 proposal seeded 14 customer groups. Sign-in
+commands, update and uninstall (OMN-25070), tenant (OMN-26782), and setup, tui,
+models, delegation, plugins and stack (OMN-26615) bring the customer total to 26.
+Core's own contract-package remover is `uninstall-package`, one of the 11
+undecided groups, so the customer `uninstall` omnimarket registers does not
+collide with it.
+The 34 internal and 11 undecided groups are INTERNAL, including every
+group in :data:`UNCLEAR_PENDING_OPERATOR_DECISION`.
 
 Operator switch: ``ONEX_CLI_SHOW_ALL_COMMANDS`` set to ``1``, ``true``, ``yes``
-or ``on`` lists and resolves every group.
+or ``on`` lists every group.
 """
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, MutableMapping
 from typing import Any, Protocol
 
@@ -48,25 +53,20 @@ _TRUTHY: frozenset[str] = frozenset({"1", "true", "yes", "on"})
 _C = EnumCliCommandSurface.CUSTOMER
 _I = EnumCliCommandSurface.INTERNAL
 
-# The 16 groups the operator has not decided. INTERNAL until they do.
+# The 11 groups the operator has not decided. INTERNAL until they do.
 UNCLEAR_PENDING_OPERATOR_DECISION: frozenset[str] = frozenset(
     {
         "contract",
         "demo",
         "registry",
         "install",
-        "uninstall",
+        "uninstall-package",
         "run",
         "run-node",
         "config",
         "auth",
         "profile",
         "market",
-        "tui",
-        "models",
-        "setup",
-        "delegation",
-        "plugins",
     }
 )
 
@@ -82,12 +82,29 @@ _CUSTOMER_GROUPS: list[str] = [
     "delegate",
     "node",
     "skill",
+    # A person's sign-in (OMN-25070).
+    "login",
+    "logout",
+    "settings",
     # omnimarket
     "metering",
     "cloud",
     "local",
     "dashboard",
     "secret",
+    # OMN-26782: omnimarket's tenant group (create a tenant, mint and revoke gateway
+    # keys). Undeclared it was INTERNAL and answered "No such command 'tenant'".
+    "tenant",
+    # Customer extensions classified in OMN-26615.
+    "setup",
+    "tui",
+    "models",
+    "delegation",
+    "plugins",
+    "stack",
+    "update",
+    # `onex uninstall` removes onex itself; omnimarket registers it (OMN-25070).
+    "uninstall",
 ]
 
 _INTERNAL_GROUPS: list[str] = [
@@ -130,12 +147,24 @@ _INTERNAL_GROUPS: list[str] = [
     "lab-story-log",
     "lab",
     "trajectory-eval",
+    # OMN-26620: the command the onex Claude Code plugin's hook runs; called by
+    # name, never listed to a customer.
+    "delegation-hook",
 ]
 
+#: CUSTOMER groups that also carry operator commands (OMN-25070 amendment 3),
+#: each with the subcommands a customer may use. A listed group is CUSTOMER for
+#: its own no-subcommand view; any subcommand not allowed here, including one
+#: another package adds later, is operator-only. ``onex settings`` alone shows
+#: the signed-in account, and all its subcommands manage the central store.
+CUSTOMER_SUBCOMMANDS: dict[str, frozenset[str]] = {
+    "settings": frozenset(),
+}
+
 CLI_COMMAND_SURFACES: dict[str, EnumCliCommandSurface] = {
-    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 14
-    **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 16, undecided
-    **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 33
+    **dict.fromkeys(_CUSTOMER_GROUPS, _C),  # 25
+    **dict.fromkeys(sorted(UNCLEAR_PENDING_OPERATOR_DECISION), _I),  # 11, undecided
+    **dict.fromkeys(_INTERNAL_GROUPS, _I),  # 34
 }
 
 
@@ -156,7 +185,7 @@ def customer_command_names() -> frozenset[str]:
 
 
 def internal_command_names() -> frozenset[str]:
-    """Every group declared INTERNAL (the unclear 16 included)."""
+    """Every group declared INTERNAL (the unclear 11 included)."""
     return frozenset(
         name for name, surface in CLI_COMMAND_SURFACES.items() if surface is _I
     )
@@ -182,7 +211,7 @@ def operator_switch_on(environ: Mapping[str, str] | None = None) -> bool:
 def command_is_visible(
     command_name: str, context_meta: Mapping[str, object] | None = None
 ) -> bool:
-    """Whether the default view lists, and ``get_command`` resolves, this group.
+    """Whether the default view lists this group (``get_command`` resolves every registered group).
 
     CUSTOMER groups always; every other group (INTERNAL or undeclared) only with
     the operator switch on, or when the caller marked its context as the bare
@@ -191,6 +220,69 @@ def command_is_visible(
     if context_meta is not None and context_meta.get(bare_onex_meta_key):
         return True
     return declared_surface(command_name) is _C or operator_switch_on()
+
+
+def subcommand_is_visible(group_name: str, subcommand_name: str) -> bool:
+    """Whether a group's help lists this subcommand: in a group that carries
+    operator commands only an allowed one, unless the operator switch is on."""
+    allowed = CUSTOMER_SUBCOMMANDS.get(group_name)
+    if allowed is None or subcommand_name in allowed:
+        return True
+    return operator_switch_on()
+
+
+def customer_view(
+    group_name: str, command: click.Command | None
+) -> click.Command | None:
+    """The command as this caller may use it (OMN-25070 amendment 3).
+
+    A group with operator-only subcommands is returned as a copy without them,
+    so a customer's help never lists them and ``get_command`` never resolves
+    them ("No such command"); with the operator switch on, or for any other
+    command, the command itself. The registered group is never changed. The
+    copy filters the group's ``commands``, which is where a plain
+    ``click.Group`` keeps them.
+    """
+    if command is None or not isinstance(command, click.Group):
+        return command
+    if group_name not in CUSTOMER_SUBCOMMANDS or operator_switch_on():
+        return command
+    view = copy.copy(command)
+    view.commands = {
+        name: sub
+        for name, sub in command.commands.items()
+        if subcommand_is_visible(group_name, name)
+    }
+    return view
+
+
+def write_command_sections(
+    group: click.Group, ctx: click.Context, formatter: click.HelpFormatter
+) -> None:
+    """Customer commands first, then the developer commands the switch lists.
+
+    Amended 2026-12-06 (OMN-26620 Amendment 23, item 24): the listing is one
+    flat A-Z table in click; with the operator switch on a customer could not
+    tell which commands were theirs. No command is dropped.
+    """
+    rows = [
+        (name, command)
+        for name in group.list_commands(ctx)
+        if (command := group.get_command(ctx, name)) is not None and not command.hidden
+    ]
+    if not rows:
+        return
+    limit = formatter.width - 6 - max(len(name) for name, _ in rows)
+    customer = customer_command_names()
+    for title, members in (
+        ("Commands", [row for row in rows if row[0] in customer]),
+        ("Developer commands", [row for row in rows if row[0] not in customer]),
+    ):
+        if members:
+            with formatter.section(title):
+                formatter.write_dl(
+                    [(name, cmd.get_short_help_str(limit)) for name, cmd in members]
+                )
 
 
 class _ExtensionHost(Protocol):
@@ -205,49 +297,48 @@ class _ExtensionHost(Protocol):
     def _load(self, ctx: click.Context, cmd_name: str) -> click.Command | None: ...
 
 
-def reply_to_hidden_command(
+def resolve_hidden_command(
     group: _ExtensionHost, ctx: click.Context, cmd_name: str
 ) -> click.Command | None:
-    """Answer a name the default view hides: ``None``, or an error when it is broken (OMN-26044).
+    """Resolve a group the default view leaves out of the listing (click ``hidden=True`` semantics).
 
-    A hidden name answers ``None`` ("No such command"), which would also swallow
-    the OMN-16967 fail-loud contract: an ``onex.cli`` extension that fails to
-    load would read as absent. A name the caller typed that is an advertised
-    extension is resolved; a failed load raises an error that names the command
-    and nothing of the distribution, target or exception (the operator view has
-    those). An extension that loads, or an unknown name, stays hidden.
+    A hidden group is unlisted, never unregistered: callers that name it
+    (``onex scm ...``) reach it with the operator switch unset. A name nobody
+    registered answers ``None`` ("No such command"). An advertised ``onex.cli``
+    extension that fails to load (OMN-16967 fail-loud, OMN-26044) raises an
+    error that names the command and nothing of the distribution, target or
+    exception (the operator view has those).
 
     Raises:
         click.ClickException: If the hidden name is an extension that fails to load.
     """
-    if cmd_name not in group._lazy_extensions:
-        return None
-    advertised = group._lazy_extensions[cmd_name]
+    is_extension = cmd_name in group._lazy_extensions
     try:
-        group._load(ctx, cmd_name)
+        return group._load(ctx, cmd_name)
     except ModelOnexError as exc:
+        if not is_extension:
+            raise
         raise click.ClickException(
             f"the '{cmd_name}' command failed to load and is unavailable. "
             "Reinstall or update the package that provides it."
         ) from exc
-    # A healthy hidden extension goes back to advertised-not-loaded: left in
-    # ``commands`` click would offer the typed name back as "Did you mean".
-    group.commands.pop(cmd_name, None)
-    group._lazy_extensions[cmd_name] = advertised
-    return None
 
 
 __all__ = [
+    "CUSTOMER_SUBCOMMANDS",
     "bare_onex_meta_key",
     "CLI_COMMAND_SURFACES",
     "EnumCliCommandSurface",
     "OPERATOR_SWITCH_ENV",
     "UNCLEAR_PENDING_OPERATOR_DECISION",
     "command_is_visible",
+    "write_command_sections",
+    "customer_view",
     "customer_command_names",
     "declared_surface",
     "internal_command_names",
     "operator_switch_on",
-    "reply_to_hidden_command",
+    "resolve_hidden_command",
+    "subcommand_is_visible",
     "undeclared_command_names",
 ]

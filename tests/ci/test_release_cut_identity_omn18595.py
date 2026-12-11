@@ -581,3 +581,111 @@ def test_release_changelog_retains_version_0_47_82_in_root_readme() -> None:
     assert "### Included Since v0.47.81" in readme
     assert "- : add the overlay_pr_needed lane work event kind (#2386)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_83_in_root_readme() -> None:
+    """Keep the 0.47.83 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.83 (2026-12-01)" in readme
+    assert "### Included Since v0.47.82" in readme
+    assert "- : Declare onex.cli tenant group as CUSTOMER (#2401)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_84_in_root_readme() -> None:
+    """Keep the 0.47.84 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.84 (2026-12-02)" in readme
+    assert "### Included Since v0.47.83" in readme
+    assert "- feat: login, logout and settings are customer commands (#2402)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_85_in_root_readme() -> None:
+    """Keep the 0.47.85 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.85 (2026-12-03)" in readme
+    assert "### Included Since v0.47.84" in readme
+    assert (
+        "- feat: add WORKER_LAUNCH_FAILED to EnumLaneWorkBlockedReason (#2410)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_86_in_root_readme() -> None:
+    """Keep the 0.47.86 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.86 (2026-12-03)" in readme
+    assert "### Included Since v0.47.85" in readme
+    assert "- get_command resolves internal command groups (#2406)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_87_in_root_readme() -> None:
+    """Keep the 0.47.87 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.87 (2026-12-04)" in readme
+    assert "### Included Since v0.47.86" in readme
+    assert (
+        "- : launch integration branch tracking PR (parent of stacked PRs) (#2408)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_88_in_root_readme() -> None:
+    """Keep the 0.47.88 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.88 (2026-12-05)" in readme
+    assert "### Included Since v0.47.87" in readme
+    assert (
+        "- : extend hook_rev_exemptions expiry for rev 1c9566e2c249 and add OPERATOR-CONSENT ruling (#2423)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_89_in_root_readme() -> None:
+    """Keep the 0.47.89 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.89 (2026-12-06)" in readme
+    assert "### Included Since v0.47.88" in readme
+    assert (
+        "- feat: scheduled downstream pin bump when a consumer is within one release of the bound (#2416)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_90_in_root_readme() -> None:
+    """Keep the 0.47.90 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.90 (2026-12-06)" in readme
+    assert "### Included Since v0.47.89" in readme
+    assert (
+        "- feat: onex 0.0.3 core: plain root help and private run files (#2429)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_91_in_root_readme() -> None:
+    """Keep the 0.47.91 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.91 (2026-12-08)" in readme
+    assert "### Included Since v0.47.90" in readme
+    assert (
+        "- feat: core package remover is onex uninstall-package, uninstall is a customer group (#2431)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_92_in_root_readme() -> None:
+    """Keep the 0.47.92 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.92 (2026-12-11)" in readme
+    assert "### Included Since v0.47.91" in readme
+    assert "- : CI Summary cutover shadow step and parity tests (#2373)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()

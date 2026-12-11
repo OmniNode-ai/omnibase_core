@@ -47,6 +47,7 @@ import os
 import tempfile
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from itertools import takewhile
 from pathlib import Path
 
 from omnibase_core.artifacts.secret_detector import SecretDetector
@@ -129,14 +130,12 @@ class ArtifactStore:
         if max_artifact_bytes is not None and max_artifact_bytes < 0:
             msg = f"max_artifact_bytes must be >= 0, got {max_artifact_bytes}"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.INVALID_PARAMETER,
-                message=msg,
+                error_code=EnumCoreErrorCode.INVALID_PARAMETER, message=msg
             )
         if max_scope_bytes is not None and max_scope_bytes < 0:
             msg = f"max_scope_bytes must be >= 0, got {max_scope_bytes}"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.INVALID_PARAMETER,
-                message=msg,
+                error_code=EnumCoreErrorCode.INVALID_PARAMETER, message=msg
             )
         self._max_artifact_bytes = max_artifact_bytes
         self._max_scope_bytes = max_scope_bytes
@@ -190,8 +189,7 @@ class ArtifactStore:
         if redaction_transform is not None and not redaction_transform_name:
             msg = "redaction_transform_name is required when redaction_transform is set"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.INVALID_PARAMETER,
-                message=msg,
+                error_code=EnumCoreErrorCode.INVALID_PARAMETER, message=msg
             )
 
         if redaction_transform is not None:
@@ -240,7 +238,7 @@ class ArtifactStore:
         self._enforce_scope_quota(scope_ref, len(stored_bytes))
 
         shard_dir = blob_path.parent
-        shard_dir.mkdir(parents=True, exist_ok=True)
+        self._private_mkdir(shard_dir)
 
         effective_ttl = (
             retention_ttl_seconds
@@ -293,17 +291,7 @@ class ArtifactStore:
         """
         meta = self.read_meta(artifact_ref)
         self._enforce_read_auth(artifact_ref, meta, auth_context)
-
-        blob_path = self._blob_path(artifact_ref)
-        if not blob_path.is_file():
-            msg = f"no artifact blob for {artifact_ref.ref}"
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.FILE_NOT_FOUND,
-                message=msg,
-            )
-        data = blob_path.read_bytes()
-        self._verify_hash(artifact_ref, data)
-        return data
+        return self.read_blob(artifact_ref)
 
     def read_chunks(
         self,
@@ -328,8 +316,7 @@ class ArtifactStore:
         if chunk_size <= 0:
             msg = f"chunk_size must be > 0, got {chunk_size}"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.INVALID_PARAMETER,
-                message=msg,
+                error_code=EnumCoreErrorCode.INVALID_PARAMETER, message=msg
             )
 
         meta = self.read_meta(artifact_ref)
@@ -339,8 +326,7 @@ class ArtifactStore:
         if not blob_path.is_file():
             msg = f"no artifact blob for {artifact_ref.ref}"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.FILE_NOT_FOUND,
-                message=msg,
+                error_code=EnumCoreErrorCode.FILE_NOT_FOUND, message=msg
             )
 
         hasher = hashlib.sha256()
@@ -358,8 +344,7 @@ class ArtifactStore:
                 f"hash to {actual} (on-disk corruption or tampering)"
             )
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.VALIDATION_FAILED,
-                message=msg,
+                error_code=EnumCoreErrorCode.VALIDATION_FAILED, message=msg
             )
 
     def read_blob(self, ref: ModelArtifactRef) -> bytes:
@@ -376,8 +361,7 @@ class ArtifactStore:
         if not blob_path.is_file():
             msg = f"no artifact blob for {ref.ref}"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.FILE_NOT_FOUND,
-                message=msg,
+                error_code=EnumCoreErrorCode.FILE_NOT_FOUND, message=msg
             )
         data = blob_path.read_bytes()
         self._verify_hash(ref, data)
@@ -393,16 +377,14 @@ class ArtifactStore:
         if not meta_path.is_file():
             msg = f"no artifact sidecar for {ref.ref}"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.FILE_NOT_FOUND,
-                message=msg,
+                error_code=EnumCoreErrorCode.FILE_NOT_FOUND, message=msg
             )
         raw = meta_path.read_bytes()
         loaded: object = json.loads(raw)
         if not isinstance(loaded, dict):
             msg = f"artifact sidecar for {ref.ref} is not a JSON object"
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.VALIDATION_FAILED,
-                message=msg,
+                error_code=EnumCoreErrorCode.VALIDATION_FAILED, message=msg
             )
         return ModelArtifactMetadata.model_validate(loaded)
 
@@ -489,7 +471,7 @@ class ArtifactStore:
         meta_path = self._meta_path(ref)
         if meta_path.exists():
             return
-        meta_path.parent.mkdir(parents=True, exist_ok=True)
+        self._private_mkdir(meta_path.parent)
         effective_ttl = (
             retention_ttl_seconds
             if retention_ttl_seconds is not None
@@ -523,8 +505,7 @@ class ArtifactStore:
                 f"{actual.ref} (on-disk corruption or tampering)"
             )
             raise ModelOnexError(
-                error_code=EnumCoreErrorCode.VALIDATION_FAILED,
-                message=msg,
+                error_code=EnumCoreErrorCode.VALIDATION_FAILED, message=msg
             )
 
     @staticmethod
@@ -548,6 +529,17 @@ class ArtifactStore:
     def _meta_path(self, ref: ModelArtifactRef) -> Path:
         hex_digest = ref.hex_digest
         return self._root / hex_digest[:2] / f"{hex_digest}{_META_SUFFIX}"
+
+    @staticmethod
+    def _private_mkdir(directory: Path) -> None:
+        """Create ``directory`` and its missing parents at 0700, whatever the umask."""
+        # OMN-26620 Amendment 23 fixer f14, item 3: stored artifacts can hold prompts
+        # and answers; each file is already 0600 (mkstemp), and a folder this creates
+        # is this user's only. A folder that already exists is left as it is.
+        chain = (directory, *directory.parents)
+        for folder in reversed(list(takewhile(lambda p: not p.exists(), chain))):
+            folder.mkdir(mode=0o700, exist_ok=True)
+            folder.chmod(0o700)
 
     @staticmethod
     def _atomic_write(dest: Path, data: bytes) -> None:

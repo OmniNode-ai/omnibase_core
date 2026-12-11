@@ -35,6 +35,16 @@
       "title": "EnumHandlerRoutingStrategy",
       "type": "string"
     },
+    "EnumMcpToolAccessClass": {
+      "description": "What a tool invocation may do to the system it reaches.\n\n- READ: observes state and changes nothing\n- WRITE: creates or changes state and can be corrected\n- DESTRUCTIVE: removes or irreversibly changes state",
+      "enum": [
+        "read",
+        "write",
+        "destructive"
+      ],
+      "title": "EnumMcpToolAccessClass",
+      "type": "string"
+    },
     "EnumNodeArchetype": {
       "description": "Design-time architectural role for handler contracts.\n\nValues: COMPUTE (transform), EFFECT (I/O), REDUCER (state), ORCHESTRATOR (workflow).\nUsed in handler contracts to specify the node's architectural role.\n\nUnlike EnumNodeKind, this enum does NOT include RUNTIME_HOST since\ncontracts cannot declare themselves as runtime infrastructure.\n\nExample:\n    >>> archetype = EnumNodeArchetype.COMPUTE\n    >>> str(archetype)\n    'compute'\n    >>> archetype == \"compute\"\n    True",
       "enum": [
@@ -70,6 +80,25 @@
         "UNKNOWN"
       ],
       "title": "EnumNodeType",
+      "type": "string"
+    },
+    "EnumPartnerMcpAuthScheme": {
+      "description": "Authentication scheme of the ``partner_mcp.auth`` block.\n\n- NONE: no credential is sent\n- BEARER: ``Authorization: Bearer <secret>``\n- HEADER: the secret is sent in a named header",
+      "enum": [
+        "none",
+        "bearer",
+        "header"
+      ],
+      "title": "EnumPartnerMcpAuthScheme",
+      "type": "string"
+    },
+    "EnumPartnerMcpEgressDestination": {
+      "description": "Egress destination of the ``partner_mcp.egress`` block.\n\n- LAB: the upstream is inside the lab network\n- EXTERNAL: the upstream is outside it; refused in adapter contract version 1",
+      "enum": [
+        "lab",
+        "external"
+      ],
+      "title": "EnumPartnerMcpEgressDestination",
       "type": "string"
     },
     "EnumPlacementMode": {
@@ -388,6 +417,10 @@
       "additionalProperties": false,
       "description": "One operation exposed as an MCP tool; every field is required.",
       "properties": {
+        "access_class": {
+          "$ref": "#/$defs/EnumMcpToolAccessClass",
+          "description": "What an invocation may do: read, write or destructive."
+        },
         "command_topic": {
           "description": "Canonical topic suffix the tool command is published on.",
           "title": "Command Topic",
@@ -442,9 +475,300 @@
         "output_model",
         "command_topic",
         "completed_topic",
-        "failed_topic"
+        "failed_topic",
+        "access_class"
       ],
       "title": "ModelContractMcpTool",
+      "type": "object"
+    },
+    "ModelContractPartnerMcp": {
+      "additionalProperties": false,
+      "description": "A partner MCP adapter: partner, upstream, auth, egress, circuit, tools.",
+      "properties": {
+        "adapter_contract_version": {
+          "const": 1,
+          "description": "Version of this block's shape; only 1 exists.",
+          "title": "Adapter Contract Version",
+          "type": "integer"
+        },
+        "auth": {
+          "$ref": "#/$defs/ModelContractPartnerMcpAuth",
+          "description": "Authentication."
+        },
+        "circuit": {
+          "$ref": "#/$defs/ModelContractPartnerMcpCircuit",
+          "description": "Circuit breaker."
+        },
+        "egress": {
+          "$ref": "#/$defs/ModelContractPartnerMcpEgress",
+          "description": "Egress limits."
+        },
+        "partner": {
+          "$ref": "#/$defs/ModelContractPartnerMcpIdentity",
+          "description": "The partner."
+        },
+        "tools": {
+          "description": "One row per mcp.tools entry, and the reverse.",
+          "items": {
+            "$ref": "#/$defs/ModelContractPartnerMcpTool"
+          },
+          "minItems": 1,
+          "title": "Tools",
+          "type": "array"
+        },
+        "upstream": {
+          "$ref": "#/$defs/ModelContractPartnerMcpUpstream",
+          "description": "Overlay id and timeout budget inputs."
+        }
+      },
+      "required": [
+        "adapter_contract_version",
+        "partner",
+        "upstream",
+        "auth",
+        "egress",
+        "circuit",
+        "tools"
+      ],
+      "title": "ModelContractPartnerMcp",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpAuth": {
+      "additionalProperties": false,
+      "description": "Scheme, header and the NAME of the credential (never its value).",
+      "properties": {
+        "credential_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A secret NAME resolved at the effect boundary.",
+          "title": "Credential Ref"
+        },
+        "header_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Header carrying the secret; only for scheme header.",
+          "title": "Header Name"
+        },
+        "scheme": {
+          "$ref": "#/$defs/EnumPartnerMcpAuthScheme",
+          "description": "none, bearer or header."
+        }
+      },
+      "required": [
+        "scheme",
+        "header_name",
+        "credential_ref"
+      ],
+      "title": "ModelContractPartnerMcpAuth",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpCircuit": {
+      "additionalProperties": false,
+      "description": "Open after N consecutive unavailable calls, then let one through.",
+      "properties": {
+        "open_after_failures": {
+          "description": "Consecutive unavailable calls that open the circuit.",
+          "minimum": 1,
+          "title": "Open After Failures",
+          "type": "integer"
+        },
+        "open_seconds": {
+          "description": "Refuse fast for this long, then admit one call.",
+          "exclusiveMinimum": 0,
+          "title": "Open Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "open_after_failures",
+        "open_seconds"
+      ],
+      "title": "ModelContractPartnerMcpCircuit",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpEgress": {
+      "additionalProperties": false,
+      "description": "Destination class and size bounds of upstream traffic.",
+      "properties": {
+        "destination": {
+          "$ref": "#/$defs/EnumPartnerMcpEgressDestination",
+          "description": "lab or external; version 1 refuses external."
+        },
+        "max_request_bytes": {
+          "description": "Largest request body.",
+          "exclusiveMinimum": 0,
+          "title": "Max Request Bytes",
+          "type": "integer"
+        },
+        "max_response_bytes": {
+          "description": "Largest response body.",
+          "exclusiveMinimum": 0,
+          "title": "Max Response Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "destination",
+        "max_request_bytes",
+        "max_response_bytes"
+      ],
+      "title": "ModelContractPartnerMcpEgress",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpIdentity": {
+      "additionalProperties": false,
+      "description": "Who the partner is; the id prefixes every exposed tool name.",
+      "properties": {
+        "display_name": {
+          "description": "Human-readable name.",
+          "minLength": 1,
+          "title": "Display Name",
+          "type": "string"
+        },
+        "id": {
+          "description": "Partner id; prefixes every exposed tool name.",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_name"
+      ],
+      "title": "ModelContractPartnerMcpIdentity",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpRetry": {
+      "additionalProperties": false,
+      "description": "Attempts and backoff for one upstream tool call.",
+      "properties": {
+        "backoff_seconds": {
+          "description": "Wait between two attempts, in seconds.",
+          "minimum": 0,
+          "title": "Backoff Seconds",
+          "type": "number"
+        },
+        "idempotency_key_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Request field carrying an idempotency key; null in version 1.",
+          "title": "Idempotency Key Field"
+        },
+        "max_attempts": {
+          "description": "Upstream attempts per call, 1 to 5.",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_attempts",
+        "backoff_seconds",
+        "idempotency_key_field"
+      ],
+      "title": "ModelContractPartnerMcpRetry",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpTool": {
+      "additionalProperties": false,
+      "description": "Maps one exposed MCP tool to one upstream tool.",
+      "properties": {
+        "exposed_name": {
+          "description": "Name of the matching ``mcp.tools`` entry; prefixed by partner.id.",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Exposed Name",
+          "type": "string"
+        },
+        "redact_response_fields": {
+          "description": "Response fields blanked before the reply is published.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Redact Response Fields",
+          "type": "array"
+        },
+        "retry": {
+          "$ref": "#/$defs/ModelContractPartnerMcpRetry",
+          "description": "Attempts, backoff and idempotency key of this tool."
+        },
+        "upstream_name": {
+          "description": "Tool name on the partner's own MCP server.",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Upstream Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exposed_name",
+        "upstream_name",
+        "retry"
+      ],
+      "title": "ModelContractPartnerMcpTool",
+      "type": "object"
+    },
+    "ModelContractPartnerMcpUpstream": {
+      "additionalProperties": false,
+      "description": "Overlay id and the timing inputs of the per-tool timeout budget.",
+      "properties": {
+        "connect_timeout_seconds": {
+          "description": "Connect timeout of one attempt.",
+          "exclusiveMinimum": 0,
+          "title": "Connect Timeout Seconds",
+          "type": "number"
+        },
+        "max_pacing_wait_seconds": {
+          "description": "Longest total wait for pacing slots across a call.",
+          "exclusiveMinimum": 0,
+          "title": "Max Pacing Wait Seconds",
+          "type": "number"
+        },
+        "overhead_seconds": {
+          "default": 2.0,
+          "description": "Reserve for settings, claim, scrub and reply inside the budget.",
+          "minimum": 0,
+          "title": "Overhead Seconds",
+          "type": "number"
+        },
+        "per_attempt_timeout_seconds": {
+          "description": "One upstream attempt, connect included.",
+          "exclusiveMinimum": 0,
+          "title": "Per Attempt Timeout Seconds",
+          "type": "number"
+        },
+        "settings_overlay": {
+          "description": "Overlay id read from the settings store.",
+          "minLength": 1,
+          "title": "Settings Overlay",
+          "type": "string"
+        }
+      },
+      "required": [
+        "settings_overlay",
+        "connect_timeout_seconds",
+        "per_attempt_timeout_seconds",
+        "max_pacing_wait_seconds"
+      ],
+      "title": "ModelContractPartnerMcpUpstream",
       "type": "object"
     },
     "ModelContractPlacement": {
@@ -2538,6 +2862,18 @@
       "minLength": 1,
       "title": "Output Model",
       "type": "string"
+    },
+    "partner_mcp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelContractPartnerMcp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Partner MCP adapter block (OMN-26810). Requires an mcp block whose tools match its tools one to one."
     },
     "performance": {
       "$ref": "#/$defs/ModelPerformanceRequirements",
