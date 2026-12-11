@@ -17,9 +17,14 @@ requirements:
         statement: 'AC2: the CI Summary job runs the generic ci_summary_verdict validator beside the old
           gate and both return the same exit code on recorded good, pending and bad rows. -- falsifier:
           uv run pytest tests/unit/validation/test_ci_summary_verdict_parity.py -q -o addopts=""'
+delivers:
+  - AC3
+  - AC5
+  - AC6
 evidence_requirements:
   - kind: tests
-    description: Execute the shipped poller and gate CLI with API and clock adapters, including deadline
+    description: Execute the shipped poller and gate CLI with API and clock adapters, including
+      deadline
       failures and successful recovery controls.
     command: uv run pytest tests/ci/test_ci_summary_l4_wait_omn20522.py -q -o addopts=""
 emergency_bypass:
@@ -28,7 +33,8 @@ emergency_bypass:
   follow_up_ticket_id: ''
 dod_evidence:
   - id: dod-omn-17864-bounded-recovery
-    description: The poller execution regressions prove deadline enforcement and producer-event filtering;
+    description: The poller execution regressions prove deadline enforcement and producer-event
+      filtering;
       the same test command fails with the pre-fix workflow.
     source: manual
     checks:
@@ -38,7 +44,8 @@ dod_evidence:
     binds_ac:
       - AC1
   - id: dod-omn-17864-generic-verdict
-    description: The CI Summary verdict runs as the generic ci_summary_verdict validator; known good rows
+    description: The CI Summary verdict runs as the generic ci_summary_verdict validator; known good
+      rows
       exit 0, a transient preflight red inside its rerun window exits 2 (pending), a stable red and a
       copy of the gate in a repository exit 1.
     source: manual
@@ -49,7 +56,8 @@ dod_evidence:
     binds_ac:
       - AC1
   - id: dod-omn-17864-cutover-parity
-    description: The CI Summary job writes the rows it observed with a jq step and runs the generic ci_summary_verdict
+    description: The CI Summary job writes the rows it observed with a jq step and runs the generic
+      ci_summary_verdict
       validator beside the old gate; on recorded good, pending and bad rows both return the same exit
       code, and the old gate stays the verdict until a live run agrees.
     source: manual
@@ -72,3 +80,33 @@ dod_evidence:
         reason: AC1 is not on the live ticket, so this item proves no ticket criterion.
         retired_by: q-auto2373-0513x
         retired_at: '2026-12-06T06:10:00Z'
+  - id: dod-omn17864-ac3-parity
+    description: The generic ci_summary_verdict validator and the legacy gate return the same exit
+      code on recorded good, pending, ghost-in-progress, bad and unknown-event rows.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/test_ci_summary_verdict_parity.py -q -o addopts=""
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC3
+  - id: dod-omn17864-ac5-fail-closed
+    description: The generic validator exits 2 for a transient preflight red inside its rerun window
+      and 1 for a stable red and an unknown event.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/test_ci_summary_verdict.py -q -o addopts=""
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC5
+  - id: dod-omn17864-ac6-shadow-step
+    description: The CI Summary shadow step keeps generic_rc to the assignment, the echo and the
+      comparison that emits the warning annotation.
+    source: manual
+    checks:
+      - check_type: command
+        check_value: test "$(grep -c generic_rc .github/workflows/ci.yml)" = "4"
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC6
