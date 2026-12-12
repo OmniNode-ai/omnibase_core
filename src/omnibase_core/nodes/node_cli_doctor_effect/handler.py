@@ -46,11 +46,15 @@ def configured_install_mode() -> EnumInstallMode:
     developer install into a customer one (OMN-26616 review finding). The import is
     function-local for the same package-cycle reason as ``default_user_config_path``.
     """
-    from omnibase_core.cli.cli_user_config import read_user_config, user_config_path
+    from omnibase_core.cli.cli_user_config import (
+        parse_user_config_text,
+        user_config_path,
+    )
     from omnibase_core.errors.model_onex_error import ModelOnexError
 
     try:
-        data = read_user_config(user_config_path())
+        path = user_config_path()
+        data = parse_user_config_text(path.read_text(), str(path))
     except (ModelOnexError, OSError):
         return EnumInstallMode.CUSTOMER
     install = data.get("install") if isinstance(data, dict) else None
