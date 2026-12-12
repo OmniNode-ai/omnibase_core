@@ -25,7 +25,10 @@ def doctor(ctx: click.Context, use_json: bool) -> None:
     _handler = importlib.import_module(
         "omnibase_core.nodes.node_cli_doctor_effect.handler"
     )
-    developer = _handler.developer_install(_handler.configured_install_mode())
+    mode = _handler.configured_install_mode()
+    developer = _handler.developer_install(mode)
+    if _handler.omni_home_without_developer_mode(mode):
+        click.echo(_handler.DEVELOPER_MODE_NOTICE, err=True)
     for check_cls in _handler.builtin_checks(_BUILTIN_CHECKS, developer=developer):
         # Why: Registry stores protocol contracts rather than instantiating them directly.
         registry.register(check_cls)

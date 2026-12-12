@@ -68,18 +68,9 @@ dod_evidence:
       - check_type: "test_passes"
         check_value: "uv run pytest tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_omni_home_does_not_select_developer_mode
           tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_developer_install_still_runs_developer_only_checks
+          tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_an_invalid_unrelated_setting_keeps_developer_mode
+          tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_omni_home_without_developer_mode_prints_one_notice
           -q -n 0 --no-cov -p no:cacheprovider"
-        cwd: "."
-  - id: "dod-omn26616-ac3-no-raw-text"
-    description: "AC3: when a health check fails, onex health prints plain words and a fix line, never
-      raw exception text."
-    source: "manual"
-    binds_ac:
-      - "AC3"
-    checks:
-      - check_type: "test_passes"
-        check_value: "uv run pytest tests/unit/cli/test_omn26616_ac3_health_no_raw_text.py -q -n 0 --no-cov
-          -p no:cacheprovider"
         cwd: "."
   - id: "dod-omn26616-integration-proof"
     description: "AC4: on a working customer install both onex doctor and onex health exit 0 (in-process

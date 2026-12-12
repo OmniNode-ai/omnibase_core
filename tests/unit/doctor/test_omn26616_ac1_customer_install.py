@@ -33,6 +33,23 @@ DEVELOPER_ONLY = (
     CheckStaleWorktrees,
 )
 
+# The built-in checks a customer install runs, also listed on purpose: a customer
+# check that disappears, or a new built-in check that runs for customers, must fail.
+CUSTOMER_CHECKS = {
+    "CheckJsRuntime",
+    "CheckKafka",
+    "CheckPostgres",
+    "CheckPythonVersion",
+}
+
+NOTICE_START = "Developer checks (Docker, Linear, repositories) are off"
+
+
+def _write_config(home: Path, text: str) -> None:
+    path = home / ".onex" / "config.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
 
 @pytest.fixture
 def ran(monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -100,3 +117,53 @@ def test_developer_install_still_runs_developer_only_checks(
 
     assert result.exit_code == 0, result.output
     assert {cls.__name__ for cls in DEVELOPER_ONLY} <= set(ran)
+
+
+def test_customer_install_runs_exactly_the_customer_checks(
+    ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("OMNI_HOME", raising=False)
+    result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
+    assert result.exit_code == 0, result.output
+    assert set(ran) == CUSTOMER_CHECKS
+
+
+def test_an_invalid_unrelated_setting_keeps_developer_mode(
+    ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("OMNI_HOME", raising=False)
+    _write_config(tmp_path, "install:\n  mode: developer\nlogging:\n  level: 12345\n")
+    result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
+    assert result.exit_code == 0, result.output
+    assert {cls.__name__ for cls in DEVELOPER_ONLY} <= set(ran)
+
+
+def test_omni_home_without_developer_mode_prints_one_notice(
+    ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("OMNI_HOME", str(tmp_path))
+    result = CliRunner().invoke(cli_doctor.doctor, [])
+    assert result.exit_code == 0, result.output
+    assert result.stderr.count(NOTICE_START) == 1, result.stderr
+    assert (
+        "Fix: add 'install: {mode: developer}' to ~/.onex/config.yaml" in result.stderr
+    )
+
+
+@pytest.mark.parametrize("case", ["customer without OMNI_HOME", "developer mode saved"])
+def test_no_notice_for_customers_or_saved_developer_mode(
+    case: str, ran: list[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    if case == "customer without OMNI_HOME":
+        monkeypatch.delenv("OMNI_HOME", raising=False)
+    else:
+        monkeypatch.setenv("OMNI_HOME", str(tmp_path))
+        _write_config(tmp_path, "install:\n  mode: developer\n")
+    result = CliRunner().invoke(cli_doctor.doctor, ["--json"])
+    assert result.exit_code == 0, result.output
+    assert NOTICE_START not in result.output
+    json.loads(result.stdout)
