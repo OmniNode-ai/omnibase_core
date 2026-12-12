@@ -6,20 +6,23 @@ from __future__ import annotations
 
 import importlib
 from collections.abc import Iterable
-from pathlib import Path
 
 from omnibase_core.doctor.doctor_check_base import DoctorCheckBase
 from omnibase_core.enums.enum_health_status_value import EnumHealthStatusValue
+from omnibase_core.enums.enum_install_mode import EnumInstallMode
 from omnibase_core.models.doctor.model_cli_doctor_request import ModelCliDoctorRequest
 from omnibase_core.models.doctor.model_cli_doctor_result import ModelCliDoctorResult
 
 __all__ = [
+    "DEVELOPER_MODE_NOTICE",
     "DEVELOPER_ONLY",
     "NodeCliDoctorEffect",
     "builtin_checks",
+    "configured_install_mode",
     "default_builtin_checks",
     "developer_install",
     "node_runtime_verdict",
+    "omni_home_without_developer_mode",
 ]
 
 _NODE_HOW_TO_CHECK = (
@@ -28,6 +31,54 @@ _NODE_HOW_TO_CHECK = (
 _NODE_NOT_INSTALLED = "Node.js is not installed. Fix: Install Node.js."
 _NODE_NO_ANSWER = f"Node.js did not answer within five seconds. {_NODE_HOW_TO_CHECK}"
 _NODE_NOT_WORKING = f"Node.js is installed but running it failed. {_NODE_HOW_TO_CHECK}"
+
+
+DEVELOPER_MODE_NOTICE = (
+    "Developer checks (Docker, Linear, repositories) are off on this computer. "
+    "Fix: add 'install: {mode: developer}' to ~/.onex/config.yaml, then run onex doctor again."
+)
+
+
+def configured_install_mode() -> EnumInstallMode:
+    """Read only ``install.mode``; absent, unreadable or invalid means customer.
+
+    Only that one key is read, so a bad value elsewhere in the file cannot turn a
+    developer install into a customer one (OMN-26616 review finding). The import is
+    function-local for the same package-cycle reason as ``default_user_config_path``.
+    """
+    from omnibase_core.cli.cli_user_config import (
+        parse_user_config_text,
+        user_config_path,
+    )
+    from omnibase_core.errors.model_onex_error import ModelOnexError
+
+    try:
+        path = user_config_path()
+        data = parse_user_config_text(path.read_text(), str(path))
+    except (ModelOnexError, OSError):
+        return EnumInstallMode.CUSTOMER
+    install = data.get("install") if isinstance(data, dict) else None
+    mode = install.get("mode") if isinstance(install, dict) else None
+    if not isinstance(mode, str):
+        return EnumInstallMode.CUSTOMER
+    try:
+        return EnumInstallMode(mode)
+    except ValueError:
+        return EnumInstallMode.CUSTOMER
+
+
+def omni_home_without_developer_mode(mode: EnumInstallMode) -> bool:
+    """True on a machine that used OMNI_HOME as its developer signal before install.mode."""
+    from omnibase_core.models.bootstrap.model_environment_bootstrap import (
+        ModelEnvironmentBootstrap,
+    )
+
+    if mode == EnumInstallMode.DEVELOPER:
+        return False
+    bootstrap = ModelEnvironmentBootstrap.capture_process_environment(
+        declared_keys=("OMNI_HOME",)
+    )
+    return bool(bootstrap.environment.optional("OMNI_HOME"))
 
 
 def _check_classes() -> tuple[type[DoctorCheckBase], ...]:
@@ -85,9 +136,9 @@ class NodeCliDoctorEffect:
     """Select the built-in checks and expose the install mode."""
 
     @staticmethod
-    def developer_install(omni_home: str | None = None) -> bool:
-        """OMNI_HOME that names an existing registry means developer install."""
-        return bool(omni_home and Path(omni_home).is_dir())
+    def developer_install(mode: EnumInstallMode | str) -> bool:
+        """Only an explicit persisted developer mode enables developer checks."""
+        return mode == EnumInstallMode.DEVELOPER
 
     def builtin_checks(
         self,
@@ -119,6 +170,6 @@ def builtin_checks(
     return NodeCliDoctorEffect().builtin_checks(checks, developer=developer)
 
 
-def developer_install(omni_home: str | None = None) -> bool:
+def developer_install(mode: EnumInstallMode | str) -> bool:
     """The same customer/developer signal for the discovery handler."""
-    return NodeCliDoctorEffect.developer_install(omni_home)
+    return NodeCliDoctorEffect.developer_install(mode)

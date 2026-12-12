@@ -27,7 +27,15 @@ from omnibase_core.cli.cli_user_config import (
 )
 from omnibase_core.errors.model_onex_error import ModelOnexError
 
-MANAGED_SECTIONS = ("version", "mode", "credentials", "paths", "kafka", "logging")
+MANAGED_SECTIONS = (
+    "version",
+    "mode",
+    "credentials",
+    "paths",
+    "kafka",
+    "logging",
+    "install",
+)
 
 
 def _load(path: Path) -> dict[str, Any]:

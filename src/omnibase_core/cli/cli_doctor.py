@@ -6,9 +6,6 @@ import importlib
 import click
 
 from omnibase_core.doctor.doctor_registry import DoctorRegistry
-from omnibase_core.models.bootstrap.model_environment_bootstrap import (
-    ModelEnvironmentBootstrap,
-)
 from omnibase_core.models.doctor.model_doctor_report import ModelDoctorReport
 
 _BUILTIN_CHECKS = list(
@@ -25,14 +22,13 @@ def doctor(ctx: click.Context, use_json: bool) -> None:
     """Run diagnostic checks on your onex environment."""
     registry = DoctorRegistry()
 
-    _bootstrap = ModelEnvironmentBootstrap.capture_process_environment(
-        declared_keys=("OMNI_HOME",)
-    )
-
     _handler = importlib.import_module(
         "omnibase_core.nodes.node_cli_doctor_effect.handler"
     )
-    developer = _handler.developer_install(_bootstrap.environment.optional("OMNI_HOME"))
+    mode = _handler.configured_install_mode()
+    developer = _handler.developer_install(mode)
+    if _handler.omni_home_without_developer_mode(mode):
+        click.echo(_handler.DEVELOPER_MODE_NOTICE, err=True)
     for check_cls in _handler.builtin_checks(_BUILTIN_CHECKS, developer=developer):
         # Why: Registry stores protocol contracts rather than instantiating them directly.
         registry.register(check_cls)

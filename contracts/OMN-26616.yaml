@@ -58,6 +58,20 @@ dod_evidence:
         check_value: "uv run pytest tests/unit/cli/test_omn26616_ac3_health_kafka_unset.py tests/unit/doctor/test_omn26616_extra5_customer_wording.py
           -q -n 0 --no-cov -p no:cacheprovider"
         cwd: "."
+  - id: "dod-omn26616-ac1-developer-scope"
+    description: "AC1: OMNI_HOME alone no longer makes an install a developer install, and a developer
+      install still runs the Docker, Linear and repository checks. Both tests fail on the merge base ab42baebd."
+    source: "manual"
+    binds_ac:
+      - "AC1"
+    checks:
+      - check_type: "test_passes"
+        check_value: "uv run pytest tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_omni_home_does_not_select_developer_mode
+          tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_developer_install_still_runs_developer_only_checks
+          tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_an_invalid_unrelated_setting_keeps_developer_mode
+          tests/unit/doctor/test_omn26616_ac1_customer_install.py::test_omni_home_without_developer_mode_prints_one_notice
+          -q -n 0 --no-cov -p no:cacheprovider"
+        cwd: "."
   - id: "dod-omn26616-integration-proof"
     description: "AC4: on a working customer install both onex doctor and onex health exit 0 (in-process
       customer-machine run of both commands)."
