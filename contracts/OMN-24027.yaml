@@ -31,6 +31,7 @@ dod_evidence:
     description: "onex run-node retries a retriable terminal-topic metadata read and names the KafkaError
       name and code otherwise; the refusal comes before publishing."
     source: manual
+    binds_ac: [SLICE1]
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/cli/test_cli_run_node_topic_metadata.py -q --no-cov
