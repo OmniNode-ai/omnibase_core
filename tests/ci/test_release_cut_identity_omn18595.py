@@ -689,3 +689,15 @@ def test_release_changelog_retains_version_0_47_92_in_root_readme() -> None:
     assert "### Included Since v0.47.91" in readme
     assert "- : CI Summary cutover shadow step and parity tests (#2373)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_93_in_root_readme() -> None:
+    """Keep the 0.47.93 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.93 (2026-12-13)" in readme
+    assert "### Included Since v0.47.92" in readme
+    assert (
+        "- test: AC1 covers every developer-only check and AC3 binds the no-raw-text test (#2393)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
