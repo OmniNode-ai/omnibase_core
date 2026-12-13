@@ -31,6 +31,9 @@ from omnibase_core.models.event_bus.model_node_broker_resolution_error import (
     ModelNodeBrokerResolutionError,
 )
 from omnibase_core.models.event_bus.model_run_node_hosted import ModelRunNodeHosted
+from omnibase_core.models.event_bus.model_topic_metadata_read_policy import (
+    ModelTopicMetadataReadPolicy,
+)
 from omnibase_core.models.events.model_event_envelope import ModelEventEnvelope
 from omnibase_core.utils.util_safe_yaml_loader import load_and_validate_yaml_model
 
@@ -279,18 +282,15 @@ def publish_and_poll(
                     f"with `onex run {node_id}`.{auth_hint}"
                 ),
             ) from exc
-        topic_metadata = metadata.topics.get(response_topic)
-        if topic_metadata is None or getattr(topic_metadata, "error", None) is not None:
-            raise ModelOnexError(
-                error_code=EnumCoreErrorCode.RUNTIME_ERROR,
-                message=f"Kafka topic metadata unavailable for {response_topic}",
-            )
+        partition_ids = ModelTopicMetadataReadPolicy().partition_ids(
+            response_topic,
+            metadata.topics.get(response_topic),
+            lambda t: consumer.list_topics(response_topic, timeout=t).topics,
+        )
 
-        response_partitions: list[object] = []
-        for partition_id in sorted(topic_metadata.partitions):
-            response_partitions.append(
-                TopicPartition(response_topic, partition_id, OFFSET_END)
-            )
+        response_partitions: list[object] = [
+            TopicPartition(response_topic, i, OFFSET_END) for i in partition_ids
+        ]
 
         if not response_partitions:
             raise ModelOnexError(

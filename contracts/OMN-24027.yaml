@@ -1,0 +1,46 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-24027
+title: "OMN-24027: onex run-node names why the terminal topic's metadata read failed"
+summary: "The omnibase_core slice of OMN-24027: onex run-node reads the terminal topic's metadata up to
+  three times when the reading is retriable and otherwise names the KafkaError and its code, so a branch
+  deploy sender no longer hides why it fails. It proves none of the ticket's own criteria, which stay
+  unbound."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn24027-topic-metadata
+    statement: A failed terminal-topic metadata read is retried when retriable and otherwise reported
+      with the KafkaError name and code, before anything is published.
+    acceptance:
+      - id: SLICE1
+        statement: "SLICE1: a None entry, a retriable error and an authorization failure each end in a
+          message that names the shape, and a retriable reading clears on a later read -- falsifier: uv
+          run pytest tests/unit/cli/test_cli_run_node_topic_metadata.py -q fails on the merge base"
+evidence_requirements:
+  - kind: tests
+    description: "The topic metadata tests fail without the change and pass with it."
+    command: uv run pytest tests/unit/cli/test_cli_run_node_topic_metadata.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn24027-topic-metadata
+    description: "onex run-node retries a retriable terminal-topic metadata read and names the KafkaError
+      name and code otherwise; the refusal comes before publishing."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_run_node_topic_metadata.py -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn24027-deploy-checkout
+    description: "Deploy-gate evidence: the change touches one CLI module and its tests; no topic, migration,
+      image or service deploy is needed. The test file runs at the checkout on a hosted runner."
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_run_node_topic_metadata.py -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
