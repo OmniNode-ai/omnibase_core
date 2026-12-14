@@ -652,8 +652,8 @@ class TestOrderedPatchFold:
             self._resolve(node, compute_profile_ref, patch_a, other)
 
         assert exc_info.value.error_code == EnumCoreErrorCode.VALIDATION_ERROR
-        assert "compute_pure" in exc_info.value.message
-        assert "compute_other" in exc_info.value.message
+        assert "compute_pure@1.0.0" in exc_info.value.message
+        assert "compute_other@1.0.0" in exc_info.value.message
 
     def test_mismatched_base_profile_version_is_refused(
         self,
@@ -670,8 +670,8 @@ class TestOrderedPatchFold:
             self._resolve(node, compute_profile_ref, other)
 
         assert exc_info.value.error_code == EnumCoreErrorCode.VALIDATION_ERROR
-        assert "1.0.0" in exc_info.value.message
-        assert "2.0.0" in exc_info.value.message
+        assert "compute_pure@1.0.0" in exc_info.value.message
+        assert "compute_pure@2.0.0" in exc_info.value.message
 
     def test_hashes_and_refs_describe_the_applied_patches(
         self,
