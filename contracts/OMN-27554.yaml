@@ -1,0 +1,93 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-27554
+title: "NodeContractResolveCompute folds each patch onto the running contract, so an ordered patch list
+  keeps every independent change"
+summary: "The contract.resolve compute node resolves the base profile once and folds each patch onto the
+  running contract in list order, through ContractMergeEngine.merge_with_overlays. A patch whose extends
+  differs from base_profile_ref is refused with a typed error naming both. patch_hashes, overlay_refs
+  and resolved_hash describe exactly the applied patches."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+  - AC3
+  - AC4
+  - AC5
+requirements:
+  - id: req-omn27554-ordered-fold
+    statement: "An ordered patch list resolves to one contract holding every patch's independent changes."
+    acceptance:
+      - id: AC1
+        statement: "AC1: patches [A, B] and [B, A] with non-overlapping fields each resolve to a contract
+          holding both patches' fields"
+      - id: AC3
+        statement: "AC3: a patch whose extends differs from base_profile_ref is refused with a typed ModelOnexError
+          naming both profiles"
+      - id: AC4
+        statement: "AC4: patch_hashes, overlay_refs and resolved_hash describe exactly the applied changes,
+          and the hash of A+B differs from B alone"
+      - id: AC5
+        statement: "AC5: the handler and its test folder pass the repository checks"
+evidence_requirements:
+  - kind: tests
+    description: "The resolve node test folder passes at the checkout."
+    command: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov -o addopts=''
+      -n 0"
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27554-ac1-ordered-fields
+    description: "both orders keep non-overlapping scalar and descriptor fields"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
+          -o addopts='' -n 0 -k ordered_patches"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn27554-ac3-mismatched-base
+    description: "a patch extending another profile or version is refused naming both references"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
+          -o addopts='' -n 0 -k mismatched_base"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn27554-ac4-hashes
+    description: "patch_hashes, overlay_refs and resolved_hash describe the applied patches"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
+          -o addopts='' -n 0 -k hash"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn27554-ac5-repo-checks
+    description: "the handler and its test folder pass ruff lint, ruff format and the unit tests"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC5
+    checks:
+      - check_type: test_passes
+        check_value: "uv run ruff format --check src/omnibase_core/nodes/node_contract_resolve_compute
+          tests/unit/nodes/node_contract_resolve_compute"
+        cwd: ${OMNI_HOME}/omnibase_core
+      - check_type: test_passes
+        check_value: "uv run ruff check src/omnibase_core/nodes/node_contract_resolve_compute tests/unit/nodes/node_contract_resolve_compute"
+        cwd: ${OMNI_HOME}/omnibase_core
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
+          -o addopts='' -n 0"
+        cwd: ${OMNI_HOME}/omnibase_core
