@@ -35,10 +35,10 @@ from pydantic import BaseModel
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.enums.enum_overlay_scope import EnumOverlayScope
+from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.contracts.model_contract_patch import ModelContractPatch
 from omnibase_core.models.contracts.model_descriptor_patch import ModelDescriptorPatch
 from omnibase_core.models.contracts.model_profile_reference import ModelProfileReference
-from omnibase_core.models.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.events.contract_resolve import (
     CONTRACT_RESOLVE_COMPLETED_EVENT,
     CONTRACT_RESOLVE_REQUESTED_EVENT,
@@ -462,7 +462,7 @@ class TestNodeContractResolveCompute:
         )
         output = node.handle(inp)
         assert isinstance(output.resolver_build, ModelResolverBuild)
-        assert output.resolver_build.node_version == "1.0.0"
+        assert output.resolver_build.node_version == "1.1.0"
         assert len(output.resolver_build.build_hash) == 64
 
     def test_deterministic_output_for_same_input(
