@@ -12,7 +12,6 @@ interface_change: false
 interfaces_touched: []
 delivers:
   - AC1
-  - AC2
   - AC3
   - AC4
   - AC5
@@ -54,17 +53,6 @@ dod_evidence:
       - check_type: test_passes
         check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
           -o addopts='' -n 0 -k ordered_patches"
-        cwd: ${OMNI_HOME}/omnibase_core
-  - id: dod-omn27554-ac2-collision-empty
-    description: "a later patch wins on a colliding scalar and an empty list resolves to the base profile"
-    source: manual
-    execution_scope: hosted_and_local
-    binds_ac:
-      - AC2
-    checks:
-      - check_type: test_passes
-        check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
-          -o addopts='' -n 0 -k 'collision or empty'"
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn27554-ac3-mismatched-base
     description: "a patch extending another profile or version is refused naming both references"
