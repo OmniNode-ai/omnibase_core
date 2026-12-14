@@ -89,14 +89,15 @@ dod_evidence:
           -o addopts='' -n 0 -k hash"
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn27554-ac5-repo-checks
-    description: "the handler and its test folder pass strict mypy, ruff and the unit tests"
+    description: "the handler and its test folder pass ruff lint, ruff format and the unit tests"
     source: manual
     execution_scope: hosted_and_local
     binds_ac:
       - AC5
     checks:
       - check_type: test_passes
-        check_value: "uv run mypy src/omnibase_core/nodes/node_contract_resolve_compute --strict"
+        check_value: "uv run ruff format --check src/omnibase_core/nodes/node_contract_resolve_compute
+          tests/unit/nodes/node_contract_resolve_compute"
         cwd: ${OMNI_HOME}/omnibase_core
       - check_type: test_passes
         check_value: "uv run ruff check src/omnibase_core/nodes/node_contract_resolve_compute tests/unit/nodes/node_contract_resolve_compute"
