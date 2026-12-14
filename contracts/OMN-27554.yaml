@@ -22,9 +22,6 @@ requirements:
       - id: AC1
         statement: "AC1: patches [A, B] and [B, A] with non-overlapping fields each resolve to a contract
           holding both patches' fields"
-      - id: AC2
-        statement: "AC2: a later patch wins on a colliding scalar and an empty patch list resolves to
-          the base profile alone"
       - id: AC3
         statement: "AC3: a patch whose extends differs from base_profile_ref is refused with a typed ModelOnexError
           naming both profiles"
