@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import os
 import sys
 from collections.abc import Iterator
@@ -38,7 +37,9 @@ from omnibase_core.container.container_auto_config import local_event_bus
 from omnibase_core.event_bus.event_bus_inmemory import EventBusInmemory
 from omnibase_core.event_bus.util_consumer_group import derive_service_group_id
 from omnibase_core.models.event_bus.model_event_message import ModelEventMessage
-from omnibase_core.validation.localhost_url.handler import HandlerLocalhostUrlCompute
+from omnibase_core.validation.localhost_url.handler import (
+    HandlerLocalhostUrlCompute as H,
+)
 from omnibase_core.validation.localhost_url.models import (
     ModelLocalhostUrlScanInput,
     ModelLocalhostUrlScanResult,
@@ -113,22 +114,20 @@ class LocalhostUrlBusRunner:
     verdicts. Same handler + dispatch shape regardless of backend.
     """
 
-    def __init__(self, bus: EventBusInmemory) -> None:
+    def __init__(self, bus: EventBusInmemory, handler: H) -> None:
         self._bus = bus
-        self._handler = HandlerLocalhostUrlCompute()
+        self._handler = handler
         self._results: dict[str, ModelLocalhostUrlScanResult] = {}
 
     async def _on_command(self, message: ModelEventMessage) -> None:
-        raw = json.loads(message.value.decode("utf-8"))
-        scan_input = ModelLocalhostUrlScanInput.model_validate(raw)
+        scan_input = ModelLocalhostUrlScanInput.model_validate_json(message.value)
         result = await self._handler.handle(scan_input)
         await self._bus.publish(
             RESULT_TOPIC, None, result.model_dump_json().encode("utf-8")
         )
 
     async def _on_result(self, message: ModelEventMessage) -> None:
-        raw = json.loads(message.value.decode("utf-8"))
-        result = ModelLocalhostUrlScanResult.model_validate(raw)
+        result = ModelLocalhostUrlScanResult.model_validate_json(message.value)
         self._results[result.path] = result
 
     async def scan_inputs(
@@ -209,7 +208,7 @@ async def _run(paths: list[Path], *, quiet: bool) -> int:
     bus = local_event_bus()
     await bus.start()
     try:
-        results = await LocalhostUrlBusRunner(bus).scan_inputs(inputs)
+        results = await LocalhostUrlBusRunner(bus, H()).scan_inputs(inputs)
     finally:
         await bus.shutdown()
 

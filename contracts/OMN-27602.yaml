@@ -1,0 +1,60 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-27602
+title: "The handler dependency injection check refuses a handler or bus connection that product code builds
+  for itself"
+summary: "call_site_construction in checker_handler_di refuses a Handler or Node class that code builds
+  and stores on an object or returns, and a KafkaTransport or EventBusKafka built outside an entry point.
+  Entry points are __main__ files, command line files and the file the contract declares as composition
+  root, decided by the file, never by the directory runtime/. The same code with the handler or bus passed
+  in is accepted."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+  - AC2
+requirements:
+  - id: req-omn27602-self-built
+    statement: "A handler, node or Kafka bus that product code builds for itself is refused; an injected
+      one is accepted."
+    acceptance:
+      - id: AC1
+        statement: "AC1: the check refuses a handler or node that product code builds and stores or returns,
+          and a KafkaTransport or EventBusKafka built outside an entry point"
+      - id: AC2
+        statement: "AC2: the same code with the handler or bus passed in is accepted, and an entry point
+          that builds one is accepted"
+evidence_requirements:
+  - kind: tests
+    description: "The handler_di checker refuses every self-built fixture and accepts every injected one."
+    command: "uv run pytest tests/unit/validation/test_checker_handler_di.py -q --no-cov -o addopts=''
+      -n 0"
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27602-ac1-refuses-self-built
+    description: "stored, returned and bus builds are refused, including a file under runtime/ that is
+      not a composition root"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_handler_di.py -q --no-cov -o addopts=''
+          -n 0 -k handler_di_refuses_self_built"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn27602-ac2-accepts-injected
+    description: "an injected handler or bus, an entry point and a declared composition root are accepted"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_handler_di.py -q --no-cov -o addopts=''
+          -n 0 -k handler_di_accepts_injected"
+        cwd: ${OMNI_HOME}/omnibase_core

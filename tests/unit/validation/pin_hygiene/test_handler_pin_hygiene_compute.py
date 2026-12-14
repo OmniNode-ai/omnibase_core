@@ -183,7 +183,7 @@ def test_runner_over_in_memory_bus_flags_and_passes() -> None:
         bus = EventBusInmemory()
         await bus.start()
         try:
-            runner = PinHygieneBusRunner(bus)
+            runner = PinHygieneBusRunner(bus, HandlerPinHygieneCompute())
             results = await runner.scan_inputs(
                 [
                     ModelPinHygieneScanInput(

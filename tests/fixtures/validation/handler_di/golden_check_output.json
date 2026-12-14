@@ -7,8 +7,53 @@
     {
       "validator_id": "handler_di",
       "severity": "FAIL",
+      "location": "self_built_refused/bus_forwarder/runtime/gateway_forwarder.py:5",
+      "message": "EventBusKafka(...) builds an event bus connection outside an entry point: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "call_site_construction"
+    },
+    {
+      "validator_id": "handler_di",
+      "severity": "FAIL",
+      "location": "self_built_refused/bus_forwarder/runtime/gateway_forwarder.py:6",
+      "message": "KafkaTransport.from_config(...) builds an event bus connection outside an entry point: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "call_site_construction"
+    },
+    {
+      "validator_id": "handler_di",
+      "severity": "FAIL",
+      "location": "self_built_refused/main_guard/tools/runner.py:4",
+      "message": "EventBusKafka(...) builds an event bus connection outside an entry point: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "call_site_construction"
+    },
+    {
+      "validator_id": "handler_di",
+      "severity": "FAIL",
+      "location": "self_built_refused/returned/services/factory.py:4",
+      "message": "HandlerVocabulary(...) builds a handler or node that this code returns: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "call_site_construction"
+    },
+    {
+      "validator_id": "handler_di",
+      "severity": "FAIL",
+      "location": "self_built_refused/stored/services/delegation_step.py:9",
+      "message": "HandlerDelegateSkill(...) builds a handler or node that this code stores: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "call_site_construction"
+    },
+    {
+      "validator_id": "handler_di",
+      "severity": "FAIL",
       "location": "violation_call_site_construction/handlers/handler_x_cli.py:4",
-      "message": "HandlerX(...).handle(...) builds the handler at the call site: Do not build a handler or node where it is called: resolve it from the container with get_service and call the resolved instance.",
+      "message": "HandlerX(...).handle(...) builds the handler at the call site: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
       "remediation": null,
       "evidence": {},
       "rule_id": "call_site_construction"
@@ -17,7 +62,7 @@
       "validator_id": "handler_di",
       "severity": "FAIL",
       "location": "violation_call_site_construction_outside_handlers/services/service_y.py:5",
-      "message": "HandlerVocabulary(...).handle(...) builds the handler at the call site: Do not build a handler or node where it is called: resolve it from the container with get_service and call the resolved instance.",
+      "message": "HandlerVocabulary(...).handle(...) builds the handler at the call site: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
       "remediation": null,
       "evidence": {},
       "rule_id": "call_site_construction"
@@ -251,7 +296,7 @@
       "validator_id": "handler_di",
       "severity": "FAIL",
       "location": "violation_scope_cli_outside_handlers/tools/tool_cli.py:4",
-      "message": "HandlerX(...).handle(...) builds the handler at the call site: Do not build a handler or node where it is called: resolve it from the container with get_service and call the resolved instance.",
+      "message": "HandlerX(...).handle(...) builds the handler at the call site: Do not build a handler or node where it is called, stored on an object or returned, and do not build a Kafka transport or event bus outside an entry point: take it as a constructor parameter, or resolve it from the container with get_service, and use the resolved instance.",
       "remediation": null,
       "evidence": {},
       "rule_id": "call_site_construction"
@@ -276,10 +321,10 @@
     }
   ],
   "metrics": {
-    "total": 30,
+    "total": 35,
     "pass_count": 0,
     "warn_count": 0,
-    "fail_count": 30,
+    "fail_count": 35,
     "error_count": 0,
     "skip_count": 0,
     "not_applicable_count": 0,

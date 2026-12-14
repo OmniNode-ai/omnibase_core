@@ -152,7 +152,7 @@ def test_runner_over_in_memory_bus_flags_and_passes() -> None:
         bus = EventBusInmemory()
         await bus.start()
         try:
-            runner = LocalhostUrlBusRunner(bus)
+            runner = LocalhostUrlBusRunner(bus, HandlerLocalhostUrlCompute())
             results = await runner.scan_inputs(
                 [
                     ModelLocalhostUrlScanInput(
@@ -184,7 +184,7 @@ def test_runner_fails_closed_when_result_is_missing() -> None:
         bus = EventBusInmemory()
         await bus.start()
         try:
-            runner = LocalhostUrlBusRunner(bus)
+            runner = LocalhostUrlBusRunner(bus, HandlerLocalhostUrlCompute())
 
             async def _drop_command(_message: ModelEventMessage) -> None:
                 return None

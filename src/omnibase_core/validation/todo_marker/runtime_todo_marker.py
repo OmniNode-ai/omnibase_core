@@ -38,7 +38,7 @@ from omnibase_core.container.container_auto_config import local_event_bus
 from omnibase_core.event_bus.event_bus_inmemory import EventBusInmemory
 from omnibase_core.event_bus.util_consumer_group import derive_service_group_id
 from omnibase_core.models.event_bus.model_event_message import ModelEventMessage
-from omnibase_core.validation.todo_marker.handler import HandlerTodoMarkerCompute
+from omnibase_core.validation.todo_marker.handler import HandlerTodoMarkerCompute as H
 from omnibase_core.validation.todo_marker.models import (
     ModelTodoMarkerScanInput,
     ModelTodoMarkerScanResult,
@@ -113,9 +113,9 @@ class TodoMarkerBusRunner:
     verdicts. Same handler + dispatch shape regardless of backend.
     """
 
-    def __init__(self, bus: EventBusInmemory) -> None:
+    def __init__(self, bus: EventBusInmemory, handler: H) -> None:
         self._bus = bus
-        self._handler = HandlerTodoMarkerCompute()
+        self._handler = handler
         self._results: dict[str, ModelTodoMarkerScanResult] = {}
 
     async def _on_command(self, message: ModelEventMessage) -> None:
@@ -186,7 +186,7 @@ async def _run(paths: list[Path], *, quiet: bool) -> int:
     bus = local_event_bus()
     await bus.start()
     try:
-        results = await TodoMarkerBusRunner(bus).scan_inputs(inputs)
+        results = await TodoMarkerBusRunner(bus, H()).scan_inputs(inputs)
     finally:
         await bus.shutdown()
 

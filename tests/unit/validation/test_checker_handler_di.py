@@ -988,3 +988,70 @@ def test_the_baseline_holds_exactly_what_the_tree_holds_and_only_files_that_exis
     assert validator.validate([ROOT / "src"]).issues == []
     stale = validator.validate([ROOT / path for path in entries]).issues
     assert stale == []
+
+
+# --- OMN-27602: a handler or bus the code builds for itself --------------------
+
+SELF_BUILT = [
+    "self_built_refused/stored/services/delegation_step.py",
+    "self_built_refused/returned/services/factory.py",
+    "self_built_refused/bus_forwarder/runtime/gateway_forwarder.py",
+    "self_built_refused/main_guard/tools/runner.py",
+]
+INJECTED = [
+    "injected_accepted/injected/services/delegation_step.py",
+    "injected_accepted/entry_point/__main__.py",
+    "injected_accepted/composition_root/runtime/service_kernel.py",
+    "injected_accepted/cli/services/ingest_cli.py",
+]
+CONTROLS.update(
+    {
+        (CALL_SITE, "stored_name_pattern"): (SELF_BUILT[0], "clears"),
+        (CALL_SITE, "bus_name_pattern"): (SELF_BUILT[2], "clears"),
+        (CALL_SITE, "entry_point_path_pattern"): (INJECTED[1], "flags"),
+        (CALL_SITE, "composition_root_pattern"): (INJECTED[2], "flags"),
+    }
+)
+
+
+@pytest.mark.parametrize("fixture", SELF_BUILT)
+def test_handler_di_refuses_self_built(fixture: str) -> None:
+    codes = _codes(fixture)
+    assert codes and set(codes) == {CALL_SITE}
+
+
+def test_handler_di_refuses_self_built_counts_every_build() -> None:
+    assert (
+        len(_codes(SELF_BUILT[2])) == 2
+    )  # EventBusKafka(...) and KafkaTransport.from_config(...)
+    assert len(_codes(SELF_BUILT[0])) == 1
+    assert len(_codes(SELF_BUILT[1])) == 1
+
+
+@pytest.mark.parametrize("fixture", INJECTED)
+def test_handler_di_accepts_injected(fixture: str) -> None:
+    assert _codes(fixture) == []
+
+
+def test_handler_di_refuses_self_built_by_what_the_file_is_not_the_directory() -> None:
+    """A file named runtime/gateway_forwarder.py is not exempt; runtime/service_kernel.py is."""
+    assert _codes(SELF_BUILT[2]) != []
+    assert _codes(INJECTED[2]) == []
+
+
+def test_handler_di_refuses_self_built_a_node_class_and_an_aliased_return() -> None:
+    src = "class P:\n    def go(self):\n        n = NodeFooCompute()\n        self._n = n\n"
+    assert _check(src, "services/p.py") == [CALL_SITE]
+    assert _check("def f():\n    return NodeFooCompute()\n", "services/p.py") == [
+        CALL_SITE
+    ]
+
+
+def test_handler_di_accepts_injected_resolved_from_the_container() -> None:
+    src = "class P:\n    def go(self, container):\n        self._h = container.get_service(HandlerFoo)\n        return self._h\n"
+    assert _check(src, "services/p.py") == []
+
+
+def test_handler_di_accepts_injected_data_classes_named_node() -> None:
+    src = "def f():\n    return NodeTopics(node_name='x')\n"
+    assert _check(src, "services/p.py") == []

@@ -143,7 +143,7 @@ def test_runner_over_in_memory_bus_flags_and_passes() -> None:
         bus = EventBusInmemory()
         await bus.start()
         try:
-            runner = TodoMarkerBusRunner(bus)
+            runner = TodoMarkerBusRunner(bus, HandlerTodoMarkerCompute())
             results = await runner.scan_inputs(
                 [
                     ModelTodoMarkerScanInput(
