@@ -10,6 +10,12 @@ summary: "The contract.resolve compute node resolves the base profile once and f
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+delivers:
+  - AC1
+  - AC2
+  - AC3
+  - AC4
+  - AC5
 requirements:
   - id: req-omn27554-ordered-fold
     statement: "An ordered patch list resolves to one contract holding every patch's independent changes."
@@ -26,6 +32,8 @@ requirements:
       - id: AC4
         statement: "AC4: patch_hashes, overlay_refs and resolved_hash describe exactly the applied changes,
           and the hash of A+B differs from B alone"
+      - id: AC5
+        statement: "AC5: the handler and its test folder pass the repository checks"
 evidence_requirements:
   - kind: tests
     description: "The resolve node test folder passes at the checkout."
@@ -79,4 +87,21 @@ dod_evidence:
       - check_type: test_passes
         check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
           -o addopts='' -n 0 -k hash"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn27554-ac5-repo-checks
+    description: "the handler and its test folder pass strict mypy, ruff and the unit tests"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC5
+    checks:
+      - check_type: test_passes
+        check_value: "uv run mypy src/omnibase_core/nodes/node_contract_resolve_compute --strict"
+        cwd: ${OMNI_HOME}/omnibase_core
+      - check_type: test_passes
+        check_value: "uv run ruff check src/omnibase_core/nodes/node_contract_resolve_compute tests/unit/nodes/node_contract_resolve_compute"
+        cwd: ${OMNI_HOME}/omnibase_core
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/nodes/node_contract_resolve_compute -m unit -q --no-cov
+          -o addopts='' -n 0"
         cwd: ${OMNI_HOME}/omnibase_core
