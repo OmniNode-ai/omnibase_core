@@ -597,16 +597,25 @@ class TestOrderedPatchFold:
     ) -> None:
         """When two patches set the same scalar the later one wins, in both orders."""
         first = ModelContractPatch(
-            extends=compute_profile_ref, name="first_name", description="first"
+            extends=compute_profile_ref,
+            name="first_name",
+            node_version=ModelSemVer(major=1, minor=0, patch=0),
+            description="first",
         )
         second = ModelContractPatch(
-            extends=compute_profile_ref, name="second_name", description="second"
+            extends=compute_profile_ref,
+            name="second_name",
+            node_version=ModelSemVer(major=2, minor=0, patch=0),
+            description="second",
         )
 
         forward = self._resolve(node, compute_profile_ref, first, second)
         backward = self._resolve(node, compute_profile_ref, second, first)
 
         assert forward.resolved_contract.name == "second_name"
+        assert forward.resolved_contract.contract_version == ModelSemVer(
+            major=2, minor=0, patch=0
+        )
         assert forward.resolved_contract.description == "second"
         assert backward.resolved_contract.name == "first_name"
         assert backward.resolved_contract.description == "first"
