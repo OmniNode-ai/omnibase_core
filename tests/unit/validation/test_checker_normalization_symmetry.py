@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from omnibase_core.validation import checker_normalization_symmetry as checker
 from omnibase_core.validation.checker_normalization_symmetry import (
     NormalizationSymmetryChecker,
     scan_source_tree,
@@ -357,3 +358,69 @@ class _Mixed:
         issues = scan_source_tree(tmp_path)
 
         assert issues == []
+
+
+class TestOnlyCarriersAreParsed:
+    """OMN-26925: the scan parses the files that can carry a finding, with the same verdict."""
+
+    @staticmethod
+    def _parsed(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+        parsed: list[str] = []
+        original = checker.parse_source_module
+
+        def recording(root: Path, path: Path, source: str) -> checker.SourceModule:
+            parsed.append(path.name)
+            module = original(root, path, source)
+            assert module is not None
+            return module
+
+        monkeypatch.setattr(checker, "parse_source_module", recording)
+        return parsed
+
+    @staticmethod
+    def _whole_tree(root: Path) -> list[checker.SymmetryFinding]:
+        """The verdict with every file parsed, which is what the hook gave before."""
+        return checker.scan_source_modules(
+            [
+                module
+                for path in sorted(root.rglob("*.py"))
+                if (
+                    module := checker.parse_source_module(
+                        root, path, path.read_text(encoding="utf-8")
+                    )
+                )
+                is not None
+            ]
+        )
+
+    def test_a_tree_with_no_paired_topic_parses_only_the_topic_files(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_fixture(tmp_path, "producer.py", RED_PRODUCER_SOURCE)
+        _write_fixture(tmp_path, "models.py", PYDANTIC_RED_MODELS_SOURCE)
+        _write_fixture(tmp_path, "unrelated.py", "def other() -> None: ...\n")
+        assert self._whole_tree(tmp_path) == []
+        parsed = self._parsed(monkeypatch)
+
+        assert scan_source_tree(tmp_path) == []
+
+        assert parsed == ["producer.py"]
+
+    def test_a_schema_finding_needs_only_the_models_a_use_names(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_fixture(tmp_path, "consumer.py", PYDANTIC_RED_CONSUMER_SOURCE)
+        _write_fixture(tmp_path, "models.py", PYDANTIC_RED_MODELS_SOURCE)
+        _write_fixture(
+            tmp_path,
+            "other_models.py",
+            "from pydantic import BaseModel\n\n\nclass Unused(BaseModel):\n    a: int\n",
+        )
+        _write_fixture(tmp_path, "producer.py", PYDANTIC_RED_PRODUCER_SOURCE)
+        whole = self._whole_tree(tmp_path)
+        parsed = self._parsed(monkeypatch)
+
+        assert scan_source_tree(tmp_path) == whole
+        assert len(whole) == 1
+
+        assert parsed == ["consumer.py", "producer.py", "models.py"]
