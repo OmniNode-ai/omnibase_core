@@ -48,7 +48,9 @@ dod_evidence:
           -n 0 -k handler_di_refuses_self_built"
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn27602-ac2-accepts-injected
-    description: "an injected handler or bus, an entry point and a declared composition root are accepted"
+    description: "an injected handler or bus, an entry point and a declared composition root are accepted,
+      and each injected fixture is paired with its self-built twin, which is refused, so the check fails
+      at the merge base"
     source: manual
     execution_scope: hosted_and_local
     binds_ac:

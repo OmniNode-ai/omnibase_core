@@ -1055,3 +1055,17 @@ def test_handler_di_accepts_injected_resolved_from_the_container() -> None:
 def test_handler_di_accepts_injected_data_classes_named_node() -> None:
     src = "def f():\n    return NodeTopics(node_name='x')\n"
     assert _check(src, "services/p.py") == []
+
+
+def test_handler_di_accepts_injected_where_the_same_code_built_in_place_is_refused() -> (
+    None
+):
+    """Each injected fixture is accepted while its self-built twin is refused.
+
+    Binding AC2 to this pairing keeps the accept evidence from passing on a
+    checker that has no self-built rule at all (the merge base accepts every
+    injected fixture trivially).
+    """
+    for built, injected in zip(SELF_BUILT, INJECTED, strict=True):
+        assert _codes(injected) == []
+        assert set(_codes(built)) == {CALL_SITE}
