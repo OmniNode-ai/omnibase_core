@@ -701,3 +701,15 @@ def test_release_changelog_retains_version_0_47_93_in_root_readme() -> None:
         in readme
     )
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_94_in_root_readme() -> None:
+    """Keep the 0.47.94 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.94 (2026-12-15)" in readme
+    assert "### Included Since v0.47.93" in readme
+    assert (
+        "- : the normalization symmetry scan parses only the files that can carry a finding (#2441)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
