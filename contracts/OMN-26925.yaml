@@ -1,0 +1,43 @@
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-26925"
+title: "Commit hooks on a loaded lab host run to completion instead of being killed and restarted at the
+  480 s budget"
+summary: >-
+  The normalization symmetry check parses only the files that can carry a finding. It parsed every Python
+  file of the tree at every commit.
+delivers: [AC3]
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: "req-omn26925-symmetry-scan-scope"
+    statement: "The check gives the verdict of the whole tree while it parses only the files that name
+      a topic and the models those uses name."
+    acceptance:
+      - id: "AC3"
+        statement: "AC3: on a loaded lab host a lane's commit completes once the hook finishes -- falsifier:
+          a lane on h051 at load above 40 still loops on the same hook"
+evidence_requirements:
+  - kind: "tests"
+    description: "The checker's unit tests."
+    command: "uv run pytest tests/unit/validation/test_checker_normalization_symmetry.py -q -n 0 -k OnlyCarriers"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: "dod-omn26925-symmetry-parses-only-carriers"
+    description: "AC3: the scan of a tree equals the whole-tree verdict and parses only the files that
+      can carry a finding."
+    source: manual
+    binds_ac: [AC3]
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_normalization_symmetry.py -q -n
+          0 -k OnlyCarriers"
+        cwd: "."
+    ac_bindings:
+      - label: "AC3"
+        criterion_hash: "sha256:47d476c60e06bf2724b73047d0276c027b8807c8962601aa110162c5897f8b33"
+        proposed_by: "lane=committime-2315"
