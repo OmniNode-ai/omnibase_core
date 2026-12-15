@@ -25,7 +25,7 @@
 #
 # omnidash, omniweb, omninode_infra and omnimarket are deliberately excluded from
 # dependency_pin bumps; their handshake pin_sites (if any) remain independent.
-# omnibase_infra is opted in (OMN-22360): schedule-downstream-pin-bump.yml dispatches
+# omnibase_infra and omnimemory are opted in (OMN-22360): schedule-downstream-pin-bump.yml dispatches
 # publish-downstream-pin-bump.yml with override_tag when it is within one release of the
 # dependency-pin bound. See omnimarket's note (OMN-17427) for why a core-only
 # dependency bump cannot resolve in a consumer that also pins omnibase_infra by a
@@ -100,6 +100,13 @@ repos:
     pin_sites:
       - path: .github/workflows/check-handshake.yml
         pattern: "ref:\\s*([0-9a-f]{40})"
+    dependency_pin:
+      companions:
+        - .github/workflows/ci.yml
+        - .github/workflows/call-repo-evidence-gate.yml
+    notes: "OMN-22360: omnimemory is opted in so the core dev-tag chain (core, then infra and omnimemory,
+      then omnimarket's sibling-pin-train.yml) has no hand-moved hop. The two companions are the workflows
+      that cite an omnibase_core dev tag."
 
   - name: omninode_infra
     owner: OmniNode-ai

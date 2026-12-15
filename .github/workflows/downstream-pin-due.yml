@@ -99,8 +99,9 @@ jobs:
           app-id: ${{ secrets.ONEXBOT_OCC_APP_ID }}
           private-key: ${{ secrets.ONEXBOT_OCC_PRIVATE_KEY }}
           owner: OmniNode-ai
-          repositories: ${{ steps.plan.outputs.repos }}
+          repositories: ${{ steps.plan.outputs.repos }},omnimarket
           permission-contents: read
+          permission-actions: write
 
       - name: Ask the validator whether any consumer is due
         id: due
@@ -121,8 +122,27 @@ jobs:
           done
           echo "due=$DUE" >> "$GITHUB_OUTPUT"
 
+      - name: Plan the core dev-tag chain
+        id: chain
+        if: steps.plan.outputs.repos != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOS: ${{ steps.plan.outputs.repos }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          # every consumer was cloned by the previous step; one clone per opted-in repo
+          for REPO in ${REPOS//,/ }; do
+            [ -d "$RUNNER_TEMP/${REPO}" ] || gh repo clone "OmniNode-ai/${REPO}" "$RUNNER_TEMP/${REPO}" -- --depth 1
+          done
+          PLAN=$(uv run --no-sync python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pin_dispatch \
+            --manifest docs/downstream-repos.yaml --clones "$RUNNER_TEMP" --newest-tag "$TAG" \
+            --train-repo omnimarket --train-workflow sibling-pin-train.yml)
+          echo "$PLAN"
+          echo "stale=$(printf '%s\n' "$PLAN" | sed -n 's/^stale=//p')" >> "$GITHUB_OUTPUT"
+          echo "train=$(printf '%s\n' "$PLAN" | sed -n 's#^dispatch=\(omnimarket/.*\)$#\1#p')" >> "$GITHUB_OUTPUT"
+
       - name: Dispatch publish-downstream-pin-bump.yml
-        if: steps.due.outputs.due != '' && inputs.dry_run != 'true'
+        if: (steps.due.outputs.due != '' || steps.chain.outputs.stale != '') && inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.plan.outputs.tag }}
@@ -135,6 +155,15 @@ jobs:
             echo "- due: ${DUE}"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Dispatch the omnimarket sibling pin train
+        if: steps.chain.outputs.train != '' && inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TRAIN: ${{ steps.chain.outputs.train }}
+        run: |
+          gh workflow run "${TRAIN#*/}" --repo "OmniNode-ai/${TRAIN%%/*}" --ref dev
+          echo "### Dispatched ${TRAIN} (every opted-in consumer locks ${{ steps.plan.outputs.tag }})" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Report nothing due
-        if: steps.due.outputs.due == ''
+        if: steps.due.outputs.due == '' && steps.chain.outputs.stale == '' && steps.chain.outputs.train == ''
         run: echo "No opted-in consumer is within one release of the bound; nothing dispatched." | tee -a "$GITHUB_STEP_SUMMARY"
