@@ -44,6 +44,7 @@ def test_dispatch_goes_through_the_existing_gate_with_override_tag() -> None:
     assert "gh workflow run publish-downstream-pin-bump.yml" in dispatch["run"]
     assert '-f override_tag="$TAG"' in dispatch["run"]
     assert "steps.due.outputs.due != ''" in dispatch["if"]
+    assert "steps.chain.outputs.stale != ''" in dispatch["if"]
     assert "pr merge" not in DUE.read_text("utf-8")
 
 
@@ -61,4 +62,20 @@ def test_omnibase_infra_is_opted_in_with_its_companion_workflows() -> None:
         ".github/workflows/imperative-contract-guard.yml",
     ]
     opted = [r["name"] for r in manifest["repos"] if "dependency_pin" in r]
-    assert opted == ["omnibase_infra"]
+    assert opted == ["omnibase_infra", "omnimemory"]
+    memory = next(r for r in manifest["repos"] if r["name"] == "omnimemory")
+    assert memory["dependency_pin"]["companions"] == [
+        ".github/workflows/ci.yml",
+        ".github/workflows/call-repo-evidence-gate.yml",
+    ]
+
+
+def test_chain_plan_runs_the_dispatch_runtime_and_the_train_by_workflow_dispatch() -> (
+    None
+):
+    steps = _steps()
+    plan = steps["Plan the core dev-tag chain"]["run"]
+    assert "runtime_dependency_pin_dispatch" in plan
+    train = steps["Dispatch the omnimarket sibling pin train"]
+    assert "gh workflow run" in train["run"]
+    assert "steps.chain.outputs.train != ''" in train["if"]
