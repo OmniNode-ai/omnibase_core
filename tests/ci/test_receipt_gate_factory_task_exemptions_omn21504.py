@@ -260,14 +260,14 @@ def test_only_the_two_tested_steps_can_exempt_a_pull_request() -> None:
         if "exempt=" in str(s.get("run", ""))
         and "GITHUB_OUTPUT" in str(s.get("run", ""))
     ]
-    assert writers == ["bot_exempt", "writer_pin_only"]
+    assert writers == ["bot_exempt", "writer_pin_only", "version_only"]
 
 
 def test_the_factory_input_is_declared_and_passed_to_both_exemption_steps() -> None:
     workflow = _workflow()
     inputs = workflow[True]["workflow_call"]["inputs"]  # YAML reads `on` as True
     assert inputs["factory-task-tickets"]["default"] == ""
-    for step_id in ("bot_exempt", "writer_pin_only"):
+    for step_id in ("bot_exempt", "writer_pin_only", "version_only"):
         env = _step(step_id)["env"]
         assert env["FACTORY_TASK_TICKETS"] == "${{ inputs.factory-task-tickets }}"
         assert env["PR_TITLE"] == "${{ github.event.pull_request.title }}"

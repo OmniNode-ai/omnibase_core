@@ -243,7 +243,12 @@ def test_writer_pin_only_step_fails_closed_on_a_broken_verifier(
 def test_writer_pin_only_step_is_gated_and_gates_every_evidence_step() -> None:
     ids = [step.get("id") for step in _steps()]
     index = ids.index("writer_pin_only")
-    assert ids[index - 1 : index + 2] == ["verifier", "writer_pin_only", "pg_tools"]
+    assert ids[index - 1 : index + 3] == [
+        "verifier",
+        "writer_pin_only",
+        "version_only",
+        "pg_tools",
+    ]
     step = _step("writer_pin_only")
     assert step["if"] == (
         GUARD
@@ -281,7 +286,7 @@ def test_shadow_summary_counts_the_writer_pin_only_exemption(
     step = next(step for step in _steps() if step["name"] == "Summarise")
     assert step["if"] == "always()"
     script = step["run"]
-    assert "verifier writer_pin_only pg_tools" in script
+    assert "verifier writer_pin_only version_only pg_tools" in script
     assert (
         "if [ \"$(jq -r '.writer_pin_only.outputs.exempt // empty' "
         '<<< "$STEPS_JSON")" = true ]; then\n      new_path=exempt'

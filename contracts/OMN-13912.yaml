@@ -1,0 +1,45 @@
+---
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+schema_version: "1.0.0"
+ticket_id: OMN-13912
+title: A pull request whose diff changes only version lines needs no evidence of its own
+summary: The post-release dev version bump moves project.version and the lock's own-package version and
+  nothing else, so it can bind no evidence, and the repo-evidence dod-verify job refused every one ("carried
+  unchanged from the merge base's contract; this pull request binds no evidence of its own"). The receipt
+  gate now derives from the head's diff against its merge base, for any author, whether only those two
+  lines moved, and exempts such a pull request. Any other file, or any other changed line, keeps the rule.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers: [AC1]
+requirements:
+  - id: req-omn13912-version-only-needs-no-evidence
+    statement: A pull request whose diff changes only version lines is not asked for evidence of its own,
+      and no other diff is exempted.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the receipt gate's version_only step exempts a diff that changes only the root
+          pyproject.toml project.version and the lock's own-package version, and still refuses a diff
+          that adds one source line, changes a dependency, or moves another package's lock version --
+          falsifier: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py fails
+          at the merge base, where the step does not exist"
+evidence_requirements:
+  - kind: tests
+    description: "AC1: the version-only receipt-gate step."
+    command: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn13912-ac1-version-only-exempt
+    description: A version-only diff is exempt and a diff with one source line, a dependency change or
+      another package's lock version is not. The bound test fails at the merge base, where the step does
+      not exist.
+    source: manual
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
