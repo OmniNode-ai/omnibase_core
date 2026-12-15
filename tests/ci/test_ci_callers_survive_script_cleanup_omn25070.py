@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shlex
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -61,7 +62,13 @@ def _registry_roots() -> list[Path]:
 
 def _shell_texts(root: Path) -> list[tuple[str, str]]:
     """(location, shell text) for every workflow/action run step and hook entry."""
-    texts: list[tuple[str, str]] = []
+    return [text for group in _shell_text_groups(root) for text in group]
+
+
+def _shell_text_groups(root: Path) -> list[list[tuple[str, str]]]:
+    """The same texts, grouped: one group per workflow job or composite action, in step
+    order, and one per hook entry or script."""
+    groups: list[list[tuple[str, str]]] = []
     github = root / ".github"
     for path in sorted(github.rglob("*.y*ml")) if github.is_dir() else []:
         if "workflows" not in path.parts and "actions" not in path.parts:
@@ -72,12 +79,15 @@ def _shell_texts(root: Path) -> list[tuple[str, str]]:
         step_lists = [job.get("steps") or [] for job in jobs if isinstance(job, dict)]
         step_lists.append(runs.get("steps") or [] if isinstance(runs, dict) else [])
         for steps in step_lists:
+            group: list[tuple[str, str]] = []
             for step in steps:
                 if isinstance(step, dict) and isinstance(step.get("run"), str):
                     name = step.get("name") or step.get("id") or "?"
-                    texts.append(
+                    group.append(
                         (f"{path.relative_to(root)} step {name!r}", step["run"])
                     )
+            if group:
+                groups.append(group)
     for config in (".pre-commit-hooks.yaml", ".pre-commit-config.yaml"):
         path = root / config
         if not path.is_file():
@@ -94,12 +104,12 @@ def _shell_texts(root: Path) -> list[tuple[str, str]]:
             ]
         for hook in hooks:
             if isinstance(hook.get("entry"), str):
-                texts.append((f"{config} hook {hook['id']!r}", hook["entry"]))
+                groups.append([(f"{config} hook {hook['id']!r}", hook["entry"])])
     # Shell scripts are callers too: a step or a person runs them by path.
     scripts = root / "scripts"
     for path in sorted(scripts.rglob("*.sh")) if scripts.is_dir() else []:
-        texts.append((str(path.relative_to(root)), path.read_text(encoding="utf-8")))
-    return texts
+        groups.append([(str(path.relative_to(root)), path.read_text(encoding="utf-8"))])
+    return groups
 
 
 def _invocations(text: str, scripts: frozenset[str]) -> list[str]:
@@ -277,6 +287,93 @@ def _launcher_calls(text: str) -> list[str]:
         if any(_LAUNCHER_CALL.search(part) for part in [outer, *inner]):
             found.append(stripped)
     return found
+
+
+# A line installs the customer package omninode-onex, which owns the onex launcher
+# (OMN-25070 AC2, AC3), when one of its shell commands is pip, uv pip, uv tool, pipx (or a
+# shell function whose name ends in pipx, as the customer-machine probes wrap it) or
+# python -m pip, running `install` without --dry-run, with omninode-onex (optionally with
+# extras or a version) as a package argument. Text that only mentions the name (an echo,
+# a -r, -c or -e value, a path, another command after ; && || |) installs nothing.
+_OWNER_PACKAGE = re.compile(
+    r"omninode-onex(?:\[[\w,-]+\])?(?:(?:==|>=|<=|~=|!=|>|<)\S+)?"
+)
+_VALUE_OPTIONS = frozenset(
+    {"-r", "--requirement", "-c", "--constraint", "-e", "--editable"}
+)
+_ASSIGNMENT = re.compile(r"\w+=\S*")
+_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
+
+
+def _install_arguments(command: list[str]) -> list[str] | None:
+    """The arguments after `install` when ``command`` is a package install, else None."""
+    while command and (command[0] == "sudo" or _ASSIGNMENT.fullmatch(command[0])):
+        command = command[1:]
+    if len(command) >= 2 and command[0].split("/")[-1] in {"pip", "pip3"}:
+        rest = command[1:]
+    elif len(command) >= 3 and command[0] == "uv" and command[1] in {"pip", "tool"}:
+        rest = command[2:]
+    elif len(command) >= 2 and command[0].endswith("pipx"):
+        rest = command[1:]
+    elif (
+        len(command) >= 4
+        and _PYTHON.fullmatch(command[0].split("/")[-1])
+        and command[1:3] == ["-m", "pip"]
+    ):
+        rest = command[3:]
+    else:
+        return None
+    return rest[1:] if rest and rest[0] == "install" else None
+
+
+def _installs_owner(line: str) -> bool:
+    """Whether a command on ``line`` installs omninode-onex (see _OWNER_PACKAGE)."""
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:  # unbalanced quotes: read as installing nothing
+        return False
+    commands: list[list[str]] = [[]]
+    for token in tokens:
+        if token in {";", "&&", "||", "|", "&"}:
+            commands.append([])
+        else:
+            commands[-1].append(token)
+    for command in commands:
+        arguments = _install_arguments(command)
+        if arguments is None or "--dry-run" in arguments:
+            continue
+        skip = False
+        for argument in arguments:
+            if skip:
+                skip = False
+                continue
+            if argument in _VALUE_OPTIONS:
+                skip = True
+                continue
+            if not argument.startswith("-") and _OWNER_PACKAGE.fullmatch(argument):
+                return True
+    return False
+
+
+def _launcher_callers(root: Path) -> list[str]:
+    """Launcher calls not preceded, in their own job or action, by an install of
+    omninode-onex. A job that installs the launcher's owner first depends on no script
+    omnibase-core removed; a hook entry or a script always counts."""
+    callers: list[str] = []
+    for group in _shell_text_groups(root):
+        owner_installed = False
+        for location, text in group:
+            for line in re.sub(r"\\\n\s*", " ", text).splitlines():
+                stripped = line.strip()
+                if stripped.startswith("#"):
+                    continue
+                if not owner_installed and _launcher_calls(stripped):
+                    callers.append(f"{location}: {stripped}")
+                if _installs_owner(_strip_comment(stripped)):
+                    owner_installed = True
+    return callers
 
 
 def test_a_repository_running_its_own_script_of_that_name_is_not_a_caller(
@@ -460,13 +557,108 @@ def test_a_launcher_script_under_scripts_is_scanned(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("root", _registry_roots(), ids=lambda p: p.name)
 def test_no_ci_caller_runs_the_onex_launcher(root: Path) -> None:
-    callers = [
-        f"{location}: {line}"
-        for location, text in _shell_texts(root)
-        for line in _launcher_calls(text)
-    ]
+    callers = _launcher_callers(root)
     assert callers == [], (
-        "these CI callers run the onex launcher, which only omninode-onex will declare "
-        "(OMN-25070); run `python -m omnibase_core.cli.cli_commands <args>` instead:\n  "
+        "these CI callers run the onex launcher, which only omninode-onex declares "
+        "(OMN-25070), without installing omninode-onex first in their job; install it "
+        "first or run `python -m omnibase_core.cli.cli_commands <args>` instead:\n  "
         + "\n  ".join(sorted(set(callers)))
     )
+
+
+def _workflow(root: Path, jobs: str) -> Path:
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "probe.yml").write_text(
+        "jobs:\n" + jobs, encoding="utf-8"
+    )
+    return root
+
+
+def test_a_job_that_installs_omninode_onex_first_may_run_its_launcher(
+    tmp_path: Path,
+) -> None:
+    # The customer package owns the onex launcher (OMN-25070 AC2, AC3), so a job that
+    # installs it before calling onex depends on no script omnibase-core removed: the
+    # customer-machine probes of omninode_infra (c14, c30, c31) do exactly this.
+    across_steps = _workflow(
+        tmp_path / "across",
+        "  probe:\n    steps:\n"
+        '      - run: uv pip install --quiet --python "${venv}/bin/python" omninode-onex\n'
+        "      - run: '\"${venv}/bin/onex\" --version'\n",
+    )
+    one_step = _workflow(
+        tmp_path / "one",
+        "  probe:\n    steps:\n"
+        "      - run: |\n"
+        "          customer_pipx install --python /usr/bin/python3 omninode-onex\n"
+        '          "${home}/.local/bin/onex" delegate --help\n',
+    )
+    assert _launcher_callers(across_steps) == []
+    assert _launcher_callers(one_step) == []
+
+
+def test_a_launcher_call_without_the_owner_installed_first_in_its_job_is_a_caller(
+    tmp_path: Path,
+) -> None:
+    never = _workflow(
+        tmp_path / "never",
+        "  probe:\n    steps:\n"
+        '      - run: uv pip install --python "${venv}/bin/python" omnibase-core\n'
+        "      - run: '\"${venv}/bin/onex\" --version'\n",
+    )
+    too_late = _workflow(
+        tmp_path / "late",
+        "  probe:\n    steps:\n"
+        "      - run: |\n"
+        '          "${venv}/bin/onex" --version\n'
+        '          uv pip install --python "${venv}/bin/python" omninode-onex\n',
+    )
+    other_job = _workflow(
+        tmp_path / "other",
+        "  setup:\n    steps:\n"
+        '      - run: uv pip install --python "${venv}/bin/python" omninode-onex\n'
+        "  probe:\n    steps:\n"
+        "      - run: '\"${venv}/bin/onex\" --version'\n",
+    )
+    for root in (never, too_late, other_job):
+        assert len(_launcher_callers(root)) == 1, root.name
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'uv pip install --quiet --python "${venv}/bin/python" omninode-onex',
+        "customer_pipx install --python /usr/bin/python3 omninode-onex || exit 4",
+        "pipx install omninode-onex==0.0.6",
+        "sudo pip install omninode-onex",
+        '"${venv}/bin/python" -m pip install "omninode-onex>=0.0.6"',
+        "uv tool install --python 3.12 omninode-onex[dev]",
+    ],
+)
+def test_a_real_install_of_omninode_onex_counts_as_owner_installed_first(
+    line: str,
+) -> None:
+    assert _installs_owner(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'echo "pip install omninode-onex"',
+        "pip install -r omninode-onex",
+        "pip install omnibase-core --constraint omninode-onex",
+        "pip install omnibase-core && echo omninode-onex",
+        "pip install omnibase-core; pip uninstall -y omninode-onex",
+        "pip install --dry-run omninode-onex",
+        "uv pip install -e packages/omninode-onex",
+        "pip uninstall omninode-onex",
+        "pip download omninode-onex",
+        "pip install omninode-onex-extra",
+        "echo -m pip install omninode-onex",
+        "grep -m pip install omninode-onex",
+    ],
+)
+def test_a_line_that_does_not_install_omninode_onex_is_not_owner_installed_first(
+    line: str,
+) -> None:
+    assert not _installs_owner(line)

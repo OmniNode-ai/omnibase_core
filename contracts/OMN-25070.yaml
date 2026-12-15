@@ -170,3 +170,15 @@ dod_evidence:
         check_value: env OMN_26616_INSTALLED_E2E=1 uv run pytest tests/integration/test_omn26616_installed_package_e2e.py
           -q -n 0 --reruns 0 --no-cov -p no:cacheprovider
         cwd: .
+  - id: dod-omn25070-ac6-launcher-owner-installed-first
+    description: A workflow job that installs omninode-onex, the onex launcher's owner, before it calls
+      onex is not a caller; a call with no such install earlier in its job, one before the install, or
+      one in another job is. The two bound tests fail at the merge base, where _launcher_callers does
+      not exist and every launcher call counted.
+    source: manual
+    binds_ac: [AC6]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py
+          -q --no-cov -k "installs_omninode_onex_first or owner_installed_first"
+        cwd: ${OMNI_HOME}/omnibase_core
