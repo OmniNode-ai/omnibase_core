@@ -37,7 +37,3 @@ dod_evidence:
         check_value: "uv run pytest tests/unit/validation/test_checker_normalization_symmetry.py -q -n
           0 -k OnlyCarriers"
         cwd: "."
-    ac_bindings:
-      - label: "AC3"
-        criterion_hash: "sha256:47d476c60e06bf2724b73047d0276c027b8807c8962601aa110162c5897f8b33"
-        proposed_by: "lane=committime-2315"
