@@ -1113,6 +1113,149 @@ jobs:
           echo "exempt=${exempt}" >> "$GITHUB_OUTPUT"
           exit 0
 
+      # OMN-13912: a pull request whose diff changes only version lines binds no
+      # evidence of its own and cannot: the post-release dev version bump moves
+      # project.version and the lock's own-package version and nothing else, and
+      # this job refused it ("carried unchanged from the merge base's contract").
+      # The verdict is derived from the head's git diff against its merge base,
+      # for any author, and mirrors the version-only shape the pr-handoff lab
+      # exemption declares: the root pyproject.toml and uv.lock, each a plain
+      # modification, where the two parsed documents are equal once project.version
+      # (and, in the lock, the version of the project's own package) is set equal.
+      # Any other file, or any other changed line, keeps the rule. Every failure is
+      # not-exempt; the pull request's title and body never supply this verdict.
+      - name: Derive the version-only diff verdict at the head (OMN-13912)
+        id: version_only
+        continue-on-error: ${{ inputs.shadow == 'true' }}
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        env:
+          REPO_SHORT: ${{ github.event.repository.name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          FACTORY_TASK_TICKETS: ${{ inputs.factory-task-tickets }}
+        run: |
+          set -euo pipefail
+          exempt=false
+          reason="could not derive the version-only verdict"
+          # OMN-21504: a pull request that cites a factory task ticket is judged
+          # on its own contract; with a factory list set and no readable title
+          # the exemption is withheld.
+          if [ -n "$(printf '%s' "${FACTORY_TASK_TICKETS:-}" | tr -d '[:space:]')" ]; then
+            if [ -z "${PR_TITLE:-}" ]; then
+              echo "::notice::version-only exemption withheld: the pull request title is unreadable, so a factory task ticket cannot be ruled out (OMN-21504); the evidence gate continues."
+              echo "exempt=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            while IFS= read -r cited; do
+              if printf '%s\n' "$FACTORY_TASK_TICKETS" | grep -oE 'OMN-[0-9]+' | grep -qxF "$cited"; then
+                echo "::notice::version-only exemption withheld: the pull request cites factory task ticket ${cited} (OMN-21504); the evidence gate continues."
+                echo "exempt=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done < <(printf '%s\n' "${PR_TITLE:-}" | grep -oE 'OMN-[0-9]+' | sort -u || true)
+          fi
+          derive_version_only() {
+            head_tree="$GITHUB_WORKSPACE/.dod-verify/head_home/$REPO_SHORT"
+            reason="merge base is unresolvable"
+            MB="$(git -C "$head_tree" merge-base "$BASE_SHA" "$HEAD_SHA")" || return 1
+            [ -n "$MB" ] || return 1
+            reason="could not prepare classifier input files"
+            mkdir -p "$RUNNER_TEMP/dod" || return 1
+            probe_dir="$(mktemp -d "$RUNNER_TEMP/dod/version-only.XXXXXX")" || return 1
+            mkdir -p "$probe_dir/base" "$probe_dir/head" || return 1
+            reason="could not read the head's changed paths"
+            git -C "$head_tree" diff --name-status --no-renames -z "$MB" "$HEAD_SHA" > "$probe_dir/status" || return 1
+            reason="the diff changes nothing"
+            [ -s "$probe_dir/status" ] || return 1
+            # Only plain modifications of the two root files qualify; any other
+            # path, an add, a delete or a mode change names itself and refuses.
+            reason="could not read the changed paths"
+            while IFS= read -r -d '' status && IFS= read -r -d '' path; do
+              case "$status:$path" in
+                M:pyproject.toml | M:uv.lock) ;;
+                *)
+                  reason="$path is not a plain modification of the root pyproject.toml or uv.lock (status $status)"
+                  return 1
+                  ;;
+              esac
+            done < "$probe_dir/status"
+            for side in base head; do
+              sha="$HEAD_SHA"
+              if [ "$side" = base ]; then
+                sha="$MB"
+              fi
+              for path in pyproject.toml uv.lock; do
+                reason="could not read $path at the $side"
+                git -C "$head_tree" ls-tree -z "$sha" -- "$path" > "$probe_dir/$side-tree-$path" || return 1
+                # An absent side stays absent on disk.
+                if [ -s "$probe_dir/$side-tree-$path" ]; then
+                  git -C "$head_tree" show "$sha:$path" > "$probe_dir/$side/$path" || return 1
+                fi
+              done
+            done
+            reason="the version-only classifier failed"
+            python3 -I - "$probe_dir/base" "$probe_dir/head" > "$probe_dir/verdict.json" <<'PY'
+          import copy
+          import json
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          def norm(name):
+              return str(name).lower().replace("_", "-")
+
+          def load(side, name):
+              path = Path(sys.argv[side]) / name
+              return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+          def classify():
+              base_py, head_py = load(1, "pyproject.toml"), load(2, "pyproject.toml")
+              base_lock, head_lock = load(1, "uv.lock"), load(2, "uv.lock")
+              if (base_py is None) != (head_py is None) or (base_lock is None) != (head_lock is None):
+                  return False, "a file is present on one side only"
+              if base_py is None:
+                  return False, "the root pyproject.toml is absent"
+              name = head_py.get("project", {}).get("name")
+              if not name or "version" not in head_py["project"] or "version" not in base_py.get("project", {}):
+                  return False, "project.name or project.version is missing"
+              if base_py != head_py:
+                  stripped = copy.deepcopy(base_py)
+                  stripped["project"]["version"] = head_py["project"]["version"]
+                  if stripped != head_py:
+                      return False, "pyproject.toml changes more than project.version"
+              if base_lock is not None and base_lock != head_lock:
+                  def own(doc):
+                      found = [p for p in doc.get("package", []) if norm(p.get("name", "")) == norm(name)]
+                      return found[0] if len(found) == 1 else None
+                  if own(base_lock) is None or own(head_lock) is None or "version" not in own(base_lock):
+                      return False, "the lock has no single own-package entry with a version"
+                  stripped = copy.deepcopy(base_lock)
+                  own(stripped)["version"] = own(head_lock).get("version")
+                  if stripped != head_lock:
+                      return False, "uv.lock changes more than the own-package version"
+              return True, "only project.version and the lock's own-package version changed"
+
+          try:
+              ok, why = classify()
+          except Exception as exc:
+              ok, why = False, f"the classifier failed: {exc}"
+          print(json.dumps({"exempt": ok, "reason": why}))
+          PY
+            reason="the classifier output is not one valid JSON verdict"
+            jq -s -e 'length == 1 and (.[0] | type == "object" and (.exempt | type == "boolean") and (.reason | type == "string"))' "$probe_dir/verdict.json" > /dev/null 2>&1 || return 1
+            reason="$(jq -r '.reason' "$probe_dir/verdict.json")" || return 1
+            [ "$(jq -r '.exempt' "$probe_dir/verdict.json")" = true ] || return 1
+          }
+          if derive_version_only; then
+            exempt=true
+            echo "::notice::the diff of ${HEAD_SHA} against merge base ${MB} changes only version lines (${reason}; OMN-13912); it binds no evidence of its own and the evidence gate is not applicable."
+          else
+            echo "::notice::version-only exemption not applied: ${reason} (OMN-13912); the evidence gate continues."
+          fi
+          echo "exempt=${exempt}" >> "$GITHUB_OUTPUT"
+          exit 0
+
       # OMN-20543: a test that starts its own native cluster (initdb into a
       # temporary directory) needs the PG16 server tools on PATH. Fail here,
       # before any verdict, when they are missing: a database test that cannot
@@ -1133,7 +1276,7 @@ jobs:
       - name: Provide the PostgreSQL 16 server tools
         id: pg_tools
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         run: |
           set -euo pipefail
           pg16_bin=/usr/lib/postgresql/16/bin
@@ -1210,7 +1353,7 @@ jobs:
       - name: Export the Postgres service to the bound tests
         id: pg_env
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
@@ -1270,7 +1413,7 @@ jobs:
       - name: Provision the contracts' declared sibling checkouts
         id: sibling_checkouts
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
           GH_TOKEN: ${{ github.token }}
@@ -1506,7 +1649,7 @@ jobs:
       - name: Scope each cited contract to what this pull request adds or changes
         id: scope
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -1744,7 +1887,7 @@ jobs:
       - name: Verify the contract at the PR head
         id: head_verify
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
           GH_TOKEN: ${{ github.token }}
@@ -1810,7 +1953,7 @@ jobs:
       - name: Prepare the merge base with the pull request's test side laid over it
         id: merge_base
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -2288,7 +2431,7 @@ jobs:
       - name: Must-fail control at the merge base
         id: base_control
         continue-on-error: ${{ inputs.shadow == 'true' }}
-        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2561,7 +2704,7 @@ jobs:
             {
               new_path=verified
               refused_step=none
-              for step_id in bot_exempt same_repo tickets parent_only head_checkout setup_python install_uv check_timeout verifier writer_pin_only pg_tools pg_env sibling_checkouts scope head_verify merge_base base_control; do
+              for step_id in bot_exempt same_repo tickets parent_only head_checkout setup_python install_uv check_timeout verifier writer_pin_only version_only pg_tools pg_env sibling_checkouts scope head_verify merge_base base_control; do
                 if [ "$(jq -r --arg id "$step_id" '.[$id].outcome // empty' <<< "$STEPS_JSON")" = failure ]; then
                   new_path=refused
                   refused_step="$step_id"
@@ -2574,11 +2717,16 @@ jobs:
               if [ "$(jq -r '.writer_pin_only.outputs.exempt // empty' <<< "$STEPS_JSON")" = true ]; then
                 new_path=exempt
               fi
+              if [ "$(jq -r '.version_only.outputs.exempt // empty' <<< "$STEPS_JSON")" = true ]; then
+                new_path=exempt
+              fi
               verdict_line="Shadow verdict: head=$HEAD_SHA new_path=$new_path refused_step=$refused_step"
               printf '%s\n\n' "$verdict_line" >> "$GITHUB_STEP_SUMMARY"
               echo "::notice title=repo-evidence shadow verdict::$verdict_line"
             } || true
           elif [ "$(jq -r '.writer_pin_only.outputs.exempt // empty' <<< "$STEPS_JSON")" = true ]; then
             printf '%s\n' 'Writer-app dependency-pin-only exemption: derived at the head (OMN-17427)' >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$(jq -r '.version_only.outputs.exempt // empty' <<< "$STEPS_JSON")" = true ]; then
+            printf '%s\n' 'Version-only exemption: derived at the head (OMN-13912)' >> "$GITHUB_STEP_SUMMARY"
           fi
           exit 0

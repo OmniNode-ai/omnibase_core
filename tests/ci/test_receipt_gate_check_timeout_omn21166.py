@@ -204,6 +204,7 @@ def test_summarise_loop_order() -> None:
     [
         "verifier",
         "writer_pin_only",
+        "version_only",
         "pg_tools",
         "pg_env",
         "sibling_checkouts",

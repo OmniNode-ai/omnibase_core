@@ -112,6 +112,7 @@ def test_caller_steps_run_in_order_without_an_occ_checkout() -> None:
         "Resolve the per-check timeout",
         "Install the pinned verifier",
         "Derive the OCC writer app's dependency-pin-only or release-cut verdict at the head (OMN-17427, OMN-20074)",
+        "Derive the version-only diff verdict at the head (OMN-13912)",
         PG_TOOLS_STEP,
         PG_ENV_STEP,
         "Provision the contracts' declared sibling checkouts",
@@ -625,6 +626,7 @@ def test_postgres_steps_are_gated_and_fail_closed_before_any_verdict() -> None:
             "&& steps.tickets.outcome != 'failure' "
             "&& steps.parent_only.outcome != 'failure' "
             "&& steps.writer_pin_only.outputs.exempt != 'true' "
+            "&& steps.version_only.outputs.exempt != 'true' "
             "&& steps.check_timeout.outcome != 'failure'"
         )
         assert "set -euo pipefail" in _step(name)["run"]
