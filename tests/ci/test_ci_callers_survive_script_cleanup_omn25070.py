@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shlex
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -288,13 +289,67 @@ def _launcher_calls(text: str) -> list[str]:
     return found
 
 
-# A line that installs the customer package omninode-onex, which owns the onex launcher
-# (OMN-25070 AC2, AC3): through pip, uv pip, uv tool or pipx, including a shell function
-# whose name ends in pipx, as the customer-machine probes wrap it.
-_OWNER_INSTALL = re.compile(
-    r"(?:\b\w*pipx|\bpip3?|\buv\s+pip|\buv\s+tool)\s+install\b[^\n]*?"
-    r"(?<![\w.-])omninode-onex(?:\[[\w,-]+\])?(?:[=<>!~]=?\S*)?(?![\w.-])"
+# A line installs the customer package omninode-onex, which owns the onex launcher
+# (OMN-25070 AC2, AC3), when one of its shell commands is pip, uv pip, uv tool, pipx (or a
+# shell function whose name ends in pipx, as the customer-machine probes wrap it) or
+# python -m pip, running `install` without --dry-run, with omninode-onex (optionally with
+# extras or a version) as a package argument. Text that only mentions the name (an echo,
+# a -r, -c or -e value, a path, another command after ; && || |) installs nothing.
+_OWNER_PACKAGE = re.compile(
+    r"omninode-onex(?:\[[\w,-]+\])?(?:(?:==|>=|<=|~=|!=|>|<)\S+)?"
 )
+_VALUE_OPTIONS = frozenset(
+    {"-r", "--requirement", "-c", "--constraint", "-e", "--editable"}
+)
+_ASSIGNMENT = re.compile(r"\w+=\S*")
+
+
+def _install_arguments(command: list[str]) -> list[str] | None:
+    """The arguments after `install` when ``command`` is a package install, else None."""
+    while command and (command[0] == "sudo" or _ASSIGNMENT.fullmatch(command[0])):
+        command = command[1:]
+    if len(command) >= 2 and command[0].split("/")[-1] in {"pip", "pip3"}:
+        rest = command[1:]
+    elif len(command) >= 3 and command[0] == "uv" and command[1] in {"pip", "tool"}:
+        rest = command[2:]
+    elif len(command) >= 2 and command[0].endswith("pipx"):
+        rest = command[1:]
+    elif len(command) >= 4 and command[1:3] == ["-m", "pip"]:
+        rest = command[3:]
+    else:
+        return None
+    return rest[1:] if rest and rest[0] == "install" else None
+
+
+def _installs_owner(line: str) -> bool:
+    """Whether a command on ``line`` installs omninode-onex (see _OWNER_PACKAGE)."""
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:  # unbalanced quotes: read as installing nothing
+        return False
+    commands: list[list[str]] = [[]]
+    for token in tokens:
+        if token in {";", "&&", "||", "|", "&"}:
+            commands.append([])
+        else:
+            commands[-1].append(token)
+    for command in commands:
+        arguments = _install_arguments(command)
+        if arguments is None or "--dry-run" in arguments:
+            continue
+        skip = False
+        for argument in arguments:
+            if skip:
+                skip = False
+                continue
+            if argument in _VALUE_OPTIONS:
+                skip = True
+                continue
+            if not argument.startswith("-") and _OWNER_PACKAGE.fullmatch(argument):
+                return True
+    return False
 
 
 def _launcher_callers(root: Path) -> list[str]:
@@ -311,7 +366,7 @@ def _launcher_callers(root: Path) -> list[str]:
                     continue
                 if not owner_installed and _launcher_calls(stripped):
                     callers.append(f"{location}: {stripped}")
-                if _OWNER_INSTALL.search(_strip_comment(stripped)):
+                if _installs_owner(_strip_comment(stripped)):
                     owner_installed = True
     return callers
 
@@ -562,3 +617,41 @@ def test_a_launcher_call_without_the_owner_installed_first_in_its_job_is_a_calle
     )
     for root in (never, too_late, other_job):
         assert len(_launcher_callers(root)) == 1, root.name
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'uv pip install --quiet --python "${venv}/bin/python" omninode-onex',
+        "customer_pipx install --python /usr/bin/python3 omninode-onex || exit 4",
+        "pipx install omninode-onex==0.0.6",
+        "sudo pip install omninode-onex",
+        '"${venv}/bin/python" -m pip install "omninode-onex>=0.0.6"',
+        "uv tool install --python 3.12 omninode-onex[dev]",
+    ],
+)
+def test_a_real_install_of_omninode_onex_counts_as_owner_installed_first(
+    line: str,
+) -> None:
+    assert _installs_owner(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'echo "pip install omninode-onex"',
+        "pip install -r omninode-onex",
+        "pip install omnibase-core --constraint omninode-onex",
+        "pip install omnibase-core && echo omninode-onex",
+        "pip install omnibase-core; pip uninstall -y omninode-onex",
+        "pip install --dry-run omninode-onex",
+        "uv pip install -e packages/omninode-onex",
+        "pip uninstall omninode-onex",
+        "pip download omninode-onex",
+        "pip install omninode-onex-extra",
+    ],
+)
+def test_a_line_that_does_not_install_omninode_onex_is_not_owner_installed_first(
+    line: str,
+) -> None:
+    assert not _installs_owner(line)
