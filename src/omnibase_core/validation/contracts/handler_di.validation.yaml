@@ -69,8 +69,9 @@ validation:
 
     - rule_id: call_site_construction
       description: >-
-        Do not build a handler or node where it is called: resolve it from the container with get_service
-        and call the resolved instance.
+        Do not build a handler or node where it is called, stored on an object or returned, and do not
+        build a Kafka transport or event bus outside an entry point: take it as a constructor parameter,
+        or resolve it from the container with get_service, and use the resolved instance.
       severity: error
       enabled: true
       parameters:
@@ -78,6 +79,10 @@ validation:
         constructed_name_pattern: '^(Handler|Node)[A-Z]\w*$'
         invoked_methods:
           - 'handle'
+        stored_name_pattern: '^(Handler[A-Z]\w*|Node[A-Z]\w*(Compute|Effect|Reducer|Orchestrator))$'
+        bus_name_pattern: '^(KafkaTransport|EventBusKafka)$'
+        entry_point_path_pattern: '(^|/)__main__\.py$|(^|/)cli\.py$|_cli\.py$|(^|/)cli_[^/]*\.py$|(^|/)cli/[^/]*\.py$'
+        composition_root_pattern: '(^|/)runtime/(service_kernel|kernel)\.py$|(^|/)runtime/runtime_local\.py$|(^|/)container/container_[^/]*\.py$'
 
     - rule_id: fallback_construction
       description: >-

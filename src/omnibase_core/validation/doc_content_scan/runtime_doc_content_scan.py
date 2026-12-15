@@ -40,7 +40,7 @@ from omnibase_core.event_bus.event_bus_inmemory import EventBusInmemory
 from omnibase_core.event_bus.util_consumer_group import derive_service_group_id
 from omnibase_core.models.event_bus.model_event_message import ModelEventMessage
 from omnibase_core.validation.doc_content_scan.handler import (
-    HandlerDocContentScanCompute,
+    HandlerDocContentScanCompute as Handler,
 )
 from omnibase_core.validation.doc_content_scan.models import (
     ModelDocContentScanInput,
@@ -110,9 +110,9 @@ class DocContentScanBusRunner:
     verdicts. Same handler + dispatch shape regardless of backend.
     """
 
-    def __init__(self, bus: EventBusInmemory) -> None:
+    def __init__(self, bus: EventBusInmemory, handler: Handler) -> None:
         self._bus = bus
-        self._handler = HandlerDocContentScanCompute()
+        self._handler = handler
         self._results: dict[str, ModelDocContentScanResult] = {}
 
     async def _on_command(self, message: ModelEventMessage) -> None:
@@ -183,7 +183,7 @@ async def _run(paths: list[Path], *, quiet: bool) -> int:
     bus = local_event_bus()
     await bus.start()
     try:
-        results = await DocContentScanBusRunner(bus).scan_inputs(inputs)
+        results = await DocContentScanBusRunner(bus, Handler()).scan_inputs(inputs)
     finally:
         await bus.shutdown()
 

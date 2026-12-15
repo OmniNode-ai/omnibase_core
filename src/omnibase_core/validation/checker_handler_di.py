@@ -217,12 +217,92 @@ def _check_direct_construction(
 # --- call_site_construction ----------------------------------------------------
 
 
+def _is_entry_point(path: Path, row: ModelValidatorRule) -> bool:
+    """What the file is, never the directory it sits in: a ``__main__``/command-line file or a
+    composition root the contract declares by file. A main guard at the foot of a large module
+    does not make the module an entry point (omnibase_infra's gateway forwarder has one)."""
+    posix = path.as_posix()
+    if _pattern(row, "entry_point_path_pattern").search(posix):
+        return True
+    return _pattern(row, "composition_root_pattern").search(posix) is not None
+
+
+def _built_calls(
+    expr: ast.expr | None, matches: Callable[[ast.Call], bool]
+) -> Iterator[ast.Call]:
+    """Calls that *are* the value of ``expr`` (through ``or``, ``if/else``, ``await`` and
+    containers), not a call whose result is merely used: ``X().handle()`` is the call-site form."""
+    if isinstance(expr, ast.Call):
+        if matches(expr):
+            yield expr
+    elif isinstance(expr, ast.IfExp):
+        yield from _built_calls(expr.body, matches)
+        yield from _built_calls(expr.orelse, matches)
+    elif isinstance(expr, ast.BoolOp):
+        for value in expr.values:
+            yield from _built_calls(value, matches)
+    elif isinstance(expr, ast.Await | ast.NamedExpr):
+        yield from _built_calls(expr.value, matches)
+    elif isinstance(expr, ast.Tuple | ast.List | ast.Set):
+        for element in expr.elts:
+            yield from _built_calls(element, matches)
+    elif isinstance(expr, ast.Dict):
+        for value in expr.values:
+            yield from _built_calls(value, matches)
+
+
+def _stored_or_returned(
+    scope: ast.FunctionDef | ast.AsyncFunctionDef | ast.Module,
+    matches: Callable[[ast.Call], bool],
+) -> Iterator[tuple[ast.Call, str]]:
+    """Handler/node builds in one scope whose value is stored on an object or returned, directly
+    or through a local name (``h = HandlerX(); self._h = h`` / ``return h``)."""
+    own: list[ast.AST] = []
+    pending: list[ast.AST] = list(scope.body)
+    while pending:
+        node = pending.pop()
+        own.append(node)
+        for child in ast.iter_child_nodes(node):
+            if not isinstance(
+                child,
+                ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.Lambda,
+            ):
+                pending.append(child)
+    locals_built: dict[str, list[ast.Call]] = {}
+    for node in own:
+        if isinstance(node, ast.Assign | ast.AnnAssign) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            built = list(_built_calls(node.value, matches))
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    locals_built.setdefault(target.id, []).extend(built)
+    for node in own:
+        if isinstance(node, ast.Assign | ast.AnnAssign) and node.value is not None:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(isinstance(t, ast.Attribute | ast.Subscript) for t in targets):
+                for call in _built_calls(node.value, matches):
+                    yield call, "stores"
+                if isinstance(node.value, ast.Name):
+                    for call in locals_built.get(node.value.id, []):
+                        yield call, "stores"
+        elif isinstance(node, ast.Return) and node.value is not None:
+            for call in _built_calls(node.value, matches):
+                yield call, "returns"
+            if isinstance(node.value, ast.Name):
+                for call in locals_built.get(node.value.id, []):
+                    yield call, "returns"
+
+
 def _check_call_site_construction(
     path: Path, tree: ast.Module, row: ModelValidatorRule
 ) -> list[ModelValidationIssue]:
     constructed = _pattern(row, "constructed_name_pattern")
+    stored = _pattern(row, "stored_name_pattern")
+    bus = _pattern(row, "bus_name_pattern")
     invoked = rule_strings(row, "invoked_methods")
+    entry_point = _is_entry_point(path, row)
     issues: list[ModelValidationIssue] = []
+    seen: set[int] = set()
     for node in ast.walk(tree):
         if not (
             isinstance(node, ast.Call)
@@ -233,12 +313,60 @@ def _check_call_site_construction(
             continue
         name = _callee_name(node.func.value.func)
         if name is not None and constructed.search(name):
+            seen.add(id(node.func.value))
             issues.append(
                 _issue(
                     row,
                     path,
                     node.lineno,
                     f"{name}(...).{node.func.attr}(...) builds the handler at the call site",
+                )
+            )
+    if entry_point:
+        return issues
+
+    def builds_handler(call: ast.Call) -> bool:
+        # a narrower name than the call-site one: NodeStart or NodeTopics are data, not nodes
+        name = _callee_name(call.func)
+        return name is not None and stored.search(name) is not None
+
+    def builds_bus(call: ast.Call) -> bool:
+        func = call.func
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+            # KafkaTransport.from_config(...) builds one as surely as KafkaTransport(...)
+            if bus.search(func.value.id):
+                return True
+        name = _callee_name(func)
+        return name is not None and bus.search(name) is not None
+
+    scopes: list[ast.FunctionDef | ast.AsyncFunctionDef | ast.Module] = [tree]
+    scopes.extend(
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
+    )
+    for scope in scopes:
+        for call, how in _stored_or_returned(scope, builds_handler):
+            if id(call) in seen:
+                continue
+            seen.add(id(call))
+            issues.append(
+                _issue(
+                    row,
+                    path,
+                    call.lineno,
+                    f"{_dotted(call.func)}(...) builds a handler or node that this code {how}",
+                )
+            )
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and builds_bus(node) and id(node) not in seen:
+            seen.add(id(node))
+            issues.append(
+                _issue(
+                    row,
+                    path,
+                    node.lineno,
+                    f"{_dotted(node.func)}(...) builds an event bus connection outside an entry point",
                 )
             )
     return issues
