@@ -411,12 +411,46 @@ def _base_allowlist_text(
     return shown.stdout
 
 
+def _renamed_since(repo_root: Path, base_ref: str) -> dict[str, str]:
+    """Renames git detects from the merge base with ``base_ref`` to the working tree."""
+    merge_base = _git(repo_root, "merge-base", "HEAD", base_ref)
+    if merge_base.returncode != 0:
+        raise ModelOnexError(
+            message=(
+                f"ratchet base ref {base_ref!r} has no merge base with HEAD: "
+                f"{merge_base.stderr.strip()}"
+            ),
+            error_code=EnumCoreErrorCode.OPERATION_FAILED,
+        )
+    diff = _git(
+        repo_root,
+        "diff",
+        "-M",
+        "--name-status",
+        "--diff-filter=R",
+        merge_base.stdout.strip(),
+    )
+    if diff.returncode != 0:
+        raise ModelOnexError(
+            message=f"cannot read renames since {base_ref}: {diff.stderr.strip()}",
+            error_code=EnumCoreErrorCode.OPERATION_FAILED,
+        )
+    renamed: dict[str, str] = {}
+    for line in diff.stdout.splitlines():
+        fields = line.split("\t")
+        if len(fields) == 3 and fields[0].startswith("R"):
+            renamed[fields[1]] = fields[2]
+    return renamed
+
+
 def run_ratchet(repo_root: Path, allowlist_path: Path, base_ref: str) -> int:
     """Refuse an allowlist that gains a path against the merge base; 0 admits, 1 refuses."""
+    base_text = _base_allowlist_text(repo_root, allowlist_path, base_ref)
     report = HandlerImperativeAllowlistRatchet().handle(
         ModelAllowlistRatchetInput(
-            base_text=_base_allowlist_text(repo_root, allowlist_path, base_ref),
+            base_text=base_text,
             head_text=_read_text_if_present(allowlist_path),
+            renamed={} if base_text is None else _renamed_since(repo_root, base_ref),
         )
     )
     if report.bootstrap:
@@ -437,8 +471,11 @@ def run_ratchet(repo_root: Path, allowlist_path: Path, base_ref: str) -> int:
         return 1
     sys.stdout.write(
         f"Allowlist ratchet: {allowlist_path.name} gains no path against the merge "
-        f"base with {base_ref} ({len(report.removed)} removed)\n"
+        f"base with {base_ref} ({len(report.removed)} removed, "
+        f"{len(report.moved)} moved)\n"
     )
+    for path in report.moved:
+        sys.stdout.write(f"  ~ {path} (its file moved here)\n")
     return 0
 
 

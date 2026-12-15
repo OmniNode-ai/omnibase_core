@@ -8,6 +8,11 @@ repository can widen another's. Within one repository the list only ever shrinks
 change that adds a path the merge base does not carry is refused, and a change that
 removes one is admitted. An allowlist file that is absent at the merge base has nothing
 to ratchet against; its first landing is a bootstrap and is admitted, reported as such.
+
+A handler that moves keeps its entry (OMN-27213): an added path is admitted only when
+git shows the file of a removed merge-base entry renamed to it, one removed entry per
+move. A swap of one entry for an unrelated file, or a moved file the merge base never
+allowlisted, is still refused.
 """
 
 from __future__ import annotations
@@ -64,7 +69,35 @@ class HandlerImperativeAllowlistRatchet:
         base = allowlisted_paths(request.base_text)
         base_set = set(base)
         head_set = set(head)
+        added = sorted(head_set - base_set)
+        removed = sorted(base_set - head_set)
+        moved: list[str] = []
+        covered: set[str] = set()
+        for path in added:
+            source = _moved_from(path, removed, covered, request.renamed)
+            if source is not None:
+                covered.add(source)
+                moved.append(path)
         return ModelAllowlistRatchetReport(
-            added=sorted(head_set - base_set),
-            removed=sorted(base_set - head_set),
+            added=[p for p in added if p not in moved],
+            removed=[p for p in removed if p not in covered],
+            moved=moved,
         )
+
+
+def _names(repo_path: str, entry: str) -> bool:
+    """True when a repository path is the allowlist entry, given repo- or source-root relative."""
+    return repo_path == entry or repo_path.endswith("/" + entry)
+
+
+def _moved_from(
+    added: str, removed: list[str], covered: set[str], renamed: dict[str, str]
+) -> str | None:
+    """The removed entry whose file git shows renamed to ``added``, if one is still free."""
+    for old, new in sorted(renamed.items()):
+        if not _names(new, added):
+            continue
+        for entry in removed:
+            if entry not in covered and _names(old, entry):
+                return entry
+    return None

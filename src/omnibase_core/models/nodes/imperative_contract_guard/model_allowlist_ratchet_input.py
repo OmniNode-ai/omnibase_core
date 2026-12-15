@@ -21,3 +21,11 @@ class ModelAllowlistRatchetInput(BaseModel):
     head_text: str | None = Field(
         description="Allowlist text at the head, or None when the file is absent there.",
     )
+    renamed: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Renames git detected between the merge base and the head, old repository "
+            "path to new (OMN-27213). Only a rename of a path the merge base allowlisted "
+            "lets its new path in."
+        ),
+    )

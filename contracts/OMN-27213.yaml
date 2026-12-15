@@ -1,0 +1,44 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-27213
+title: The imperative-contract allowlist ratchet keeps an entry whose handler moved, so a node rename
+  can land
+summary: OMN-27213's clash fix renames omnimarket's node_baseline_capture to node_baseline_probe_capture
+  (omnimarket#7663). Seven of its handlers are on omnimarket's imperative-contract allowlist, and the
+  shrink-only ratchet compared path sets only, so moving those files read as seven new paths and was refused.
+  The ratchet now admits an added path only when git detects the file of a removed merge-base entry renamed
+  to it, one removed entry per move. A swap of one entry for an unrelated file, or a moved file the merge
+  base never allowlisted, is still refused.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn27213-rename-can-land
+    statement: The node rename that fixes the clash can pass omnimarket's imperative-contract allowlist
+      ratchet.
+    acceptance:
+      - id: AC3
+        statement: "AC3 (this repository's part): the allowlist ratchet admits an entry whose file git
+          shows renamed from a removed merge-base entry, and still refuses an unrelated swap, a moved
+          file the base never allowlisted, and one removed entry standing in for two -- falsifier: uv
+          run --frozen pytest tests/unit/validation/test_imperative_contract_ratchet.py fails at the merge
+          base, where a move reads as a new path"
+evidence_requirements:
+  - kind: tests
+    description: The allowlist ratchet admits a moved entry and keeps every refusal.
+    command: uv run --frozen pytest tests/unit/validation/test_imperative_contract_ratchet.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn27213-ac3-ratchet-admits-moved-entries
+    description: A moved allowlisted handler keeps its entry and every refusal holds. The bound tests
+      fail at the merge base, where the ratchet has no renames to read and a move reads as a new path.
+    source: manual
+    binds_ac: [AC3]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/validation/test_imperative_contract_ratchet.py
+          -q --no-cov -k "moved or moves or source_root_relative or swap or never_carried"
+        cwd: ${OMNI_HOME}/omnibase_core

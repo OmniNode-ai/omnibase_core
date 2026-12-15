@@ -23,6 +23,13 @@ class ModelAllowlistRatchetReport(BaseModel):
         default_factory=list,
         description="Paths in the merge-base allowlist that the head no longer carries.",
     )
+    moved: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Head paths admitted because git shows the file of a removed merge-base "
+            "entry renamed to them (OMN-27213); each removed entry covers one move."
+        ),
+    )
     bootstrap: bool = Field(
         default=False,
         description="The allowlist file is absent at the merge base: nothing to ratchet against.",
