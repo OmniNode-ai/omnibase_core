@@ -337,3 +337,32 @@ def test_imperative_contract_ratchet_cli_refuses_a_moved_file_the_allowlist_neve
     code, out = _cli(repo, capsys)
     assert code == 1
     assert "+ src/pkg/d.py" in out
+
+
+def test_imperative_contract_ratchet_refuses_a_rename_from_outside_the_allowlisted_file() -> (
+    None
+):
+    # Review finding: a suffix match let an unlisted file whose path merely ends in a
+    # removed entry stand in for it.
+    report = HandlerImperativeAllowlistRatchet().handle(
+        ModelAllowlistRatchetInput(
+            base_text=_allowlist("pkg/a.py"),
+            head_text=_allowlist("pkg/evil/z.py"),
+            renamed={"tests/pkg/a.py": "src/pkg/evil/z.py"},
+        )
+    )
+    assert report.moved == []
+    assert report.added == ["pkg/evil/z.py"]
+    assert not report.admitted
+
+
+def test_imperative_contract_ratchet_refuses_a_bare_entry_matched_by_suffix() -> None:
+    report = HandlerImperativeAllowlistRatchet().handle(
+        ModelAllowlistRatchetInput(
+            base_text=_allowlist("src/pkg/a.py"),
+            head_text=_allowlist("z.py"),
+            renamed={"src/pkg/a.py": "src/pkg/deep/z.py"},
+        )
+    )
+    assert report.moved == []
+    assert not report.admitted

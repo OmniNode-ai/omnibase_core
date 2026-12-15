@@ -86,8 +86,13 @@ class HandlerImperativeAllowlistRatchet:
 
 
 def _names(repo_path: str, entry: str) -> bool:
-    """True when a repository path is the allowlist entry, given repo- or source-root relative."""
-    return repo_path == entry or repo_path.endswith("/" + entry)
+    """True when a repository path is exactly the allowlist entry.
+
+    An entry is written relative to the repository root or to its ``src`` source
+    root; nothing else matches, so a file elsewhere whose path merely ends in the
+    entry cannot stand in for it.
+    """
+    return repo_path in (entry, f"src/{entry}")
 
 
 def _moved_from(
