@@ -302,6 +302,7 @@ _VALUE_OPTIONS = frozenset(
     {"-r", "--requirement", "-c", "--constraint", "-e", "--editable"}
 )
 _ASSIGNMENT = re.compile(r"\w+=\S*")
+_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
 
 
 def _install_arguments(command: list[str]) -> list[str] | None:
@@ -314,7 +315,11 @@ def _install_arguments(command: list[str]) -> list[str] | None:
         rest = command[2:]
     elif len(command) >= 2 and command[0].endswith("pipx"):
         rest = command[1:]
-    elif len(command) >= 4 and command[1:3] == ["-m", "pip"]:
+    elif (
+        len(command) >= 4
+        and _PYTHON.fullmatch(command[0].split("/")[-1])
+        and command[1:3] == ["-m", "pip"]
+    ):
         rest = command[3:]
     else:
         return None
@@ -649,6 +654,8 @@ def test_a_real_install_of_omninode_onex_counts_as_owner_installed_first(
         "pip uninstall omninode-onex",
         "pip download omninode-onex",
         "pip install omninode-onex-extra",
+        "echo -m pip install omninode-onex",
+        "grep -m pip install omninode-onex",
     ],
 )
 def test_a_line_that_does_not_install_omninode_onex_is_not_owner_installed_first(
