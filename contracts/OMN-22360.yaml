@@ -9,6 +9,7 @@ summary: >-
   bound, a specifier that excludes the newest release, the wrong pin style and a core hook revision past
   the bound. The layer order is contracts/repo_layers.yaml and every bound is contracts/dependency_pin_policy.yaml.
   This pull request also removes core's own declared omnibase-spi edge (the core and spi cycle).
+delivers: [AC9]
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -49,6 +50,9 @@ requirements:
           of 2026-11-03 is fixed by a pull request named in a comment here, and none is recorded in a
           baseline or allowlist -- falsifier: uv run python -m omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check
           run in each consumer clone at its landing-branch head exits 0"
+      - id: AC9
+        statement: "AC9: the pin-chain mover plans the override_tag publish dispatch when a consumer lock
+          is older than the newest tag, else the omnimarket train dispatch"
 evidence_requirements:
   - kind: tests
     description: Every rule fires and passes with the overlays given in memory and from files; overlay
@@ -139,6 +143,8 @@ dod_evidence:
         check_value: uv run pytest tests/unit/validation/dependency_pins/test_pin_dispatch_plan.py -q
           -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC9
   - id: dod-omn22360-ac7-canary-and-own-ci
     description: "core's own CI runs the check through the reusable workflow every consumer calls, the
       workflow runs the validator module, and the check refuses a tree that adds an upward pin with exit
