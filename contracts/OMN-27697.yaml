@@ -39,4 +39,4 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run --frozen pytest tests/ci/test_receipt_gate_pg_tools_source_line_omn27697.py
           -q --no-cov -k "preinstalled_tools_print"
-        cwd: ${OMNI_HOME}/omnibase_core
+        cwd: "."
