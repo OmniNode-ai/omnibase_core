@@ -38,8 +38,9 @@ IMPORT ORDER CONSTRAINTS (Critical — Do Not Break):
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +51,7 @@ _NORMALIZATION_METHODS: frozenset[str] = frozenset(
     {"strip", "lstrip", "rstrip", "lower", "upper", "casefold"}
 )
 _TOPIC_BASE_NAME = "TopicBase"
+_MODEL_BASE_NAME = "BaseModel"
 
 Role = Literal["producer", "consumer"]
 
@@ -106,6 +108,19 @@ class ModelRegistry:
         candidates = self.by_name.get(alias.model_name, ())
         if len(candidates) == 1:
             return candidates[0]
+        return None
+
+
+@dataclass(frozen=True)
+class ModelAliasRecorder(ModelRegistry):
+    """A registry that resolves nothing and records the model names it was asked for."""
+
+    names: set[str] = field(default_factory=set)
+
+    def resolve(
+        self, alias: ModelAlias, current_module_names: frozenset[str]
+    ) -> ModelPydanticSchema | None:
+        self.names.add(alias.model_name)
         return None
 
 
@@ -413,7 +428,7 @@ class ModelPydanticCollector(ast.NodeVisitor):
 
     @staticmethod
     def _is_pydantic_model(node: ast.ClassDef) -> bool:
-        return any(_name_of(base) == "BaseModel" for base in node.bases)
+        return any(_name_of(base) == _MODEL_BASE_NAME for base in node.bases)
 
     @staticmethod
     def _field_names(node: ast.ClassDef) -> tuple[str, ...]:
@@ -457,23 +472,27 @@ def _module_names(root: Path, path: Path) -> frozenset[str]:
     return frozenset(name for name in names if name)
 
 
-def _parse_source_modules(root: Path) -> list[SourceModule]:
-    modules: list[SourceModule] = []
+def _read_sources(root: Path) -> list[tuple[Path, str]]:
+    sources: list[tuple[Path, str]] = []
     for path in sorted(root.rglob("*.py")):
         try:
-            source = path.read_text(encoding="utf-8")
+            sources.append((path, path.read_text(encoding="utf-8")))
         except OSError:
             continue
-        module = parse_source_module(root, path, source)
-        if module is not None:
-            modules.append(module)
-    return modules
+    return sources
+
+
+def _parse_sources(
+    root: Path, sources: Iterable[tuple[Path, str]]
+) -> list[SourceModule]:
+    parsed = (parse_source_module(root, path, text) for path, text in sources)
+    return [module for module in parsed if module is not None]
 
 
 def parse_source_module(root: Path, path: Path, source: str) -> SourceModule | None:
     """Parse already-loaded source text into a :class:`SourceModule`.
 
-    Pure counterpart of the file-reading half of ``_parse_source_modules``:
+    Pure counterpart of the file-reading half of ``scan_source_tree``:
     returns ``None`` when the source cannot be parsed.
     """
     try:
@@ -516,8 +535,38 @@ def scan_source_tree(root: Path) -> list[SymmetryFinding]:
     under *root*, then groups by topic member name. Emits findings for
     divergent normalization chains and statically discoverable Pydantic model
     field sets.
+
+    Only the files that can carry a finding are parsed (OMN-26925): a use is a
+    reference to the name ``TopicBase``, and a model schema matters only when a
+    use passes a model of that name. The verdict is the one
+    ``scan_source_modules`` gives for the whole tree; parsing every file of a
+    14,660-file tree to read 8 of them took 93 s of a commit on a loaded host.
     """
-    return scan_source_modules(_parse_source_modules(root))
+    sources = _read_sources(root)
+    topical = _parse_sources(
+        root, (source for source in sources if _TOPIC_BASE_NAME in source[1])
+    )
+    asked = ModelAliasRecorder(by_name={}, by_qualified_name={})
+    if not any(all(_sides(uses)) for uses in _uses_by_topic(topical, asked).values()):
+        return []
+    registry = _collect_model_registry(
+        _parse_sources(root, _sources_declaring(asked.names, sources))
+    )
+    return _findings(_uses_by_topic(topical, registry))
+
+
+def _sources_declaring(
+    names: set[str], sources: list[tuple[Path, str]]
+) -> list[tuple[Path, str]]:
+    """The sources whose text can declare a Pydantic model with one of ``names``."""
+    if not names:
+        return []
+    declares = re.compile(rf"\bclass\s+(?:{'|'.join(map(re.escape, sorted(names)))})\b")
+    return [
+        (path, text)
+        for path, text in sources
+        if _MODEL_BASE_NAME in text and declares.search(text)
+    ]
 
 
 def scan_source_modules(source_modules: list[SourceModule]) -> list[SymmetryFinding]:
@@ -525,9 +574,14 @@ def scan_source_modules(source_modules: list[SourceModule]) -> list[SymmetryFind
 
     Pure counterpart of :func:`scan_source_tree`: no filesystem access.
     """
-    model_registry = _collect_model_registry(source_modules)
+    registry = _collect_model_registry(source_modules)
+    return _findings(_uses_by_topic(source_modules, registry))
 
-    all_uses: list[TopicUse] = []
+
+def _uses_by_topic(
+    source_modules: Iterable[SourceModule], model_registry: ModelRegistry
+) -> dict[str, list[TopicUse]]:
+    by_topic: dict[str, list[TopicUse]] = {}
     for source_module in source_modules:
         checker = NormalizationSymmetryChecker(
             str(source_module.path),
@@ -535,16 +589,24 @@ def scan_source_modules(source_modules: list[SourceModule]) -> list[SymmetryFind
             model_registry=model_registry,
         )
         checker.visit(source_module.tree)
-        all_uses.extend(checker.topic_uses)
+        for use in checker.topic_uses:
+            by_topic.setdefault(use.topic_name, []).append(use)
+    return by_topic
 
-    by_topic: dict[str, list[TopicUse]] = {}
-    for use in all_uses:
-        by_topic.setdefault(use.topic_name, []).append(use)
 
+def _sides(uses: Iterable[TopicUse]) -> tuple[list[TopicUse], list[TopicUse]]:
+    """The producer-side and the consumer-side uses of one topic."""
+    listed = list(uses)
+    return (
+        [use for use in listed if use.role == "producer"],
+        [use for use in listed if use.role == "consumer"],
+    )
+
+
+def _findings(by_topic: dict[str, list[TopicUse]]) -> list[SymmetryFinding]:
     issues: list[SymmetryFinding] = []
     for topic_name, uses in by_topic.items():
-        producers = [u for u in uses if u.role == "producer"]
-        consumers = [u for u in uses if u.role == "consumer"]
+        producers, consumers = _sides(uses)
         if not producers or not consumers:
             continue
 
