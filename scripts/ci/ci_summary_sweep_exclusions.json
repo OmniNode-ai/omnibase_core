@@ -35,5 +35,5 @@
     "added": "2026-11-25",
     "expires": "2026-12-20"
   },
-  "advisory_apps": []
+  "advisory_apps": ["latchkey-app"]
 }
