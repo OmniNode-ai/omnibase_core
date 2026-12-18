@@ -242,3 +242,52 @@ def test_the_poller_reads_the_filtered_file_and_fails_closed() -> None:
     filtered = script.index("ADVISORY_ROWS_JQ")
     assert filtered < script.index("ci_summary_gate.py --jobs-file")
     assert "ADVISORY_APPS_JQ" in script and "exit 1" in script[:filtered]
+
+
+def _shipped_apps() -> list[str]:
+    path = REPO_ROOT / "scripts/ci/ci_summary_sweep_exclusions.json"
+    done = _apps(json.loads(path.read_text(encoding="utf-8")))
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+@pytest.mark.parametrize("conclusion", ["neutral", "skipped", "failure"])
+def test_the_shipped_overlay_makes_latchkey_app_checks_advisory(
+    conclusion: str,
+) -> None:
+    apps = _shipped_apps()
+    assert "latchkey-app" in apps
+    rows = [_row(f"tag v{n}", conclusion, app="latchkey-app") for n in range(2)]
+    kept, advisory = _split([*_ALL_EXTERNAL_GREEN, *rows], apps)
+    assert len(advisory) == 2
+    code, report = gate.evaluate(_all_good(), external_check_runs=kept, now=NOW)
+    assert code == EXIT_SUCCESS, report
+
+
+def test_the_shipped_overlay_still_fails_a_non_latchkey_external_check() -> None:
+    apps = _shipped_apps()
+    kept, _ = _split(
+        [*_ALL_EXTERNAL_GREEN, _row("tag v1", "failure", app="other-app")], apps
+    )
+    code, report = gate.evaluate(_all_good(), external_check_runs=kept, now=NOW)
+    assert code == EXIT_FAILURE, report
+
+
+def test_the_poller_log_names_the_advisory_rows() -> None:
+    wf = yaml.safe_load((REPO_ROOT / ".github/workflows/ci.yml").read_text())
+    script = next(
+        s["run"]
+        for j in wf["jobs"].values()
+        for s in j.get("steps", [])
+        if str(s.get("name", "")).startswith("Poll run jobs and compute")
+    )
+    assert "advisory App check, reported and not judged" in script
+
+
+def test_no_workflow_file_carries_the_app_identity() -> None:
+    hits = [
+        p.name
+        for p in (REPO_ROOT / ".github/workflows").glob("*.y*ml")
+        if "latchkey" in p.read_text(encoding="utf-8").lower()
+    ]
+    assert hits == []

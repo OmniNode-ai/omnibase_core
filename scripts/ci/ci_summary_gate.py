@@ -417,12 +417,9 @@ class SweepExclusion:
 
 SWEEP_EXCLUSION_MAX_DAYS: int = 90
 
-# The registry is data, in ci_summary_sweep_exclusions.json beside this file
-# (stdlib json: the poller runs with no third-party packages). Each entry names
-# its reason, ticket, added date and expiry; the measurements behind them are in
-# contracts/OMN-17427.yaml. Expiry re-arms the sweep. The one reserved key,
-# ``advisory_apps`` (OMN-27799), is a list of App slugs, not a check name: the
-# poller step in ci.yml drops the rows of a listed App before this gate reads them.
+# The registry is data, in ci_summary_sweep_exclusions.json beside this file (stdlib
+# json: no third-party packages); entries carry reason, ticket, added date and expiry.
+# The key ``advisory_apps`` (OMN-27799) lists App slugs: ci.yml drops their rows first.
 SWEEP_EXCLUSIONS_FILE = Path(__file__).with_name("ci_summary_sweep_exclusions.json")
 
 
