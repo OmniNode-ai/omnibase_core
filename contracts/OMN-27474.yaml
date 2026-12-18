@@ -1,0 +1,48 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-27474
+title: The delegation wire carries a cloud run's run facts and the charge its provider reported
+summary: The cloud dashboard's runs table stores run time, queue wait, serving backend, host and requested
+  model for a local run, but ModelDelegationResult forbids extra keys, so a cloud terminal could not name
+  them. OpenRouter states each call's charge as usage.cost, but ModelInferenceResponseData had no field
+  for it, so a paid cloud run was re-priced from tokens and read as unknown spend. Both models gain optional
+  fields, left out of the dump when absent, so every existing producer's bytes are unchanged.
+is_seam_ticket: false
+interface_change: true
+interfaces_touched:
+  - omnibase_core.models.delegation.wire.ModelDelegationResult
+  - omnibase_core.models.delegation.wire.model_orchestrator_intents.ModelInferenceResponseData
+delivers:
+  - AC29
+requirements:
+  - id: req-omn27474-r6-wire-run-facts-and-reported-charge
+    statement: The delegation wire can carry a cloud run's run facts and its provider-reported charge.
+    acceptance:
+      - id: AC29
+        statement: "AC29 (core part of G1 and G2): ModelDelegationResult accepts execution_duration_ms
+          and queue_wait_ms (non-negative), backend_id, host and requested_model, and ModelInferenceResponseData
+          accepts provider_reported_cost_usd (a non-negative Decimal, exact); each is optional and absent
+          from the dump when unset, so an older producer parses and serialises unchanged -- falsifier:
+          tests/unit/models/delegation/wire/test_omn27474_run_facts_and_reported_charge.py, 6 of 9 red
+          at the merge base"
+evidence_requirements:
+  - kind: tests
+    description: The wire model test for the new optional fields, their bounds and their absence from
+      older dumps.
+    command: uv run --frozen pytest tests/unit/models/delegation/wire/test_omn27474_run_facts_and_reported_charge.py
+      -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27474-ac29-wire-run-facts-and-reported-charge
+    description: The two wire models accept the new optional fields with their bounds and leave them out
+      of an older producer's dump; the test fails at the merge base, where both models refuse the keys.
+    source: manual
+    binds_ac: [AC29]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/models/delegation/wire/test_omn27474_run_facts_and_reported_charge.py
+          -q --no-cov
+        cwd: .

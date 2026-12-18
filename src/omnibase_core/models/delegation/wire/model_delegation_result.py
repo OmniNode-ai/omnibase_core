@@ -49,6 +49,10 @@ ProviderGenerationId = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1)
 ]
 
+# OMN-27474 r6: the name routing gave the backend that served a run (e.g. a BYOK backend ref), not a
+# UUID; a blank name would read as a known backend, so it is refused rather than carried.
+BackendRef = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
 
 class ModelDelegationResult(BaseModel):
     """Delegation outcome: content, quality status, model info, and metrics."""
@@ -243,6 +247,35 @@ class ModelDelegationResult(BaseModel):
             "when no quality gate ran, or when the producer predates this "
             "field."
         ),
+    )
+    # OMN-27474 r6: the run facts a cloud terminal names so the runs table shows them as a local run's row does.
+    # Each is optional and left out of the dump when absent, so an older producer's bytes are unchanged.
+    execution_duration_ms: int | None = Field(
+        default=None,
+        ge=0,
+        exclude_if=lambda value: value is None,
+        description="Measured run duration in milliseconds; absent when the producer did not time the run.",
+    )
+    queue_wait_ms: int | None = Field(
+        default=None,
+        ge=0,
+        exclude_if=lambda value: value is None,
+        description="Measured wait before the run started, in milliseconds; 0 is a measured wait.",
+    )
+    backend_id: BackendRef | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Backend that served the accepted (or last) attempt, as routing named it.",
+    )
+    host: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Host of the endpoint that served the accepted (or last) attempt.",
+    )
+    requested_model: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Model the caller asked for, which can differ from model_used.",
     )
     latency_ms: int = Field(
         ..., ge=0, description="End-to-end latency in milliseconds."
