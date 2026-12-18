@@ -1,0 +1,42 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-27697
+title: The evidence check names the source of its PostgreSQL 16 tools when the runner image has them
+summary: The receipt-gate dod-verify step that provides the PostgreSQL 16 server tools printed nothing
+  when the tools were already on the runner, so a step log could not show where they came from. The step
+  now prints one source line on that path, with the image version when the lock is readable, and keeps
+  the sudo and rootless branches and the final initdb version check unchanged.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC2
+requirements:
+  - id: req-omn27697-pg-tools-source
+    statement: The pg_tools step log names its tools source when the runner image provides them.
+    acceptance:
+      - id: AC2
+        statement: "AC2: the pg_tools step log on a lab runner names its tools source (the runner image
+          or a declared cache) and shows no PGDG download -- falsifier: the step log of one run after
+          the change, grep for the tools path and for the PGDG host"
+evidence_requirements:
+  - kind: tests
+    description: Hosted CI test that runs the step's own script against a fake tools directory and requires
+      the source line.
+    command: uv run --frozen pytest tests/ci/test_receipt_gate_pg_tools_source_line_omn27697.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27697-pg-tools-source-line
+    description: The step's script, run with the PostgreSQL 16 tools already present, prints the source
+      line with the image version; the test fails at the merge base, whose step prints nothing on that
+      path.
+    source: manual
+    binds_ac: [AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_receipt_gate_pg_tools_source_line_omn27697.py
+          -q --no-cov -k "preinstalled_tools_print"
+        cwd: "."
