@@ -4975,6 +4975,28 @@ jobs:
             | [$j[] | select(.conclusion == null) | .name] as $waiting
             | if $last != null and ($waiting | length) > 0 and ($now - $last) >= $stall
               then $waiting | unique | .[] else empty end
+          # OMN-27799: a check-run an advisory GitHub App writes is reported and
+          # never judged, whatever its conclusion or name. The match is the App's
+          # identity (app.slug on the check-runs row), never a check name. The slug
+          # list is the `advisory_apps` key of scripts/ci/ci_summary_sweep_exclusions.json,
+          # read here and nowhere else; it is empty until the trial partner's App
+          # slug is confirmed from a check-run on this repository. The registry
+          # is refused (the step fails closed) when `advisory_apps` is not a list
+          # of non-blank strings or names `github-actions`, which would make this
+          # repository's own jobs advisory.
+          ADVISORY_APPS_JQ: |
+            def norm: ascii_downcase | gsub("^\\s+|\\s+$"; "");
+            (.advisory_apps // []) as $a
+            | if ($a | type) == "array" and ($a | all(type == "string" and (norm | length) > 0))
+                 and ($a | map(norm) | any(. == "github-actions") | not)
+              then $a | map(norm) else error("advisory_apps is malformed") end
+          # The rows of the check-runs read that a listed App wrote ($listed true)
+          # or that every other writer wrote ($listed false), judged before the
+          # latest-wins collapse so a listed App cannot hide a same-named row.
+          ADVISORY_ROWS_JQ: |
+            def slug: (.app.slug? // "") | if type == "string" then ascii_downcase | gsub("^\\s+|\\s+$"; "") else "" end;
+            def listed: slug as $s | $adv | any(. == $s);
+            [.[] | select(listed == $listed)]
         run: |
           # GitHub invokes this step as `bash -e {0}`; disable errexit because the
           # gate script's non-zero exit codes are handled explicitly below
@@ -4996,6 +5018,12 @@ jobs:
             fi
             timeout "${request_timeout}s" gh "$@"
           }
+          # OMN-27799: read the advisory App slugs once; an unreadable or malformed
+          # registry fails closed rather than admitting nothing silently.
+          if ! advisory_apps=$(jq -c "${ADVISORY_APPS_JQ}" scripts/ci/ci_summary_sweep_exclusions.json); then
+            echo "::error::CI Summary = FAILURE (fail-closed, OMN-27799): advisory_apps in scripts/ci/ci_summary_sweep_exclusions.json is unreadable or malformed"
+            exit 1
+          fi
           sleep_before_deadline() {
             local remaining sleep_seconds
             remaining=$(( deadline - $(date +%s) ))
@@ -5058,6 +5086,22 @@ jobs:
             if [ "$(date +%s)" -ge "${deadline}" ]; then
               echo "::error::CI Summary poll deadline (${DEADLINE_MINUTES}m) reached during GitHub API fetches — failing closed"
               exit 1
+            fi
+            # OMN-27799: report the rows a listed App wrote, then leave them out of
+            # the file the gate and the generic validator read. A jq failure fails closed.
+            if ! jq --argjson adv "${advisory_apps}" --argjson listed true "${ADVISORY_ROWS_JQ}" external_check_runs.json \
+                > advisory_rows.json \
+              || ! jq --argjson adv "${advisory_apps}" --argjson listed false "${ADVISORY_ROWS_JQ}" external_check_runs.json \
+                > external_check_runs.kept.json \
+              || ! mv external_check_runs.kept.json external_check_runs.json; then
+              echo "::error::CI Summary = FAILURE (fail-closed, OMN-27799): the advisory App filter could not read the check-runs"
+              exit 1
+            fi
+            jq -r '.[] | "advisory App check, reported and not judged: \(.name) (\(.conclusion // .status), app \(.app.slug))"' advisory_rows.json \
+              | sort > advisory_now.txt
+            if ! cmp -s advisory_now.txt advisory_seen.txt; then
+              while IFS= read -r line; do echo "::notice::${line}"; done < advisory_now.txt
+              cp advisory_now.txt advisory_seen.txt
             fi
             python3 scripts/ci/ci_summary_gate.py --jobs-file jobs.json --run-attempt "${RUN_ATTEMPT}" --external-check-runs-file external_check_runs.json --workflow-runs-file workflow_runs.json --event-name "${EVENT_NAME}"
             rc=$?
