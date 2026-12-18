@@ -1,0 +1,47 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-27799
+title: CI Summary treats every check a listed GitHub App writes as advisory
+summary: A trial partner's GitHub App writes check-runs on this repository (a skipped run, neutral results
+  and per-tag names) that the required CI Summary sweep would judge by name. The poller step now reads
+  the advisory_apps key of scripts/ci/ci_summary_sweep_exclusions.json, reports every check-run whose
+  app.slug is listed and leaves it out of the rows the gate judges, whatever its conclusion or name. The
+  list is data and is empty until the App slug is confirmed from a check-run on this repository. An unlisted
+  App, an own failing check and a failing job of the run still fail the gate.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+requirements:
+  - id: req-omn27799-advisory-apps
+    statement: A check-run written by a listed GitHub App never makes CI Summary fail; the same check-run
+      from an unlisted App does.
+    acceptance:
+      - id: AC1
+        statement: "AC1: with an App slug listed in advisory_apps, a failing, neutral, skipped or cancelled
+          check-run it wrote leaves CI Summary green and shows as reported, and the same check-run from
+          an unlisted App turns it red -- falsifier: run the poller step's jq programs over a fixture
+          check-runs response, then ci_summary_gate.evaluate over the kept rows"
+evidence_requirements:
+  - kind: tests
+    description: Unit test that runs the poller step's own jq programs over fixture check-runs responses
+      and gives the kept rows to the gate.
+    command: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_advisory_apps_omn27799.py -q
+      --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27799-advisory-apps
+    description: The fixture check-runs response with a failing check from a listed App passes, the same
+      check from an unlisted App fails, and an own failing check fails; the test errors at the merge base,
+      whose poller step has no advisory App filter.
+    source: manual
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_advisory_apps_omn27799.py
+          -q --no-cov -k "unlisted_app_fails or listed_apps_check_never_fails"
+        cwd: "."

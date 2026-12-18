@@ -420,14 +420,16 @@ SWEEP_EXCLUSION_MAX_DAYS: int = 90
 # The registry is data, in ci_summary_sweep_exclusions.json beside this file
 # (stdlib json: the poller runs with no third-party packages). Each entry names
 # its reason, ticket, added date and expiry; the measurements behind them are in
-# contracts/OMN-17427.yaml. Expiry re-arms the sweep.
+# contracts/OMN-17427.yaml. Expiry re-arms the sweep. The one reserved key,
+# ``advisory_apps`` (OMN-27799), is a list of App slugs, not a check name: the
+# poller step in ci.yml drops the rows of a listed App before this gate reads them.
 SWEEP_EXCLUSIONS_FILE = Path(__file__).with_name("ci_summary_sweep_exclusions.json")
 
 
 def load_sweep_exclusions(path: Path) -> dict[str, SweepExclusion]:
     """Read the exclusion registry; a malformed file raises and fails the gate."""
     raw = json.loads(path.read_text(encoding="utf-8"))
-    return {name: SweepExclusion(**fields) for name, fields in raw.items()}
+    return {n: SweepExclusion(**f) for n, f in raw.items() if n != "advisory_apps"}
 
 
 EXTERNAL_SWEEP_EXCLUSIONS: dict[str, SweepExclusion] = load_sweep_exclusions(
