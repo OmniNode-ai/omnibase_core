@@ -1,0 +1,58 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-27799
+title: CI Summary treats every check the Latchkey GitHub App writes as advisory, matched by the App's
+  identity
+summary: The Latchkey GitHub App writes check-runs on this repository (one skips on every run, its failures
+  report neutral, its names change with each tag) that the required CI Summary sweep would judge by name.
+  The poller step reads the advisory_apps key of scripts/ci/ci_summary_sweep_exclusions.json, reports
+  every check-run whose app.slug is listed and leaves it out of the rows the gate judges, whatever its
+  conclusion or name. The App slug lives only in that overlay; no workflow file carries it. An unlisted
+  App, an own failing check and a failing job of the run still fail the gate.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+  - AC2
+  - AC3
+requirements:
+  - id: req-omn27799-advisory-apps
+    statement: A check-run written by the listed Latchkey App never makes CI Summary fail and is named
+      as advisory in the log; the same check-run from an unlisted App or a failing job does.
+    acceptance:
+      - id: AC1
+        statement: "AC1: on omnibase_core, a check run whose app slug is latchkey-app is never counted
+          as a failure by CI Summary, whatever its name or conclusion, and the CI Summary log names it
+          as advisory -- falsifier: a CI Summary test with a recorded check-runs page holding a neutral
+          and a skipped latchkey-app check reads green"
+      - id: AC2
+        statement: "AC2: a failing check from any other app or a GitHub Actions job still fails CI Summary
+          -- falsifier: the same test with a failing non-Latchkey external check reads red"
+      - id: AC3
+        statement: "AC3: the App identity lives in the CI Summary exclusion overlay, not as a literal
+          in the workflow -- falsifier: grep latchkey in the omnibase_core workflow files returns only
+          the overlay read"
+evidence_requirements:
+  - kind: tests
+    description: Unit test that runs the poller step's own jq programs over fixture check-runs responses
+      and gives the kept rows to the gate, with the shipped overlay and with a fixture overlay.
+    command: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_advisory_apps_omn27799.py -q
+      --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27799-latchkey-advisory
+    description: With the shipped overlay, neutral, skipped and failing latchkey-app check-runs leave
+      CI Summary green and are named as advisory; a failing check from another app, an own failing check
+      and a failing job still fail; no workflow file carries the slug. The tests error at the merge base,
+      whose poller step has no advisory App filter.
+    source: manual
+    binds_ac: [AC1, AC2, AC3]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_advisory_apps_omn27799.py
+          -q --no-cov -k "shipped_overlay or poller_log or no_workflow_file or unlisted_app_fails"
+        cwd: "."
