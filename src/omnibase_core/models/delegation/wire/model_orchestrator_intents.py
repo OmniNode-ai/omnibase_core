@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Literal, Self
 from uuid import UUID
 
@@ -341,6 +342,14 @@ class ModelInferenceResponseData(BaseModel):
         default=0, ge=0, description="Completion token count."
     )
     total_tokens: int = Field(default=0, ge=0, description="Total token count.")
+    # OMN-27474 r6: the charge the provider itself stated for this call (OpenRouter usage.cost, USD). It is the
+    # measured price of a paid call; absent means the provider stated none, never a $0 call.
+    provider_reported_cost_usd: Decimal | None = Field(
+        default=None,
+        ge=0,
+        exclude_if=lambda value: value is None,
+        description="Provider-stated charge for this call in USD; absent when the provider stated none.",
+    )
     error_message: str = Field(
         default="",
         description="Failure reason when inference could not produce content.",
