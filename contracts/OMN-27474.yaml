@@ -10,8 +10,8 @@ summary: The cloud dashboard's runs table stores run time, queue wait, serving b
 is_seam_ticket: false
 interface_change: true
 interfaces_touched:
-  - omnibase_core.models.delegation.wire.ModelDelegationResult
-  - omnibase_core.models.delegation.wire.model_orchestrator_intents.ModelInferenceResponseData
+  - events
+  - public_api
 delivers:
   - AC26
   - AC27
@@ -40,7 +40,7 @@ emergency_bypass:
   justification: ''
   follow_up_ticket_id: ''
 dod_evidence:
-  - id: dod-omn27474-ac26-ac27-wire-run-facts-and-reported-charge
+  - id: dod-omn27474-ac26-ac27-wire-run-facts-and-charge
     description: The two wire models accept the new optional fields with their bounds and leave them out
       of an older producer's dump; the test fails at the merge base, where both models refuse the keys.
     source: manual
