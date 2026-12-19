@@ -1,0 +1,59 @@
+---
+schema_version: 1.0.0
+ticket_id: OMN-27771
+title: "Resolve generic node types consistently in both Core I/O checkers"
+summary: "The validation checker and the compute resolver of the no-I/O-outside-effects rule resolve COMPUTE_GENERIC,
+  EFFECT_GENERIC, REDUCER_GENERIC and ORCHESTRATOR_GENERIC through the declared node-kind mapping, like
+  their short forms. An unknown kind or a conflict between node_type and descriptor.node_archetype resolves
+  to no archetype, so pure code never gets an effect exemption."
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+  - AC2
+requirements:
+  - id: req-omn27771-generic-kinds
+    statement: "Both Core paths resolve the four generic kinds like their short forms, and unknown kinds
+      or conflicts give no effect exemption."
+    acceptance:
+      - id: AC1
+        statement: "AC1: both Core paths resolve the four generic kinds the same way as their short forms,
+          using the declared enum semantics, and the default policy permits network use only in effect
+          nodes"
+      - id: AC2
+        statement: "AC2: unknown kinds and conflicts cannot give pure code an effect exemption and the
+          existing rule configuration and descriptor-only tests pass"
+evidence_requirements:
+  - kind: tests
+    description: "Generic kinds, conflicts and unknown kinds in the checker and the compute resolver."
+    command: "uv run pytest tests/unit/validation/test_checker_no_io_outside_effects.py -q --no-cov -o
+      addopts='' -n 0"
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27771-ac1-generic-kinds
+    description: "each generic kind is judged like its short form in the checker and in the compute resolver"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_no_io_outside_effects.py -q --no-cov
+          -o addopts='' -n 0 -k generic"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn27771-ac2-conflicts-and-unknown
+    description: "the whole checker test file passes, including the conflicting generic compute fixture
+      that still reports the import"
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_no_io_outside_effects.py -q --no-cov
+          -o addopts='' -n 0"
+        cwd: ${OMNI_HOME}/omnibase_core

@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from functools import cache
 from pathlib import Path
 
 import yaml
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.enums.enum_node_type import EnumNodeType
 from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.common.model_validation_issue import ModelValidationIssue
 from omnibase_core.models.contracts.subcontracts.model_validator_rule import (
@@ -198,16 +199,53 @@ def _issue(
     )
 
 
+def normalize_declared_archetype(value: str) -> str:
+    """Lower-cased archetype word for one declaration.
+
+    A generic node type (``COMPUTE_GENERIC`` ...) resolves through the declared
+    :meth:`EnumNodeType.get_node_kind` mapping to the same word as its short form;
+    any other string is returned lower-cased, unchanged.
+    """
+    word = value.strip().lower()
+    if word.endswith("_generic"):
+        try:
+            node_type = EnumNodeType(word.upper())
+        except ValueError:
+            return word
+        return EnumNodeType.get_node_kind(node_type).value.lower()
+    return word
+
+
+def resolve_declared_archetype(
+    declared: Sequence[object], known: set[str]
+) -> str | None:
+    """The one archetype every present declaration agrees on, else None.
+
+    Fail closed: an unknown value, a non-string value or two declarations that
+    name different archetypes resolve to None, so no pure package can borrow an
+    effect exemption from a conflicting or unrecognised field.
+    """
+    resolved: set[str] = set()
+    for value in declared:
+        if value is None:
+            continue
+        word = normalize_declared_archetype(value) if isinstance(value, str) else None
+        if word is None or word not in known:
+            return None
+        resolved.add(word)
+    return next(iter(resolved)) if len(resolved) == 1 else None
+
+
 def _archetype(data: object, scope: ModelValidatorRule) -> str | None:
-    """The first declared archetype that the scope row recognises, else None."""
+    """The archetype every declared field agrees on, else None."""
     known = {a.lower() for a in rule_strings(scope, "known_archetypes")}
+    declared: list[object] = []
     for field in rule_strings(scope, "archetype_fields"):
         value: object = data
         for part in field.split("."):
             value = value.get(part) if isinstance(value, dict) else None
-        if isinstance(value, str) and value.strip().lower() in known:
-            return value.strip().lower()
-    return None
+        declared.append(value)
+    return resolve_declared_archetype(declared, known)
 
 
 def _dotted(node: ast.expr) -> str | None:
@@ -420,6 +458,8 @@ def _judge_module(
 
 
 __all__ = [
+    "normalize_declared_archetype",
+    "resolve_declared_archetype",
     "RULE_CONTRACT_UNPARSEABLE",
     "RULE_MODULE_UNPARSEABLE",
     "RULE_SCOPE",
