@@ -242,7 +242,6 @@ def _run_publish_script(
             "UV_STUB_FAIL_TIMES": str(fail_times),
             "UV_STUB_FAIL_MESSAGE": fail_message,
             "SLEEP_STUB_LOG": str(sleep_log),
-            "UV_PUBLISH_TOKEN": "pypi-test-token",
         }
     )
 
@@ -1178,3 +1177,32 @@ def test_no_release_step_calls_uv_before_setup_uv_installs_it() -> None:
 def test_tag_validation_runs_after_setup_uv_and_before_the_build() -> None:
     assert _step_index(_VALIDATE_TAG_STEP) > _setup_uv_index()
     assert _step_index(_VALIDATE_TAG_STEP) < _step_index("Build wheel + sdist")
+
+
+# --------------------------------------------------------------------------
+# OMN-27884 -- PyPI trusted publishing, no token
+# --------------------------------------------------------------------------
+def test_release_job_requests_an_oidc_id_token() -> None:
+    """Trusted publishing authorizes the upload with the job's OIDC token."""
+    permissions = _as_mapping(_release_job()["permissions"], "release permissions")
+    assert permissions.get("id-token") == "write"
+
+
+def test_publish_requires_trusted_publishing_and_passes_no_token(
+    tmp_path: Path,
+) -> None:
+    """Every uv invocation demands trusted publishing and carries no --token."""
+    run = _run_publish_script(tmp_path, fail_times=0)
+
+    assert run.returncode == 0, run.stderr
+    assert run.uv_invocations, "publish step never invoked uv"
+    for invocation in run.uv_invocations:
+        assert "--trusted-publishing always" in invocation, invocation
+        assert "--token" not in invocation, invocation
+
+
+def test_release_workflow_reads_no_pypi_token_secret() -> None:
+    """The org-wide PyPI token is no longer read by the release workflow."""
+    text = WORKFLOW_PATH.read_text()
+    assert "PYPI_TOKEN" not in text
+    assert "UV_PUBLISH_TOKEN" not in text
