@@ -1871,6 +1871,119 @@ class TestExternalDefaultDenySweep:
             == EXIT_FAILURE
         )
 
+    @staticmethod
+    def _own_run_case(own_status: str) -> tuple[list[dict], list[dict], list[dict]]:
+        """Cancelled row of run 7; run 8 is the polling CI Summary's own run."""
+
+        row = {
+            **_check_run(
+                "Unregistered Gate",
+                "cancelled",
+                completed_at="2026-10-16T12:00:00Z",
+                head_sha=_HEAD_A,
+            ),
+            "details_url": "https://github.com/OmniNode-ai/omnibase_core/actions/runs/7/job/9",
+        }
+        runs = [
+            {
+                "id": run_id,
+                "workflow_id": 42,
+                "event": "pull_request",
+                "head_sha": _HEAD_A,
+                "status": status,
+            }
+            for run_id, status in [(7, "completed"), (8, own_status)]
+        ]
+        jobs = [{**j, "run_id": 8} for j in _all_good()]
+        return jobs, [row], runs
+
+    def test_own_run_is_never_the_replacement_in_flight(self) -> None:
+        jobs, rows, runs = self._own_run_case("in_progress")
+        code, report = evaluate(
+            jobs,
+            external_check_runs=rows,
+            external_contexts=("Unregistered Gate",),
+            workflow_runs=runs,
+            now=self.NOW,
+        )
+        assert code == EXIT_FAILURE, report
+
+    def test_own_run_does_not_hide_a_real_newer_run(self) -> None:
+        jobs, rows, runs = self._own_run_case("in_progress")
+        runs.append({**runs[1], "id": 9})
+        code, report = evaluate(
+            jobs,
+            external_check_runs=rows,
+            external_contexts=("Unregistered Gate",),
+            workflow_runs=runs,
+            now=self.NOW,
+        )
+        assert code == EXIT_PENDING, report
+
+    @staticmethod
+    def _template_case(
+        sibling_status: str, sibling_conclusion: str | None, *, real_name: bool = False
+    ) -> tuple[list[dict], list[dict], list[dict]]:
+        name = (
+            "Tests (Split 1/2)" if real_name else "Tests (Split ${{ matrix.split }}/2)"
+        )
+        cancelled = {
+            **_check_run(
+                name,
+                "cancelled",
+                completed_at="2026-10-16T12:00:00Z",
+                head_sha=_HEAD_A,
+            ),
+            "details_url": "https://github.com/OmniNode-ai/omnibase_core/actions/runs/7/job/9",
+        }
+        expanded = {
+            **_check_run(
+                "Tests (Split 1/2)",
+                sibling_conclusion,
+                status=sibling_status,
+                started_at="2026-10-16T12:30:00Z",
+                completed_at="2026-10-16T12:31:00Z",
+                head_sha=_HEAD_A,
+            ),
+            "details_url": "https://github.com/OmniNode-ai/omnibase_core/actions/runs/8/job/10",
+        }
+        runs = [
+            {
+                "id": run_id,
+                "workflow_id": 42,
+                "event": "pull_request",
+                "head_sha": _HEAD_A,
+                "status": "completed",
+            }
+            for run_id in (7, 8)
+        ]
+        rows = [*_ALL_EXTERNAL_GREEN, cancelled]
+        if not real_name:
+            rows.append(expanded)
+        return _all_good(), rows, runs
+
+    def _template_code(
+        self, status: str, conclusion: str | None, *, real_name: bool = False
+    ) -> int:
+        jobs, rows, runs = self._template_case(status, conclusion, real_name=real_name)
+        return evaluate(
+            jobs, external_check_runs=rows, workflow_runs=runs, now=self.NOW
+        )[0]
+
+    def test_unexpanded_template_replaced_when_expanded_jobs_passed(self) -> None:
+        assert self._template_code("completed", "success") == EXIT_SUCCESS
+
+    def test_unexpanded_template_held_while_expanded_jobs_run(self) -> None:
+        assert self._template_code("in_progress", None) == EXIT_PENDING
+
+    def test_unexpanded_template_fails_when_expanded_jobs_failed(self) -> None:
+        assert self._template_code("completed", "failure") == EXIT_FAILURE
+
+    def test_cancelled_real_name_without_replacement_still_fails(self) -> None:
+        assert (
+            self._template_code("completed", "success", real_name=True) == EXIT_FAILURE
+        )
+
     def test_failure_takes_precedence_over_pending(self) -> None:
         rows = [
             *_ALL_EXTERNAL_GREEN,

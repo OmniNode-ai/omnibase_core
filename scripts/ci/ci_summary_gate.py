@@ -504,12 +504,8 @@ def _row_status(raw: dict[str, object]) -> str:
     status = str(raw.get("status") or "")
     conclusion = raw.get("conclusion")
     completed_at = raw.get("completed_at")
-    if (
-        status != "completed"
-        and isinstance(conclusion, str)
-        and conclusion
-        and isinstance(completed_at, str)
-        and completed_at
+    if status != "completed" and all(
+        isinstance(v, str) and v for v in (conclusion, completed_at)
     ):
         return "completed"
     return status
@@ -816,8 +812,15 @@ def _suite_rerun_in_flight(
 ) -> bool:
     """True when ``state``'s own check suite has a newer row still running.
 
-    OMN-20427 (omnibase_core#1873): a whole-run rerun leaves the latest row of a
-    context that waits on ``needs:`` at the previous attempt for a few seconds.
+    OMN-20427, measured on omnibase_core#1873. A whole-run rerun of the
+    producer workflow and of ``CI Summary`` started in the same second
+    (23:46:43Z). The producer's first new row (``occ-preflight / eligibility``)
+    was ``in_progress`` from 23:46:47Z, but the re-run of ``DB ownership CI
+    twin (B1)`` waits on it via ``needs:``, so for those seconds the latest
+    ``DB ownership`` row on the head was still the attempt-1 ``skipped`` row
+    from 23:06:32Z -- 40 minutes old, outside every window above. ``CI
+    Summary`` recorded FAILURE at 23:47:03Z; the replacement row concluded
+    ``success`` at 23:47:53Z.
 
     A row whose check suite has a sibling that STARTED AFTER this row completed
     and has NOT completed is a statement about the previous attempt of a run
@@ -853,8 +856,15 @@ def _producer_rerun_in_flight(
 ) -> bool:
     """True when ``state``'s producer workflow has a newer run not yet completed.
 
-    OMN-20522 (omnibase_core#1881, #1869): a ``cancelled`` row is the previous run's
-    answer while its replacement run is executing but has not written its own row.
+    OMN-20522, measured twice on omnibase_core: #1881 (head ``4ba4fdba``) and
+    #1869 (head ``f7402aa6``). A ``cancelled`` row is the previous run's answer;
+    its replacement is already executing but its own row for this context does
+    not exist yet, because the producer's job ``needs:`` an upstream job. On
+    #1881 the replacement lived in a DIFFERENT check suite from the stale row
+    (so :func:`_suite_rerun_in_flight` cannot see it) and the stale row was 604 s
+    old against a 600 s window; ``CI Summary`` recorded FAILURE 43 s before the
+    replacement's row concluded ``success``. On #1869 the replacement was a
+    later ATTEMPT of the same run.
 
     The check-runs payload carries no workflow identity, only ``details_url``
     (``.../actions/runs/<run_id>/job/<job_id>``). ``workflow_runs`` is the
@@ -950,6 +960,45 @@ def _check_suite_id(raw: dict[str, object]) -> int | None:
         return None
 
 
+def _template_row_replaced(
+    check_runs: list[dict[str, object]],
+    name: str,
+    state: JobState,
+    workflow_runs: list[dict[str, object]] | None,
+) -> bool | None:
+    """OMN-27895: judge a cancelled row whose name holds an unexpanded matrix template.
+
+    A run cancelled before its matrix expanded leaves ``Tests (Split ${{ matrix.split }})``;
+    the expanded jobs of the same workflow on the same head hold the answer. ``True``:
+    all of them succeeded (replaced). ``None``: one is still running (held). ``False``:
+    one concluded otherwise, or none exists, or the row is not such a row.
+    """
+
+    target = _find_check_run(check_runs, name, state)
+    if state.conclusion != "cancelled" or "${{" not in name or target is None:
+        return False
+    flow = {str(r.get("id")): r.get("workflow_id") for r in workflow_runs or []}
+    prefix = name.split("${{", 1)[0].strip()
+    wf = {
+        id(raw): flow.get(m.group(1))
+        for raw in check_runs
+        if (m := _DETAILS_URL_RUN_ID.search(str(raw.get("details_url") or "")))
+    }
+    rows = [
+        raw
+        for raw in check_runs
+        if wf.get(id(raw)) is not None
+        and wf[id(raw)] == wf.get(id(target))
+        and "${{" not in str(raw.get("name"))
+        and str(raw.get("name")).startswith(prefix)
+        and raw.get("head_sha") == target.get("head_sha")
+    ]
+    states = _external_check_states(rows).values()
+    if any(s.status != "completed" for s in states):
+        return None
+    return bool(states) and all(s.conclusion == "success" for s in states)
+
+
 def provisional_external_verdicts(
     check_runs: list[dict[str, object]],
     *,
@@ -964,19 +1013,11 @@ def provisional_external_verdicts(
     "pending because nothing has started".
     """
 
-    latest = _external_check_states(check_runs)
-    return sorted(
-        name
-        for name in expected
-        if (st := latest.get(name)) is not None
-        and st.status == "completed"
-        and st.conclusion != "success"
-        and (
-            verdict_is_provisional(st, now)
-            or _suite_rerun_in_flight(check_runs, name, st)
-            or _producer_rerun_in_flight(check_runs, name, st, workflow_runs)
-        )
+    _failures, pending = evaluate_external(
+        check_runs, expected=expected, now=now, workflow_runs=workflow_runs
     )
+    latest = _external_check_states(check_runs)
+    return [n for n in pending if (st := latest.get(n)) and st.status == "completed"]
 
 
 def evaluate_external(
@@ -1194,9 +1235,8 @@ def _sweep_failure_reason(name: str, state: JobState, now: datetime | None) -> s
     """
 
     if state.conclusion != "cancelled":
-        if state.status != "completed":
-            return f"{name} ({state.conclusion} while status is {state.status})"
-        return f"{name} ({state.conclusion})"
+        live = f" while status is {state.status}" if state.status != "completed" else ""
+        return f"{name} ({state.conclusion}{live})"
     completed = _parse_timestamp(state.completed_at)
     if completed is None or now is None:
         return (
@@ -1222,6 +1262,7 @@ def evaluate_external_sweep(
     now: datetime | None,
     own_run_ids: frozenset[int] = frozenset(),
     workflow_runs: list[dict[str, object]] | None = None,
+    self_run_ids: frozenset[int] = frozenset(),
 ) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
     """Return failures, running, judged, excluded and provisional layer-5 names.
 
@@ -1233,6 +1274,8 @@ def evaluate_external_sweep(
     """
 
     accounted = frozenset(expected) | in_run_names | {self_name}
+    # OMN-27895: the polling run is never the replacement in flight.
+    live_runs = [r for r in workflow_runs or [] if r.get("id") not in self_run_ids]
     active, _expired = active_sweep_exclusions(exclusions, now=now)
     check_modes, mode_refusals = load_check_modes(*CHECK_MODES_FILES)
     # Scope before collapsing so a non-PR run cannot hide a PR verdict under
@@ -1269,10 +1312,17 @@ def evaluate_external_sweep(
         elif state.conclusion in check_modes.get(name, ()):
             excluded.append(f"{name} ({state.conclusion}, declared advisory)")
         elif (
-            name in unread_names
+            template := _template_row_replaced(
+                check_runs or [], name, state, workflow_runs
+            )
+        ) is True:
+            continue
+        elif (
+            template is None
+            or name in unread_names
             or verdict_is_provisional(state, now)
             or _suite_rerun_in_flight(check_runs or [], name, state)
-            or _producer_rerun_in_flight(check_runs or [], name, state, workflow_runs)
+            or _producer_rerun_in_flight(check_runs or [], name, state, live_runs)
         ):
             provisional.append(name)
         else:
@@ -1368,26 +1418,28 @@ def evaluate(
         if (latest.get(g) is None or latest[g].status != "completed")
     ]
 
+    # OMN-27895: CI Summary's own run is a newer, unfinished run of its own
+    # workflow for the whole poll; it is never the replacement in flight.
+    self_run_ids = frozenset(
+        int(str(r.get("run_id") or 0)) or check_run_workflow_run_id(r) or 0
+        for r in jobs
+    ) - {0}
+    live_runs = [r for r in workflow_runs or [] if r.get("id") not in self_run_ids]
+
     # (4) L4 EXPECTED_EXTERNAL_CONTEXTS: validators living in a DIFFERENT
     #     workflow file, resolved against commits/{sha}/check-runs rather than
     #     this run's job list. See EXPECTED_EXTERNAL_CONTEXTS docstring above.
-    # OMN-27895: the runs this gate is a job of are never the replacement in flight.
-    gate_run_ids = {
-        int(str(r.get("run_id") or 0)) or check_run_workflow_run_id(r) or 0
-        for r in jobs
-    } - {0}
-    other_runs = [w for w in workflow_runs or [] if w.get("id") not in gate_run_ids]
     external_failures, external_missing_or_pending = evaluate_external(
         external_check_runs or [],
         expected=external_contexts,
         now=now,
-        workflow_runs=other_runs,
+        workflow_runs=live_runs,
     )
     external_provisional = provisional_external_verdicts(
         external_check_runs or [],
         expected=external_contexts,
         now=now,
-        workflow_runs=other_runs,
+        workflow_runs=live_runs,
     )
 
     # (5) OMN-17427: inspect every external context the earlier layers omit.
@@ -1401,7 +1453,7 @@ def evaluate(
     # any run, are judged from this run's own jobs (layers 1-3) and never held on
     # it: skipped rows of a cancelled draft-era run waited on this very run.
     # Unknown provenance exempts nothing.
-    own_run_ids = set(gate_run_ids)
+    own_run_ids = set(self_run_ids)
     runs = workflow_runs or []
     own_wf = {w.get("workflow_id") for w in runs if w.get("id") in own_run_ids} - {None}
     own_run_ids |= {int(str(w["id"])) for w in runs if w.get("workflow_id") in own_wf}
@@ -1421,6 +1473,7 @@ def evaluate(
         now=now,
         own_run_ids=frozenset(own_run_ids),
         workflow_runs=workflow_runs,
+        self_run_ids=self_run_ids,
     )
 
     args = (
@@ -1518,74 +1571,53 @@ def _report(
                 lines.append(f"    - {name}: <absent or pending>")
             else:
                 lines.append(f"    - {name}: success")
-    if sweep_failures:
-        lines.append(f"  default-deny sweep failures: {', '.join(sweep_failures)}")
-    if sweep_running:
-        lines.append(
-            "  default-deny sweep rows still running (PENDING, re-polled): "
-            + ", ".join(sweep_running)
-        )
-    if validator_not_success:
-        lines.append(
-            "  spec-required validators not success (skip/fail is a coverage gap): "
-            + ", ".join(validator_not_success)
-        )
-    if gate_missing_or_pending:
-        lines.append(f"  gates missing/pending: {', '.join(gate_missing_or_pending)}")
-    if validator_missing_or_pending:
-        lines.append(
-            "  spec-required validators missing/pending: "
-            + ", ".join(validator_missing_or_pending)
-        )
-    if external_failures:
-        lines.append(
-            "  L4 external contexts not success (coverage gap): "
-            + ", ".join(external_failures)
-        )
-    if external_missing_or_pending:
-        lines.append(
-            "  L4 external contexts missing/pending: "
-            + ", ".join(external_missing_or_pending)
-        )
-    if external_provisional:
+    # (rows, label); a row group prints only when non-empty. Sorted groups are
+    # the sweep's own sets; the rest keep their evaluation order.
+    for rows, label in (
+        (sweep_failures, "default-deny sweep failures: "),
+        (
+            sweep_running,
+            "default-deny sweep rows still running (PENDING, re-polled): ",
+        ),
+        (
+            validator_not_success,
+            "spec-required validators not success (skip/fail is a coverage gap): ",
+        ),
+        (gate_missing_or_pending, "gates missing/pending: "),
+        (validator_missing_or_pending, "spec-required validators missing/pending: "),
+        (external_failures, "L4 external contexts not success (coverage gap): "),
+        (external_missing_or_pending, "L4 external contexts missing/pending: "),
         # Distinct from the line above on purpose: "pending because a red is
         # about to be replaced by an automatic re-run" and "pending because
-        # nothing has started" are different diagnoses of a wedged PR, and one
-        # line reads the same for both.
-        lines.append(
-            "  L4 external contexts awaiting an automatic replacement "
-            "(cancelled, or failed or skipped inside the re-run window): "
-            + ", ".join(external_provisional)
-        )
+        # nothing has started" are different diagnoses of a wedged PR.
+        (
+            external_provisional,
+            "L4 external contexts awaiting an automatic replacement "
+            "(cancelled, or failed or skipped inside the re-run window): ",
+        ),
+    ):
+        if rows:
+            lines.append("  " + label + ", ".join(rows))
     # OMN-17427: a clean sweep also reports how many names it judged.
     lines.append(
         "  external default-deny sweep: "
         f"{len(sweep_names or [])} unregistered context(s) judged"
     )
-    if sweep_external_failures:
-        lines.append(
-            "  external sweep failures (red, and named by NOTHING else): "
-            + ", ".join(sweep_external_failures)
-        )
-    if sweep_excluded:
-        lines.append(
-            "  external sweep exclusions applied: " + ", ".join(sorted(sweep_excluded))
-        )
-    if sweep_expired:
-        lines.append(
-            "  external sweep exclusions EXPIRED (no longer excluding): "
-            + ", ".join(sorted(sweep_expired))
-        )
-    if sweep_provisional:
-        lines.append(
-            "  external sweep rows awaiting an automatic replacement "
-            "(PENDING, re-polled): " + ", ".join(sorted(sweep_provisional))
-        )
-    if sweep_in_flight:
-        lines.append(
-            "  external sweep rows still running (PENDING, re-polled): "
-            + ", ".join(sorted(sweep_in_flight))
-        )
+    for rows, label in (
+        (
+            sweep_external_failures,
+            "external sweep failures (red, and named by NOTHING else): ",
+        ),
+        (sweep_excluded, "external sweep exclusions applied: "),
+        (sweep_expired, "external sweep exclusions EXPIRED (no longer excluding): "),
+        (
+            sweep_provisional,
+            "external sweep rows awaiting an automatic replacement (PENDING, re-polled): ",
+        ),
+        (sweep_in_flight, "external sweep rows still running (PENDING, re-polled): "),
+    ):
+        if rows:
+            lines.append("  " + label + ", ".join(sorted(rows)))
     if sweep_findings:
         lines.append(
             "  external sweep exclusion registry REFUSED: " + "; ".join(sweep_findings)
@@ -1593,42 +1625,31 @@ def _report(
     return "\n".join(lines)
 
 
-def _load_jobs(path: str | None) -> list[dict[str, object]]:
+def _load_rows(
+    path: str | None, key: str, *, tolerate_empty: bool
+) -> list[dict[str, object]]:
+    """Load a ``{key: [...]}`` endpoint object or a bare array; ``-`` reads stdin."""
+    if path is None and tolerate_empty:
+        return []
     if path is None or path == "-":
         raw = sys.stdin.read()
     else:
         with open(path, encoding="utf-8") as handle:
             raw = handle.read()
+    if tolerate_empty and not raw.strip():
+        return []
     data = json.loads(raw)
-    # Accept either the raw endpoint object ({"jobs": [...]}) or a bare array.
-    if isinstance(data, dict):
-        jobs = data.get("jobs", [])
-    else:
-        jobs = data
-    if not isinstance(jobs, list):
-        raise ValueError("jobs payload must be a list or an object with a 'jobs' array")
-    return jobs
+    rows = data.get(key, []) if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        raise ValueError(
+            f"{key} payload must be a list or an object with a '{key}' array"
+        )
+    return rows
 
 
 def _load_check_runs(path: str | None) -> list[dict[str, object]]:
     """Load L4/L5 external check-run rows (``commits/{sha}/check-runs`` shape)."""
-    if path is None:
-        return []
-    with open(path, encoding="utf-8") as handle:
-        raw = handle.read()
-    if not raw.strip():
-        return []
-    data = json.loads(raw)
-    # Accept either the raw endpoint object ({"check_runs": [...]}) or a bare array.
-    if isinstance(data, dict):
-        check_runs = data.get("check_runs", [])
-    else:
-        check_runs = data
-    if not isinstance(check_runs, list):
-        raise ValueError(
-            "check-runs payload must be a list or an object with a 'check_runs' array"
-        )
-    return check_runs
+    return _load_rows(path, "check_runs", tolerate_empty=True)
 
 
 def _load_workflow_runs(path: str | None) -> list[dict[str, object]] | None:
@@ -1643,16 +1664,12 @@ def _load_workflow_runs(path: str | None) -> list[dict[str, object]] | None:
     try:
         with open(path, encoding="utf-8") as handle:
             data = json.loads(handle.read())
+        data = data.get("workflow_runs") if isinstance(data, dict) else data
+        if not isinstance(data, list):
+            raise ValueError("not a run list")
     except (OSError, ValueError) as error:
         sys.stderr.write(
             f"workflow-runs file unusable ({error}); L4 producer hold and L5 event exemptions disabled\n"
-        )
-        return None
-    if isinstance(data, dict):
-        data = data.get("workflow_runs")
-    if not isinstance(data, list):
-        sys.stderr.write(
-            "workflow-runs file is not a run list; L4 producer hold and L5 event exemptions disabled\n"
         )
         return None
     return [run for run in data if isinstance(run, dict)]
@@ -1700,7 +1717,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    jobs = _load_jobs(args.jobs_file)
+    jobs = _load_rows(args.jobs_file, "jobs", tolerate_empty=False)
     external_check_runs = _load_check_runs(args.external_check_runs_file)
     workflow_runs = _load_workflow_runs(args.workflow_runs_file)
     try:
