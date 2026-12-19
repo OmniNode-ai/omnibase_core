@@ -57,6 +57,7 @@ jobs:
     # evidence below.
     permissions:
       contents: write
+      id-token: write
       pull-requests: read
     outputs:
       version: ${{ steps.tag.outputs.tag }}
@@ -279,8 +280,8 @@ jobs:
 
           while true; do
             if uv publish \
+              --trusted-publishing always \
               --check-url https://pypi.org/simple/ \
-              --token "$UV_PUBLISH_TOKEN" \
               dist/*.whl dist/*.tar.gz 2>&1 | tee "$publish_log"
             then
               exit 0
@@ -298,8 +299,6 @@ jobs:
             attempt=$((attempt + 1))
             backoff=$((backoff * 3))
           done
-        env:
-          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64

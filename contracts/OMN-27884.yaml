@@ -1,0 +1,48 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-27884
+title: The release workflow publishes to PyPI with trusted publishing and no token
+summary: The release job published to PyPI with a shared organization secret that is not scoped to one
+  project. The job now asks for an id-token, runs uv publish with trusted publishing required, and passes
+  no token, so a PyPI trusted publisher entry for this repository and workflow is what authorizes the
+  upload.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+requirements:
+  - id: req-omn27884-trusted-publishing
+    statement: The release workflow publishes with trusted publishing and reads no PyPI token secret.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the release workflow has id-token write on the release job and no PYPI_TOKEN
+          reference -- falsifier: grep the workflow file for PYPI_TOKEN and UV_PUBLISH_TOKEN, either match
+          fails the criterion"
+evidence_requirements:
+  - kind: tests
+    description: The release workflow shape test runs the publish step script against a stub uv.
+    command: uv run --frozen pytest tests/unit/validation/test_release_workflow_shape.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn27884-no-token
+    description: The release workflow file holds no PYPI_TOKEN or UV_PUBLISH_TOKEN reference.
+    source: manual
+    binds_ac: [AC1]
+    checks:
+      - check_type: command
+        check_value: "! grep -nE 'PYPI_TOKEN|UV_PUBLISH_TOKEN' .github/workflows/release.yml"
+        cwd: "."
+  - id: dod-omn27884-shape-test
+    description: The release workflow shape tests require id-token write on the release job, trusted publishing
+      on every uv publish call with no --token, and no PYPI_TOKEN or UV_PUBLISH_TOKEN reference.
+    source: manual
+    binds_ac: [AC1]
+    checks:
+      - check_type: command
+        check_value: "uv run --frozen pytest tests/unit/validation/test_release_workflow_shape.py -q --no-cov
+          -n 0 -k 'oidc or trusted_publishing or reads_no_pypi_token'"
+        cwd: "."
