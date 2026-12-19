@@ -21,6 +21,7 @@ from typing import cast
 import pytest
 import yaml
 
+from omnibase_core.enums.enum_node_archetype import EnumNodeArchetype
 from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.common.model_validation_issue import ModelValidationIssue
 from omnibase_core.models.container.model_onex_container import ModelONEXContainer
@@ -38,6 +39,9 @@ from omnibase_core.models.nodes.validation_report_write.model_validator_runtime_
 )
 from omnibase_core.models.validation.model_no_io_outside_effects_facts import (
     ModelNoIoOutsideEffectsFacts,
+)
+from omnibase_core.nodes.node_no_io_outside_effects_check_compute.archetype_resolver import (
+    resolve_archetype,
 )
 from omnibase_core.nodes.node_validation_report_write_effect.handler import (
     NodeValidationReportWriteEffect,
@@ -633,3 +637,75 @@ def test_the_runtime_module_constructs_no_service() -> None:
         assert "NodeValidationReport" not in source
         assert "EventBus" not in source
         assert "asyncio" not in source
+
+
+# --- OMN-27771: generic node types resolve like their short forms -------------
+
+_SQL = "import sqlite3\n"
+_GENERIC_KINDS = [
+    ("COMPUTE_GENERIC", "compute"),
+    ("EFFECT_GENERIC", "effect"),
+    ("REDUCER_GENERIC", "reducer"),
+    ("ORCHESTRATOR_GENERIC", "orchestrator"),
+]
+_CONFLICT_SOURCES = {
+    "generic_compute_vs_effect_descriptor": (
+        "node_type: COMPUTE_GENERIC\ndescriptor:\n  node_archetype: effect\n"
+    ),
+    "short_compute_vs_effect_descriptor": (
+        "node_type: compute\ndescriptor:\n  node_archetype: effect\n"
+    ),
+    "effect_vs_compute_descriptor": (
+        "node_type: effect\ndescriptor:\n  node_archetype: compute\n"
+    ),
+    "unknown_kind_vs_effect_descriptor": (
+        "node_type: bogus\ndescriptor:\n  node_archetype: effect\n"
+    ),
+    "unknown_descriptor_vs_effect_kind": (
+        "node_type: EFFECT_GENERIC\ndescriptor:\n  node_archetype: bogus\n"
+    ),
+}
+
+
+@pytest.mark.parametrize(("declared", "short"), _GENERIC_KINDS)
+def test_generic_kind_is_judged_like_its_short_form(declared: str, short: str) -> None:
+    generic = _check(_contract(), _SQL, f"node_type: {declared}\n")
+    plain = _check(_contract(), _SQL, f"node_type: {short}\n")
+    assert _ids(generic) == _ids(plain)
+    assert _ids(generic) == ([] if short == "effect" else ["import_database"])
+    assert _check(_contract(), None, f"node_type: {declared}\n") == []
+
+
+@pytest.mark.parametrize(("declared", "short"), _GENERIC_KINDS)
+def test_generic_kind_in_descriptor_is_judged_like_its_short_form(
+    declared: str, short: str
+) -> None:
+    source = f"descriptor:\n  node_archetype: {declared}\n"
+    assert _ids(_check(_contract(), _SQL, source)) == (
+        [] if short == "effect" else ["import_database"]
+    )
+
+
+@pytest.mark.parametrize("name", sorted(_CONFLICT_SOURCES))
+def test_generic_conflict_or_unknown_kind_never_exempts_pure_code(name: str) -> None:
+    source = _CONFLICT_SOURCES[name]
+    assert _ids(_check(_contract(), _SQL, source)) == ["import_database"]
+    assert _ids(_check(_contract(), None, source)) == ["package_scope"]
+
+
+def test_generic_kinds_resolve_the_same_in_the_compute_node_resolver() -> None:
+    for declared, short in _GENERIC_KINDS:
+        expected = EnumNodeArchetype(short)
+        assert resolve_archetype(f"node_type: {declared}\n") is expected
+        assert resolve_archetype(f"node_type: {short}\n") is expected
+        assert (
+            resolve_archetype(f"descriptor:\n  node_archetype: {declared}\n")
+            is expected
+        )
+
+
+@pytest.mark.parametrize("name", sorted(_CONFLICT_SOURCES))
+def test_generic_conflict_resolves_to_no_archetype_in_the_compute_node_resolver(
+    name: str,
+) -> None:
+    assert resolve_archetype(_CONFLICT_SOURCES[name]) is None
