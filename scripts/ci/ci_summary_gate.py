@@ -816,15 +816,8 @@ def _suite_rerun_in_flight(
 ) -> bool:
     """True when ``state``'s own check suite has a newer row still running.
 
-    OMN-20427, measured on omnibase_core#1873. A whole-run rerun of the
-    producer workflow and of ``CI Summary`` started in the same second
-    (23:46:43Z). The producer's first new row (``occ-preflight / eligibility``)
-    was ``in_progress`` from 23:46:47Z, but the re-run of ``DB ownership CI
-    twin (B1)`` waits on it via ``needs:``, so for those seconds the latest
-    ``DB ownership`` row on the head was still the attempt-1 ``skipped`` row
-    from 23:06:32Z -- 40 minutes old, outside every window above. ``CI
-    Summary`` recorded FAILURE at 23:47:03Z; the replacement row concluded
-    ``success`` at 23:47:53Z.
+    OMN-20427 (omnibase_core#1873): a whole-run rerun leaves the latest row of a
+    context that waits on ``needs:`` at the previous attempt for a few seconds.
 
     A row whose check suite has a sibling that STARTED AFTER this row completed
     and has NOT completed is a statement about the previous attempt of a run
@@ -860,15 +853,8 @@ def _producer_rerun_in_flight(
 ) -> bool:
     """True when ``state``'s producer workflow has a newer run not yet completed.
 
-    OMN-20522, measured twice on omnibase_core: #1881 (head ``4ba4fdba``) and
-    #1869 (head ``f7402aa6``). A ``cancelled`` row is the previous run's answer;
-    its replacement is already executing but its own row for this context does
-    not exist yet, because the producer's job ``needs:`` an upstream job. On
-    #1881 the replacement lived in a DIFFERENT check suite from the stale row
-    (so :func:`_suite_rerun_in_flight` cannot see it) and the stale row was 604 s
-    old against a 600 s window; ``CI Summary`` recorded FAILURE 43 s before the
-    replacement's row concluded ``success``. On #1869 the replacement was a
-    later ATTEMPT of the same run.
+    OMN-20522 (omnibase_core#1881, #1869): a ``cancelled`` row is the previous run's
+    answer while its replacement run is executing but has not written its own row.
 
     The check-runs payload carries no workflow identity, only ``details_url``
     (``.../actions/runs/<run_id>/job/<job_id>``). ``workflow_runs`` is the
@@ -1385,17 +1371,23 @@ def evaluate(
     # (4) L4 EXPECTED_EXTERNAL_CONTEXTS: validators living in a DIFFERENT
     #     workflow file, resolved against commits/{sha}/check-runs rather than
     #     this run's job list. See EXPECTED_EXTERNAL_CONTEXTS docstring above.
+    # OMN-27895: the runs this gate is a job of are never the replacement in flight.
+    gate_run_ids = {
+        int(str(r.get("run_id") or 0)) or check_run_workflow_run_id(r) or 0
+        for r in jobs
+    } - {0}
+    other_runs = [w for w in workflow_runs or [] if w.get("id") not in gate_run_ids]
     external_failures, external_missing_or_pending = evaluate_external(
         external_check_runs or [],
         expected=external_contexts,
         now=now,
-        workflow_runs=workflow_runs,
+        workflow_runs=other_runs,
     )
     external_provisional = provisional_external_verdicts(
         external_check_runs or [],
         expected=external_contexts,
         now=now,
-        workflow_runs=workflow_runs,
+        workflow_runs=other_runs,
     )
 
     # (5) OMN-17427: inspect every external context the earlier layers omit.
@@ -1409,10 +1401,7 @@ def evaluate(
     # any run, are judged from this run's own jobs (layers 1-3) and never held on
     # it: skipped rows of a cancelled draft-era run waited on this very run.
     # Unknown provenance exempts nothing.
-    own_run_ids = {
-        int(str(r.get("run_id") or 0)) or check_run_workflow_run_id(r) or 0
-        for r in jobs
-    } - {0}
+    own_run_ids = set(gate_run_ids)
     runs = workflow_runs or []
     own_wf = {w.get("workflow_id") for w in runs if w.get("id") in own_run_ids} - {None}
     own_run_ids |= {int(str(w["id"])) for w in runs if w.get("workflow_id") in own_wf}
