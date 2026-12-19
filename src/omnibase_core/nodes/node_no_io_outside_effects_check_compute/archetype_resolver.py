@@ -28,6 +28,9 @@ from typing import Final
 import yaml
 
 from omnibase_core.enums.enum_node_archetype import EnumNodeArchetype
+from omnibase_core.validation.checker_no_io_outside_effects import (
+    resolve_declared_archetype,
+)
 
 __all__ = [
     "CONTRACT_FILENAME",
@@ -63,11 +66,12 @@ def resolve_archetype(source: str) -> EnumNodeArchetype | None:
     """Resolve the node archetype declared in a ``contract.yaml`` string.
 
     Reads BOTH seam fields — top-level ``node_type`` and
-    ``descriptor.node_archetype`` — and returns the first that maps to a
-    canonical :class:`EnumNodeArchetype`. Checking both mirrors how the
-    contracts in this repo carry the archetype redundantly, so a contract that
+    ``descriptor.node_archetype`` — and returns the archetype every present
+    field agrees on. Generic node types (``COMPUTE_GENERIC`` ...) resolve through
+    :meth:`EnumNodeType.get_node_kind` like their short forms. A contract that
     only sets one of the two is still classified correctly. Returns ``None``
-    when neither field names a recognised archetype (the caller treats an
+    when no field names a recognised archetype, an unknown value is present, or
+    the fields conflict (the caller treats an
     unresolved archetype as *non-EFFECT* — fail-closed, I/O is scanned unless a
     contract positively proves the package is EFFECT).
 
@@ -86,9 +90,7 @@ def resolve_archetype(source: str) -> EnumNodeArchetype | None:
     if isinstance(descriptor, dict):
         candidates.append(descriptor.get("node_archetype"))
 
-    for value in candidates:
-        if isinstance(value, str):
-            archetype = _VALUE_TO_ARCHETYPE.get(value.strip().lower())
-            if archetype is not None:
-                return archetype
-    return None
+    # Fail closed: every present declaration must agree on one known archetype;
+    # an unknown value or a conflict resolves to None (never an EFFECT exemption).
+    word = resolve_declared_archetype(candidates, set(_VALUE_TO_ARCHETYPE))
+    return None if word is None else _VALUE_TO_ARCHETYPE[word]
