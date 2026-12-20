@@ -56,3 +56,14 @@ dod_evidence:
         check_value: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_advisory_apps_omn27799.py
           -q --no-cov -k "shipped_overlay or poller_log or no_workflow_file or unlisted_app_fails"
         cwd: "."
+  - id: dod-omn27799-poller-harness-env
+    description: The poller execution tests in test_ci_summary_l4_wait_omn20522.py run the step with the
+      step's own jq programs (ADVISORY_APPS_JQ, ADVISORY_ROWS_JQ) in its environment, so the shipped poller
+      still reads green on a green page and red on a stable red.
+    source: manual
+    binds_ac: [AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_ci_summary_l4_wait_omn20522.py -q --no-cov -k
+          "TestPollerExecutionOmn17864"
+        cwd: "."
