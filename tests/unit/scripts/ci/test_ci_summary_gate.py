@@ -2040,10 +2040,38 @@ class TestExternalSweepExclusions:
                 assert entry.added == "2026-11-25"
             else:
                 assert entry.ticket == "OMN-17427"
-                assert entry.added in {"2026-10-17", "2026-10-18", "2026-10-19"}
-            assert entry.expires == "2026-12-20"
+                assert entry.added in {
+                    "2026-10-17",
+                    "2026-10-18",
+                    "2026-10-19",
+                    "2026-12-20",
+                }
+            if name == "Enable Auto-Merge":
+                # OMN-27799: renewed once, inside the 90 day cap
+                assert entry.added == "2026-12-20"
+                assert entry.expires == "2027-02-28"
+            else:
+                assert entry.expires == "2026-12-20"
         with pytest.raises(FrozenInstanceError):
             self.ENTRY.reason = "changed"
+
+    def test_sweep_registry_active_on_2026_12_20(self) -> None:
+        """OMN-27799 AC4: contexts the CI Summary log named as expired failing
+        exclusions stay excluded on and after the day the first batch lapsed."""
+
+        registry = gate.load_sweep_exclusions(gate.SWEEP_EXCLUSIONS_FILE)
+        assert gate.validate_sweep_exclusions(registry) == []
+        renewed = ["Enable Auto-Merge"]
+        for day in (
+            datetime(2026, 12, 20, 12, tzinfo=UTC),
+            datetime(2027, 1, 15, 12, tzinfo=UTC),
+        ):
+            active, _expired = gate.active_sweep_exclusions(registry, now=day)
+            for name in renewed:
+                assert name in active, f"{name} not active on {day.date()}"
+        for name in renewed:
+            assert registry[name].added == "2026-12-20"
+            assert registry[name].ticket == "OMN-17427"
 
     @pytest.mark.parametrize(
         "name",

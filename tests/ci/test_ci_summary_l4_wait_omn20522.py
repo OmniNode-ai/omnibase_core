@@ -506,14 +506,25 @@ class TestCliRunsFile:
         assert gate.main(argv) == gate.EXIT_FAILURE
 
 
-def _poller_script() -> str:
+def _poller_step() -> dict[str, object]:
     workflow = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))
     for job in workflow["jobs"].values():
         for step in job.get("steps", []):
             run = step.get("run", "")
             if "ci_summary_gate.py" in run and "DEADLINE_MINUTES" in run:
-                return str(run)
+                return dict(step)
     raise AssertionError("CI Summary poller step not found")
+
+
+def _poller_script() -> str:
+    return str(_poller_step()["run"])
+
+
+def _poller_jq_env() -> dict[str, str]:
+    """The step's own jq programs (OMN-27799: ADVISORY_*_JQ), as the runner sets them."""
+    env = _poller_step().get("env", {})
+    assert isinstance(env, dict)
+    return {k: str(v) for k, v in env.items() if k.endswith("_JQ")}
 
 
 class TestPollerStepShape:
@@ -660,6 +671,7 @@ sleep() {
             ["bash", "-e", "-c", prefix + script],
             cwd=tmp_path,
             env={
+                **_poller_jq_env(),
                 "PATH": str(bin_path) + os.pathsep + os.defpath,
                 "TEST_ROOT": str(tmp_path),
                 "TEST_SNAPSHOT_COUNT": str(len(snapshots)),
