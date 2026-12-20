@@ -8,8 +8,8 @@
   "Enable Auto-Merge": {
     "reason": "Job condition requires a matching PR actor and skips for other actors.",
     "ticket": "OMN-17427",
-    "added": "2026-10-17",
-    "expires": "2026-12-20"
+    "added": "2026-12-20",
+    "expires": "2027-02-28"
   },
   "Propagate ${{ (inputs.propagation_name || 'release-triggered') }}": {
     "reason": "Release/workflow_dispatch-only propagator leaves a skipped placeholder on path-matched PRs.",

@@ -16,6 +16,7 @@ delivers:
   - AC1
   - AC2
   - AC3
+  - AC4
 requirements:
   - id: req-omn27799-advisory-apps
     statement: A check-run written by the listed Latchkey App never makes CI Summary fail and is named
@@ -33,6 +34,13 @@ requirements:
         statement: "AC3: the App identity lives in the CI Summary exclusion overlay, not as a literal
           in the workflow -- falsifier: grep latchkey in the omnibase_core workflow files returns only
           the overlay read"
+      - id: AC4
+        statement: "AC4: the CI Summary sweep exclusion registry carries an unexpired entry for every
+          external context a current omnibase_core PR head's CI Summary log names as an expired failing
+          exclusion, each re-dated within the 90 day cap with its reason and ticket unchanged -- falsifier:
+          uv run pytest tests/unit/scripts/ci/test_ci_summary_gate.py -q -k sweep_registry_active_on_2026_12_20
+          fails at the merge base (the Enable Auto-Merge entry expires 2026-12-20 and is dropped that
+          day) and passes on the change"
 evidence_requirements:
   - kind: tests
     description: Unit test that runs the poller step's own jq programs over fixture check-runs responses
@@ -66,4 +74,15 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run --frozen pytest tests/ci/test_ci_summary_l4_wait_omn20522.py -q --no-cov -k
           "TestPollerExecutionOmn17864"
+        cwd: "."
+  - id: dod-omn27799-sweep-registry-renewal
+    description: The Enable Auto-Merge entry, the one context the CI Summary log of the release pull request
+      head names under external sweep failures, is active on 2026-12-20 and on 2027-01-15 with its reason
+      and ticket unchanged. The test fails at the merge base, where the entry expires on 2026-12-20.
+    source: manual
+    binds_ac: [AC4]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_gate.py -q --no-cov
+          -k sweep_registry_active_on_2026_12_20
         cwd: "."
