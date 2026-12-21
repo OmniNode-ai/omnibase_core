@@ -1,34 +1,48 @@
 # SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 ---
-schema_version: "1.0.0"
-ticket_id: "OMN-24239"
-title: "The onex.cli.help entry value is a reference to the help string, so importlib_metadata 8.x can
-  build the entry points"
-summary: "Host drift on h053: onex-memory-pilot-daily failed every run with ingest_failed ValueError because
+schema_version: 1.0.0
+ticket_id: OMN-28020
+title: The onex.cli.help entry value is a reference to the help string so importlib_metadata 8.x can build
+  the entry points
+summary: 'Host drift on h053: onex-memory-pilot-daily failed every run with ingest_failed ValueError because
   importlib_metadata 8.9.0 parses every entry point value as module:attr and the onex.cli.help values
   were help text. The help page reader loads a string the entry names and treats a value that does not
-  load as no declared line."
+  load as no declared line.'
 is_seam_ticket: false
 interface_change: true
 interfaces_touched:
   - public_api
 requirements:
-  - id: req-omn24239-help-entry-is-a-reference
-    statement: "A package declares an onex command's one-line help as a module:attribute reference in
-      the onex.cli.help group, the help page prints the referenced string without importing the command,
-      and a declaration that gives no line leaves the page equal to the loading path."
+  - id: req-omn28020-help-entry-is-a-reference
+    statement: A package declares an onex command's one-line help as a module:attribute reference in the
+      onex.cli.help group, the help page prints the referenced string without importing the command, and
+      a declaration that gives no line leaves the page equal to the loading path.
     acceptance:
       - id: AC1
-        statement: "AC1: the help page prints the string a onex.cli.help entry names, importing that help
-          module and not the command; Falsifier: tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_the_help_page_imports_the_help_module_and_not_the_command"
+        statement: 'AC1: the help page prints the string an [onex.cli.help](<http://onex.cli.help>) entry
+          names, importing that help module and not the command -- falsifier: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_the_help_page_imports_the_help_module_and_not_the_command
+          -q -n 0 --no-cov -p no:cacheprovider fails when the page imports the command'
       - id: AC2
-        statement: "AC2: a help value that is the former help-text shape, names a missing module or attribute,
-          or names a non-string gives no declared line and the page is identical to the loading path;
-          Falsifier: tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_a_help_value_that_gives_no_line_falls_back_to_the_command_help"
+        statement: 'AC2: a help value that is the former help-text shape, names a missing module or attribute,
+          or names a non-string gives no declared line and the page is identical to the loading path --
+          falsifier: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_a_help_value_that_gives_no_line_falls_back_to_the_command_help
+          -q -n 0 --no-cov -p no:cacheprovider fails when any of the four shapes changes the page'
       - id: AC3
-        statement: "AC3: every declared help value matches the object-reference pattern importlib_metadata
-          8.x applies, and the former help-text value does not; Falsifier: tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_every_declared_help_value_parses_as_an_object_reference"
+        statement: 'AC3: every declared help value matches the object-reference pattern importlib_metadata
+          8.x applies, and the former help-text value does not -- falsifier: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_every_declared_help_value_parses_as_an_object_reference
+          -q -n 0 --no-cov -p no:cacheprovider fails when a declared value is help text'
+  - id: req-omn28020-installed-package-lists-help-entries
+    statement: On a lab host the installed package lists its onex.cli.help entry points under importlib_metadata
+      8.x with no ValueError.
+    acceptance:
+      - id: AC4
+        statement: 'AC4: integrated: on lab host h053 the running installed package lists its [onex.cli.help](<http://onex.cli.help>)
+          entry points under importlib_metadata 8.x with no ValueError, and the onex-memory-pilot-daily
+          pass no longer ends ingest_failed -- falsifier: on lab host h053 run python3 -c ''from importlib.metadata
+          import entry_points; print(len(entry_points(group="[onex.cli.help](<http://onex.cli.help>)")))''
+          against the installed package and read back a count above zero, then start onex-memory-pilot-daily
+          and read back its status'
 evidence_requirements:
   - kind: tests
     description: The help page reads a declared help reference, the former help-text shape falls back
@@ -37,11 +51,11 @@ evidence_requirements:
       -p no:cacheprovider -k "not under_one_second"
 emergency_bypass:
   enabled: false
-  justification: ""
-  follow_up_ticket_id: ""
+  justification: ''
+  follow_up_ticket_id: ''
 dod_evidence:
-  - id: dod-omn24239-ac1
-    description: "AC1: the help page imports the referenced help module and not the command."
+  - id: dod-omn28020-ac1
+    description: 'AC1: the help page imports the referenced help module and not the command.'
     source: manual
     binds_ac:
       - AC1
@@ -50,9 +64,9 @@ dod_evidence:
         check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_the_help_page_imports_the_help_module_and_not_the_command
           -q -n 0 --no-cov -p no:cacheprovider
         cwd: .
-  - id: dod-omn24239-ac2
-    description: "AC2: four shapes of a help value that gives no line each leave the page identical to
-      the loading path."
+  - id: dod-omn28020-ac2
+    description: 'AC2: four shapes of a help value that gives no line each leave the page identical to
+      the loading path.'
     source: manual
     binds_ac:
       - AC2
@@ -61,9 +75,9 @@ dod_evidence:
         check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_a_help_value_that_gives_no_line_falls_back_to_the_command_help
           -q -n 0 --no-cov -p no:cacheprovider
         cwd: .
-  - id: dod-omn24239-ac3
-    description: "AC3: a declared help value parses as an object reference and the former text value does
-      not."
+  - id: dod-omn28020-ac3
+    description: 'AC3: a declared help value parses as an object reference and the former text value does
+      not.'
     source: manual
     binds_ac:
       - AC3
@@ -72,3 +86,26 @@ dod_evidence:
         check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_every_declared_help_value_parses_as_an_object_reference
           -q -n 0 --no-cov -p no:cacheprovider
         cwd: .
+  - id: dod-omn28020-ac4
+    description: 'hosted proxy for AC4: every declared help value parses as an object reference under
+      the importlib_metadata rule, which is what lets the package''s entry points build; the lab reading
+      on h053 is named in the pull request.'
+    source: manual
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_every_declared_help_value_parses_as_an_object_reference
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn28020-integration-proof
+    description: Run the help page tests on a lab host at the pushed head. Hosted CI cannot reach the
+      lab, so only the local Done gate runs this unbound check.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: env PYTHONDONTWRITEBYTECODE=1 onex lab-work run --repo OmniNode-ai/omnibase_core
+          --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-omn-28020 --kind test -- env PYTHONDONTWRITEBYTECODE=1
+          uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py -q -n 0 --no-cov
+          -p no:cacheprovider -k "not under_one_second"
