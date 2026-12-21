@@ -69,6 +69,9 @@ from omnibase_core.models.contracts.model_contract_partner_mcp import (
 from omnibase_core.models.contracts.model_contract_placement import (
     ModelContractPlacement,
 )
+from omnibase_core.models.contracts.model_contract_runtime_resources import (
+    ModelContractRuntimeResources,
+)
 from omnibase_core.models.contracts.model_contract_skill_surface import (
     ModelContractSkillSurface,
 )
@@ -353,6 +356,17 @@ class ModelContractBase(BaseModel, ABC):
         description="Contract-level concurrency cap and optional coupling to "
         "model-registry concurrency limits. None means the runtime uses its "
         "default (serialized dispatch) for this node.",
+    )
+
+    # OMN-28035: each container's CPU and memory default. Read by the runtime
+    # resources renderer, which lays the settings store's override for the
+    # environment over it and writes the result into the workload's manifest.
+    runtime_resources: ModelContractRuntimeResources | None = Field(
+        default=None,
+        description="Per-container CPU and memory requests, limits and declared need. "
+        "The settings store overrides them per environment and node; the runtime "
+        "resources renderer writes the result into the manifest. None means the "
+        "contract declares no resources and the renderer refuses a workload naming it.",
     )
 
     behavior_spec: ModelContractBehaviorSpec = Field(

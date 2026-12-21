@@ -169,6 +169,26 @@
       "title": "ModelConsumedEventEntry",
       "type": "object"
     },
+    "ModelContainerRuntimeResources": {
+      "additionalProperties": false,
+      "description": "One container's requests and limits (rendered) and its declared need (checked, never rendered).",
+      "properties": {
+        "limits": {
+          "$ref": "#/$defs/ModelRuntimeResourceQuantities",
+          "description": "The most the container may use; memory above it is an OOM kill."
+        },
+        "need": {
+          "$ref": "#/$defs/ModelRuntimeResourceQuantities",
+          "description": "The least the container runs on, from measurement; a limit below it is refused."
+        },
+        "requests": {
+          "$ref": "#/$defs/ModelRuntimeResourceQuantities",
+          "description": "What the scheduler reserves for the container."
+        }
+      },
+      "title": "ModelContainerRuntimeResources",
+      "type": "object"
+    },
     "ModelContractBehaviorSpec": {
       "additionalProperties": false,
       "description": "Behavioral execution profile extracted from ModelContractBase (first slice).",
@@ -841,6 +861,26 @@
         }
       },
       "title": "ModelContractPlacementState",
+      "type": "object"
+    },
+    "ModelContractRuntimeResources": {
+      "additionalProperties": false,
+      "description": "Each container's resources default, keyed by the container's name in the node's workload.",
+      "properties": {
+        "containers": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ModelContainerRuntimeResources"
+          },
+          "description": "Container name -> its requests, limits and declared need.",
+          "minProperties": 1,
+          "title": "Containers",
+          "type": "object"
+        }
+      },
+      "required": [
+        "containers"
+      ],
+      "title": "ModelContractRuntimeResources",
       "type": "object"
     },
     "ModelContractSkillSurface": {
@@ -2257,6 +2297,40 @@
       "title": "ModelRequestResponseInstance",
       "type": "object"
     },
+    "ModelRuntimeResourceQuantities": {
+      "additionalProperties": false,
+      "description": "The CPU and memory of one bound (requests, limits or the declared need); an absent value is not rendered.",
+      "properties": {
+        "cpu": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Kubernetes CPU quantity: cores (whole or fractional) or millicores with an m suffix.",
+          "title": "Cpu"
+        },
+        "memory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Kubernetes memory quantity: bytes with an optional binary or decimal suffix.",
+          "title": "Memory"
+        }
+      },
+      "title": "ModelRuntimeResourceQuantities",
+      "type": "object"
+    },
     "ModelSemVer": {
       "description": "Semantic version model following SemVer 2.0.0 specification.\n\nFull SemVer format: MAJOR.MINOR.PATCH[-prerelease][+build]\n\nPreferred usage (structured format):\n    >>> version = ModelSemVer(major=0, minor=4, patch=0)\n    >>> assert str(version) == \"0.4.0\"\n    >>> assert version.major == 0 and version.minor == 4\n\nWith prerelease and build metadata:\n    >>> version = ModelSemVer(major=1, minor=0, patch=0, prerelease=(\"alpha\", 1))\n    >>> assert str(version) == \"1.0.0-alpha.1\"\n    >>> assert version.is_prerelease() is True\n\nFor parsing external input, use the parse() class method:\n    >>> version = ModelSemVer.parse(\"1.0.0-alpha.1+build.123\")\n    >>> assert version.prerelease == (\"alpha\", 1)\n    >>> assert version.build == (\"build\", \"123\")\n\nPrecedence rules (per SemVer spec):\n    - prerelease < no prerelease (1.0.0-alpha < 1.0.0)\n    - Numeric identifiers < alphanumeric (1.0.0-1 < 1.0.0-alpha)\n    - Build metadata is IGNORED for precedence\n\nNote:\n    String version literals like \"1.0.0\" are deprecated.\n    Always use structured format: ModelSemVer(major=X, minor=Y, patch=Z)\n\n    This model is frozen (immutable) and hashable, suitable for use as dict\n    keys or in sets. Hash is based on major, minor, patch, and prerelease;\n    build metadata is excluded (see __hash__ docstring for details).",
       "properties": {
@@ -2898,6 +2972,18 @@
       },
       "title": "Protocol Interfaces",
       "type": "array"
+    },
+    "runtime_resources": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelContractRuntimeResources"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Per-container CPU and memory requests, limits and declared need. The settings store overrides them per environment and node; the runtime resources renderer writes the result into the manifest. None means the contract declares no resources and the renderer refuses a workload naming it."
     },
     "skill_surface": {
       "anyOf": [
