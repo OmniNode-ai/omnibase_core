@@ -300,13 +300,6 @@ routes:
     reason: Dead lab fallback for private callers only; the private-caller guard makes a public caller
       hosted.
   - repository: omniclaude
-    workflow: .github/workflows/auto-merge-stale-poller.yml
-    job: dev-head-red-alert
-    kind: lab_job_node
-    destination: node_lab_work_unit_effect
-    plan_step: R5
-    reason: Publishes red dev heads to the lab broker from a schedule.
-  - repository: omniclaude
     workflow: .github/workflows/branch-claim-check-reusable.yml
     job: branch-claim-check
     kind: moves_to_hosted
