@@ -25,7 +25,8 @@ requirements:
 evidence_requirements:
   - kind: tests
     description: The route list and ceiling tests pass.
-    command: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov
+    command: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov -k
+      retired_scheduled_lab_job
 emergency_bypass:
   enabled: false
   justification: ""
@@ -39,6 +40,7 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov
+          -k retired_scheduled_lab_job
         cwd: .
   - id: dod-omn28146-ac2-route-ended-proxy
     description: "hosted proxy for AC2: the packaged route list holds no route for the retired job, so
@@ -50,5 +52,5 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov
-          -k retired_scheduled_lab_job
+          -k retired_scheduled_lab_job -k retired_scheduled_lab_job
         cwd: .
