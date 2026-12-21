@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: "OMN-24239"
+title: "The onex.cli.help entry value is a reference to the help string, so importlib_metadata 8.x can
+  build the entry points"
+summary: "Host drift on h053: onex-memory-pilot-daily failed every run with ingest_failed ValueError because
+  importlib_metadata 8.9.0 parses every entry point value as module:attr and the onex.cli.help values
+  were help text. The help page reader loads a string the entry names and treats a value that does not
+  load as no declared line."
+is_seam_ticket: false
+interface_change: true
+interfaces_touched:
+  - public_api
+requirements:
+  - id: req-omn24239-help-entry-is-a-reference
+    statement: "A package declares an onex command's one-line help as a module:attribute reference in
+      the onex.cli.help group, the help page prints the referenced string without importing the command,
+      and a declaration that gives no line leaves the page equal to the loading path."
+    acceptance:
+      - id: AC1
+        statement: "AC1: the help page prints the string a onex.cli.help entry names, importing that help
+          module and not the command; Falsifier: tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_the_help_page_imports_the_help_module_and_not_the_command"
+      - id: AC2
+        statement: "AC2: a help value that is the former help-text shape, names a missing module or attribute,
+          or names a non-string gives no declared line and the page is identical to the loading path;
+          Falsifier: tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_a_help_value_that_gives_no_line_falls_back_to_the_command_help"
+      - id: AC3
+        statement: "AC3: every declared help value matches the object-reference pattern importlib_metadata
+          8.x applies, and the former help-text value does not; Falsifier: tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_every_declared_help_value_parses_as_an_object_reference"
+evidence_requirements:
+  - kind: tests
+    description: The help page reads a declared help reference, the former help-text shape falls back
+      to the command's own help, and every declared value is an object reference.
+    command: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py -q -n 0 --no-cov
+      -p no:cacheprovider -k "not under_one_second"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn24239-ac1
+    description: "AC1: the help page imports the referenced help module and not the command."
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_the_help_page_imports_the_help_module_and_not_the_command
+          tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_help_page_does_not_import_a_declared_extension
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn24239-ac2
+    description: "AC2: four shapes of a help value that gives no line each leave the page identical to
+      the loading path."
+    source: manual
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_a_help_value_that_gives_no_line_falls_back_to_the_command_help
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn24239-ac3
+    description: "AC3: a declared help value parses as an object reference and the former text value does
+      not."
+    source: manual
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_every_declared_help_value_parses_as_an_object_reference
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
