@@ -725,3 +725,12 @@ def test_release_changelog_retains_version_0_47_95_in_root_readme() -> None:
         in readme
     )
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_96_in_root_readme() -> None:
+    """Keep the 0.47.96 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.96 (2026-12-21)" in readme
+    assert "### Included Since v0.47.95" in readme
+    assert "- : CI Summary treats a listed App's checks as advisory (#2449)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()

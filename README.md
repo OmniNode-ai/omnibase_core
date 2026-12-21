@@ -3,6 +3,19 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.96 (2026-12-21)
+
+### Release
+- Cut omnibase-core from dev at 0.47.96 by the scheduled release train.
+- 4 release-relevant commit(s) merged since v0.47.95.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.95
+- : CI Summary treats a listed App's checks as advisory (#2449)
+- feat: the delegation wire carries a cloud run's run facts and its provider-reported charge (#2451)
+- : Map generic archetypes in no-I/O checker and node resolver (#2453)
+- : CI Summary never counts its own run as the replacement in flight (#2452)
+
 ## v0.47.95 (2026-12-16)
 
 ### Release
