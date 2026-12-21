@@ -3,8 +3,12 @@
 """``onex --help`` does not import an extension to print its help line (OMN-26615).
 
 An extension package declares its command's one-line help in a second entry-point
-group, ``onex.cli.help`` (entry name = command name, value = the help text), so the
-page reads package metadata and imports nothing.
+group, ``onex.cli.help`` (entry name = command name, value = ``module:ATTRIBUTE``
+naming a string that holds the help text), so the page imports one small help
+module and never the command. The value is a reference, not the text, because
+``importlib_metadata`` 8.x parses every entry point value when it builds the entry
+point: help text as a value made ``entry_points()`` raise ValueError in any process
+that imported it (OMN-24239, ``import cognee`` on h053).
 
 Failure modes pinned here (enumerated before the fix was written):
   help_imports_every_extension
@@ -21,6 +25,13 @@ Failure modes pinned here (enumerated before the fix was written):
       An extension that declares no help entry still loads and prints as before.
   entry_for_an_unknown_command
       A help entry that names no registered extension is ignored.
+  help_value_is_not_a_reference
+      A help entry whose value does not parse as ``module:attr`` (the former help
+      text shape) or does not load yields no declared line: the page loads the
+      command and prints its own help, the same text.
+  help_value_breaks_entry_points
+      Every value this fixture declares must parse the way ``importlib_metadata``
+      8.x parses it, and ``entry_points()`` must not raise.
   slow_without_a_terminal
       Without a terminal the entry point prints the page in under 1 s (median of
       five) while an extension import costs 1.5 s.
@@ -31,6 +42,7 @@ from __future__ import annotations
 import importlib
 import importlib.metadata
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -51,6 +63,7 @@ pytestmark = pytest.mark.unit
 
 SWITCH = "ONEX_CLI_SHOW_ALL_COMMANDS"
 MODULE = "omn26615_ext"
+HELP_MODULE = "omn26615_ext_help"
 HELP_GROUP = "onex.cli.help"
 WITH_HELP = "omn26615-ext"
 WITHOUT_HELP = "omn26615-plain"
@@ -99,8 +112,21 @@ def old_cmd() -> None:
 """
 
 
-def _make_dist(root: Path, *, declare_help: bool, extra_help: str = "") -> None:
+_HELP_SOURCE = f"""\
+WITH_HELP_LINE = {LONG_HELP!r}
+NOT_A_LINE = 7
+"""
+
+
+def _make_dist(
+    root: Path,
+    *,
+    declare_help: bool,
+    extra_help: str = "",
+    help_value: str = f"{HELP_MODULE}:WITH_HELP_LINE",
+) -> None:
     (root / f"{MODULE}.py").write_text(_SOURCE, encoding="utf-8")
+    (root / f"{HELP_MODULE}.py").write_text(_HELP_SOURCE, encoding="utf-8")
     (root / f"{MODULE}_plain.py").write_text(_PLAIN_SOURCE, encoding="utf-8")
     info = root / f"{MODULE}-1.0.dist-info"
     info.mkdir(exist_ok=True)
@@ -115,7 +141,7 @@ def _make_dist(root: Path, *, declare_help: bool, extra_help: str = "") -> None:
         f"{DEPRECATED} = {MODULE}_plain:old_cmd",
     ]
     if declare_help:
-        lines += [f"[{HELP_GROUP}]", f"{WITH_HELP} = {LONG_HELP}"]
+        lines += [f"[{HELP_GROUP}]", f"{WITH_HELP} = {help_value}"]
         if extra_help:
             lines.append(extra_help)
     (info / "entry_points.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -130,8 +156,10 @@ def ext(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     monkeypatch.setenv(SWITCH, "1")
     importlib.invalidate_caches()
     sys.modules.pop(MODULE, None)
+    sys.modules.pop(HELP_MODULE, None)
     yield root
     sys.modules.pop(MODULE, None)
+    sys.modules.pop(HELP_MODULE, None)
 
 
 def _group() -> _LazyCoreCommandGroup:
@@ -201,10 +229,64 @@ def test_the_real_command_still_runs_after_the_page(ext: Path) -> None:
 
 
 def test_a_help_entry_for_an_unregistered_command_is_ignored(ext: Path) -> None:
-    _make_dist(ext, declare_help=True, extra_help="omn26615-ghost = Not a command.")
+    _make_dist(
+        ext,
+        declare_help=True,
+        extra_help=f"omn26615-ghost = {HELP_MODULE}:WITH_HELP_LINE",
+    )
     importlib.invalidate_caches()
     page = _render()
     assert "omn26615-ghost" not in page
+
+
+def test_the_help_page_imports_the_help_module_and_not_the_command(
+    ext: Path,
+) -> None:
+    page = _render()
+    assert "Serve this install's projection" in page
+    assert HELP_MODULE in sys.modules
+    assert MODULE not in sys.modules
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(LONG_HELP, id="the-former-help-text-shape"),
+        pytest.param(f"{HELP_MODULE}:MISSING", id="attribute-does-not-exist"),
+        pytest.param("omn26615_no_such_module:LINE", id="module-does-not-exist"),
+        pytest.param(f"{HELP_MODULE}:NOT_A_LINE", id="attribute-is-not-a-string"),
+    ],
+)
+def test_a_help_value_that_gives_no_line_falls_back_to_the_command_help(
+    ext: Path, value: str
+) -> None:
+    served = _render()
+    sys.modules.pop(HELP_MODULE, None)
+    _make_dist(ext, declare_help=True, help_value=value)
+    importlib.invalidate_caches()
+    page = _render()
+    assert MODULE in sys.modules, "a broken declaration must fall back to loading"
+    assert page == served
+
+
+_REFERENCE = re.compile(r"[\w.]+\s*(:\s*[\w.]+\s*)?(\[.*\]\s*)?$")
+
+
+def test_every_declared_help_value_parses_as_an_object_reference(ext: Path) -> None:
+    """importlib_metadata 8.x raises ValueError for any value that is not one."""
+    declared = [
+        e
+        for e in importlib.metadata.entry_points(group=HELP_GROUP)
+        if e.name == WITH_HELP
+    ]
+    assert declared, "the fixture declares a help entry"
+    for entry_point in declared:
+        assert _REFERENCE.match(entry_point.value), entry_point.value
+    assert not _REFERENCE.match(LONG_HELP), "the former help-text value must not pass"
+    # The product reader resolves the declared reference to the string it names.
+    from omnibase_core.models.cli.model_cli_help_lines import declared_help_lines
+
+    assert declared_help_lines([WITH_HELP]) == {WITH_HELP: LONG_HELP}
 
 
 def _timed_help(site: Path, monkeypatch: pytest.MonkeyPatch) -> float:
