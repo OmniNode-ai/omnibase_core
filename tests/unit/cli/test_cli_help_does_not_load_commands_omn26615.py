@@ -283,6 +283,10 @@ def test_every_declared_help_value_parses_as_an_object_reference(ext: Path) -> N
     for entry_point in declared:
         assert _REFERENCE.match(entry_point.value), entry_point.value
     assert not _REFERENCE.match(LONG_HELP), "the former help-text value must not pass"
+    # The product reader resolves the declared reference to the string it names.
+    from omnibase_core.models.cli.model_cli_help_lines import declared_help_lines
+
+    assert declared_help_lines([WITH_HELP]) == {WITH_HELP: LONG_HELP}
 
 
 def _timed_help(site: Path, monkeypatch: pytest.MonkeyPatch) -> float:

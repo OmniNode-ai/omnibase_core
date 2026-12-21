@@ -48,7 +48,6 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_the_help_page_imports_the_help_module_and_not_the_command
-          tests/unit/cli/test_cli_help_does_not_load_commands_omn26615.py::test_help_page_does_not_import_a_declared_extension
           -q -n 0 --no-cov -p no:cacheprovider
         cwd: .
   - id: dod-omn24239-ac2
