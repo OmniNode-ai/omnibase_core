@@ -1,0 +1,56 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-28146
+title: "End the lab route of the retired dev-head job in the pinned public route list"
+summary: omniclaude's ten-minute job dev-head-red-alert asked a public repository for an internal runner
+  and was excused by a typed route. OMN-28141 retires the job, so its route ends here and the route ceiling
+  falls from 59 to 58. The checks already refuse an unrouted scheduled lab job and a new route.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28146-end-retired-route
+    statement: The packaged route list holds no route for a job that no longer exists, and its count may
+      only fall.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the packaged route list holds no route for omniclaude's auto-merge-stale-poller.yml
+          job dev-head-red-alert and its count ceiling is 58 -- falsifier: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py
+          -q -k 'retired_scheduled_lab_job or count_never_rises' fails at the merge base"
+      - id: AC2
+        statement: "AC2: integrated: omniclaude pre-commit at the core release carrying this change lists
+          no stale route for the retired job -- falsifier: onex scm run-list OmniNode-ai/omniclaude --workflow
+          auto-merge-stale-poller.yml --status queued reads no run created after the omniclaude change
+          merged"
+evidence_requirements:
+  - kind: tests
+    description: The route list and ceiling tests pass.
+    command: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov -k
+      retired_scheduled_lab_job
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28146-ac1-route-ended
+    description: The packaged route list holds no route for the retired job and the ceiling is 58.
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov
+          -k retired_scheduled_lab_job
+        cwd: .
+  - id: dod-omn28146-ac2-route-ended-proxy
+    description: "hosted proxy for AC2: the packaged route list holds no route for the retired job, so
+      omniclaude's hook at the release carrying this change has no stale route to list; the queued-run
+      reading is taken in omniclaude after its change merges."
+    source: manual
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/test_validator_public_lab_selection.py -q --no-cov
+          -k retired_scheduled_lab_job -k retired_scheduled_lab_job
+        cwd: .
