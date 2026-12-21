@@ -450,6 +450,10 @@ def test_family_k_resource_literal_fill_tick_4gi_line_is_refused() -> None:
 
 @pytest.mark.unit
 def test_family_k_resource_rendered_form_passes() -> None:
+    # The pair: the guard refuses the literal manifest, and the same manifest with its four
+    # quantities rendered from placeholders (or with no resources block) passes it.
+    literal = scan(_FILL_TICK_PATH, _FILL_TICK, _policy(), _rule_set())
+    assert [f.family for f in literal] == ["K", "K", "K", "K"]
     assert scan(_FILL_TICK_PATH, _FILL_TICK_RENDERED, _policy(), _rule_set()) == []
     without_block = "\n".join(_FILL_TICK.splitlines()[:7]) + "\n"
     assert scan(_FILL_TICK_PATH, without_block, _policy(), _rule_set()) == []
