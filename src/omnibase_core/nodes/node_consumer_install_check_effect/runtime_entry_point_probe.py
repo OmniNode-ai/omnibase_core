@@ -80,8 +80,12 @@ def _import_statement(error: BaseException, fallback: str) -> tuple[str, list[st
     )
 
 
-# ``onex.cli.help`` entry values are one-line help text, not import references
-# (OMN-26615), so loading them can only fail; they are metadata, not code.
+# ``onex.cli.help`` entries are metadata for the ``--help`` page, not commands: they
+# name a string of help text, the page reads one that does not load as no line and
+# prints the command's own help instead, and a consumer built before OMN-24239
+# declares the help text itself as the value, which cannot load. A help line that
+# drifts from its command is the producer's own drift test to catch, not an install
+# defect, so the probe leaves the group alone.
 _METADATA_ONLY_GROUPS = frozenset({"onex.cli.help"})
 
 

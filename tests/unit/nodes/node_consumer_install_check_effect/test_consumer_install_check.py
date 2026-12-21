@@ -437,7 +437,11 @@ def test_ac2_the_probe_names_import_line_and_missing_module(tmp_path: Path) -> N
 def test_the_probe_skips_the_help_text_group_and_still_loads_real_entry_points(
     tmp_path: Path,
 ) -> None:
-    """``onex.cli.help`` values are help text (OMN-26615), not import references."""
+    """``onex.cli.help`` entries are page metadata (OMN-26615), not commands.
+
+    The group is skipped whatever its value: a consumer built before OMN-24239
+    declares the help text itself, which is not an import reference.
+    """
     site = _replay_site(tmp_path, candidate_has_module=True)
     entry_points = site / "market_dist-1.0.dist-info" / "entry_points.txt"
     entry_points.write_text(

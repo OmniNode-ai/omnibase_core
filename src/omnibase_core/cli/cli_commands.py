@@ -22,6 +22,7 @@ from omnibase_core.enums.enum_log_level import EnumLogLevel
 from omnibase_core.errors.exception_groups import PYDANTIC_MODEL_ERRORS
 from omnibase_core.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.cli import model_cli_failure as _fail
+from omnibase_core.models.cli.model_cli_help_lines import declared_help_lines
 
 if TYPE_CHECKING:
     from omnibase_core.validation.validator_utils import ModelValidationResult
@@ -170,9 +171,8 @@ class _LazyCoreCommandGroup(click.Group):
     ) -> None:
         """List commands; a declared help line replaces importing the extension (OMN-26615)."""
         helps = {
-            e.name: click.Command(e.name, help=e.value)
-            for e in _entry_points(group=_HELP_GROUP)
-            if e.name in self._lazy_extensions and hasattr(e, "value")
+            name: click.Command(name, help=line)
+            for name, line in declared_help_lines(self._lazy_extensions).items()
         }
         self.commands.update(helps)
         try:
@@ -806,9 +806,6 @@ from importlib.metadata import EntryPoint
 from importlib.metadata import entry_points as _entry_points
 
 _CLI_EXTENSION_GROUP = "onex.cli"
-# A package declares its command's one-line help here (entry name = command name,
-# value = the help text) so ``--help`` reads metadata instead of importing it.
-_HELP_GROUP = "onex.cli.help"
 
 
 def _origin_of(entry_point: EntryPoint) -> str:
