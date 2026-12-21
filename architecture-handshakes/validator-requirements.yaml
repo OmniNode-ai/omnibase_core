@@ -325,6 +325,29 @@ required_validators:
     emits: required
     applies_to_repos: all
 
+  hardcoded-model-config:
+    description: |
+      Refuses hardcoded model ids, inference endpoints and private or lab deployment
+      facts outside contract overlays (OMN-19252, OMN-21147). Findings that already
+      stood are held by a shrink-only baseline in the governed repository. The path
+      classes live in the validator's policy.yaml, not in hook excludes.
+    central_source: "omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config"
+    pre_commit: required
+    ci_workflow: required
+    required_check_on_main: null
+    silent_skip_allowed: false
+    pre_commit_hook_ids:
+      - "check-hardcoded-model-config-compute"
+    ci_workflow_keywords:
+      - "runtime_hardcoded_model_config"
+      - "check-hardcoded-model-config-compute"
+      - "hardcoded-model-config-reusable"
+    excludes:
+      allowed: []
+      forbidden: ["^src/", "^tests/"]
+    emits: required
+    applies_to_repos: all
+
   branch-protection-rollout-guard:
     description: |
       PreToolUse Claude Code hook that blocks gh api PUT/PATCH .../branches/*/protection
@@ -921,6 +944,8 @@ model_b_rollup_enforcement:
         canonical-file-shape: ["canonical-file-shape"]
         # OMN-20298: shape-gate-independence runs as a ci.yml job, unconditional.
         shape-gate-independence: ["shape-gate-independence"]
+        # OMN-21147: the guard's ratchet job in ci.yml, unconditional.
+        hardcoded-model-config: ["hardcoded-model-config-ratchet"]
       # Machine-checkable intentional omissions. These validators are
       # ci_workflow: required and apply to omnibase_core, but are currently
       # grandfathered in validator-requirements-baseline.yaml as

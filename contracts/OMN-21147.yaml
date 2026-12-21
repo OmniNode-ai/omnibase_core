@@ -142,6 +142,16 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC7
+  - id: dod-omn21147-spec-requires-guard
+    description: The validator-requirements spec requires the guard's pre-commit hook and CI run, so a
+      governed repository without them is reported as a gap. Binds no criterion; required contexts are
+      not read by the spec consumer.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/validation/test_validator_requirements_hardcoded_model_omn21147.py
+          -q
+        cwd: ${OMNI_HOME}/omnibase_core
 emergency_bypass:
   enabled: false
   justification: ''
