@@ -1,0 +1,93 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-28040
+title: "The omnibase_core hard-coded-parameter ratchet misses limits, thresholds, intervals, ports and
+  values below 1"
+summary: The existing hardcoded_model_config gate (families O and B) is widened so that a limit, timeout,
+  retry, interval, batch size, threshold, lease, port, TTL or bound written as a literal is refused, as
+  an assignment, a keyword, a parameter default, a Field default, a prefix or embedded constant name,
+  a TypeScript default or fallback, and a value below one. A new family A refuses a generic loopback,
+  any-address or container-gateway host. The remediation names the contract or its overlay as the only
+  home. The baseline is regenerated once at the widened rule set and can only shrink.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28040-widen-parameter-ratchet
+    statement: The gate refuses a new hard-coded parameter literal of the kinds the operator rulings of
+      2026-12-21 name, and passes on its own baseline, with the contract as the only admitted home.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the O and B rules refuse a new literal for limit, max, min, interval, ttl, backoff,
+          delay, lease, deadline, batch, size, threshold, concurrency, workers, port and seconds names,
+          for values below 1, for Field(default=N) and for prefix and embedded constant names, and a generic
+          host and port default -- falsifier: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_params_omn28030.py
+          -q fails at the merge base and passes on the change"
+      - id: AC2
+        statement: "AC2: the committed baseline is regenerated once at the widened rule set and the check
+          passes on it and fails on a new literal added to a scanned file -- falsifier: the ratchet test
+          below"
+      - id: AC3
+        statement: "AC3: the B remediation text names the contract or its overlay as the only home and
+          no longer admits a model field default -- falsifier: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_params_omn28030.py
+          -q -k remediation"
+      - id: AC4
+        statement: "AC4: integrated: the whole-tree ratchet passes on the merged commit against the widened
+          rule set and the Hardcoded Model Config Ratchet job is part of the required CI Summary -- falsifier:
+          the whole-tree command below exits non-zero, or the job is not success on the merge commit"
+evidence_requirements:
+  - kind: tests
+    description: Planted-violation, clean-form, remediation and ratchet tests for the widened rule set.
+    command: uv run pytest tests/unit/validation/hardcoded_model_config -q
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28040-ac1-refused-literals
+    description: Every literal form the rulings name is refused with one issue of its rule, and the contract-read
+      forms pass.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_params_omn28030.py
+          -q -p no:randomly -k "new_parameter_literal or reading_a_parameter or typescript or below_one
+          or not_also_a_budget"
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC1
+  - id: dod-omn28040-ac2-ratchet
+    description: The ratchet passes on its baseline and fails on a new literal.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_params_omn28030.py
+          -q -p no:randomly -k "ratchet_passes_on_its_baseline"
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC2
+  - id: dod-omn28040-ac3-remediation
+    description: The remediation of O, B and A names the contract and the settings store as the only home.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_params_omn28030.py
+          -q -p no:randomly -k "remediation"
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC3
+  - id: dod-omn28040-ac4-whole-tree
+    description: The new family is declared in the rule contract and the whole-tree ratchet passes against
+      the regenerated baseline.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: command
+        check_value: |
+          bash -e -o pipefail -c '
+          grep -q "rule_id: literal_host_address" src/omnibase_core/validation/contracts/hardcoded_model_literals.validation.yaml
+          uv run --frozen python -m omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config --all --baseline config/hardcoded_model_config_baseline.yaml
+          '
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC4
