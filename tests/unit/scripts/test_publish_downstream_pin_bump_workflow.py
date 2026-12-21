@@ -359,15 +359,16 @@ cat "$TEST_ROOT/$snapshot.json" | /usr/bin/jq -r "$5"
     )
     gh.chmod(0o755)
     summary = tmp_path / "summary.md"
-    assert step["env"]["SETTLE_ATTEMPTS"] == "6"
-    assert step["env"]["SETTLE_SLEEP_SECONDS"] == "10"
+    # OMN-28040: the settle bounds are read from the repository variables, never held as literals.
+    assert "vars.SETTLE_ATTEMPTS" in step["env"]["SETTLE_ATTEMPTS"]
+    assert "vars.SETTLE_SLEEP_SECONDS" in step["env"]["SETTLE_SLEEP_SECONDS"]
     result = subprocess.run(
         ["bash", "-c", script],
         cwd=tmp_path,
         env={
             "PATH": str(tmp_path) + os.pathsep + os.defpath,
             "TEST_ROOT": str(tmp_path),
-            "SETTLE_ATTEMPTS": step["env"]["SETTLE_ATTEMPTS"],
+            "SETTLE_ATTEMPTS": "6",
             "SETTLE_SLEEP_SECONDS": "0",
             "GITHUB_STEP_SUMMARY": str(summary),
             "GITHUB_TOKEN": "x",

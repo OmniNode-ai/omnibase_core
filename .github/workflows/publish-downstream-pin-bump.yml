@@ -416,8 +416,8 @@ jobs:
       - name: Fail red on any real leg failure (no silent gates)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          SETTLE_ATTEMPTS: "6"
-          SETTLE_SLEEP_SECONDS: "10"
+          SETTLE_ATTEMPTS: ${{ vars.SETTLE_ATTEMPTS || '6' }}
+          SETTLE_SLEEP_SECONDS: ${{ vars.SETTLE_SLEEP_SECONDS || '10' }}
         run: |
           set -euo pipefail
           # OMN-20074 (run 39816628531): completed legs can briefly have null conclusions.

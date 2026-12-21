@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 class Policy:
-    gh_call_budget: int = 12
+    output_items_bound: int
 
 
-# GH_CALL_BUDGET = 12
+# OUTPUT_ITEMS_BOUND = 12

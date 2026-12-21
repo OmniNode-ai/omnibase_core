@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 
-"""Pure checker for K6 families O, G, F, P, S, H and B (OMN-21537) and family K (OMN-28034).
+"""Pure checker for K6 families O, G, F, P, S, H, B, K and A (OMN-21537, OMN-28034, OMN-28040).
 
 Facts in (one file's path and text, a rule set), ``ModelValidationIssue`` out: no file
 read, no clock, no environment. Every name, pattern, threshold and remediation text is a
@@ -11,18 +11,20 @@ instead of passing every file. The three facts a repository supplies (the first-
 organisation, the registry repository names, the lab host names) are arguments of
 ``load_rule_set``.
 
-* ``O``: an operational number bound to a name the row's patterns match, or passed to a call
-  the row names.
+* ``O``: an operational number bound to a name the row's patterns match, as an assignment, a
+  call keyword, a parameter default or a ``Field(default=N)``, or passed to a call the row names.
+  Every number above the row's floor counts, fractions included.
 * ``G``: a first-party repository URL (host plus the organisation fact), f-strings included.
 * ``F``: a filesystem location in code.
 * ``P``: a literal list of registry repository names.
 * ``S``: a ruling stamp bound as a value.
 * ``H``: a literal list of lab host names.
-* ``B``: a numeric budget, cap, window or bound assigned to a module-level constant.
+* ``B``: a numeric budget, cap, window, bound or default assigned to a module-level constant.
 * ``K``: a pod CPU, memory or ephemeral-storage quantity written in a manifest: under a
   ``limits`` or ``requests`` block, as the ``value`` of a patch whose ``path`` names one, or
   as a broker memory argument. A value the renderer fills (a placeholder) is not a quantity
   and passes; the default belongs in the contract and the override in the settings store.
+* ``A``: a generic loopback, any-address or container-gateway host literal.
 
 Python is judged on its syntax tree, so a comment is not there and a docstring is prose.
 Other text forms are judged line by line with comments removed.
@@ -54,6 +56,7 @@ from omnibase_core.validation.checker_hardcoded_model_views import (
     strip_comment,
 )
 from omnibase_core.validation.checker_rule_parameters import (
+    rule_float,
     rule_int,
     rule_string,
     rule_strings,
@@ -94,19 +97,21 @@ def load_rule_set(
     even while its family is off. Only enabled rows judge.
     """
     by_family = {rule_string(rule, _FAMILY_KEY): rule for rule in rules}
-    wanted = {"O", "G", "F", "P", "S", "H", "B", "K"}
+    wanted = {"O", "G", "F", "P", "S", "H", "B", "K", "A"}
     missing = wanted - by_family.keys()
     if missing:
         raise ModelOnexError(
             message=f"contract has no rule row for families {sorted(missing)}",
             error_code=EnumCoreErrorCode.INVALID_CONFIGURATION,
         )
-    o, g, f, p, s, h, b, k = (
-        by_family[key] for key in ("O", "G", "F", "P", "S", "H", "B", "K")
+    o, g, f, p, s, h, b, k, a = (
+        by_family[key] for key in ("O", "G", "F", "P", "S", "H", "B", "K", "A")
     )
     for pattern in (
         *rule_strings(o, "name_patterns"),
         *rule_strings(o, "text_patterns"),
+        *rule_strings(o, "slash_text_patterns"),
+        *rule_strings(a, "address_patterns"),
         *rule_strings(f, "parameter_name_patterns"),
         *rule_strings(f, "constant_name_patterns"),
         *rule_strings(b, "name_patterns"),
@@ -126,8 +131,11 @@ def load_rule_set(
         rows=tuple(_row(rule) for rule in rules if rule.enabled),
         o_name_patterns=rule_strings(o, "name_patterns"),
         o_call_names=rule_strings(o, "call_names"),
-        o_min_value=rule_int(o, "min_value"),
+        o_value_floor=rule_float(o, "value_floor"),
+        o_field_calls=rule_strings(o, "field_calls"),
+        o_constraint_keywords=rule_strings(o, "constraint_keywords"),
         o_text_patterns=rule_strings(o, "text_patterns"),
+        o_slash_text_patterns=rule_strings(o, "slash_text_patterns"),
         g_hosts=rule_strings(g, "hosts"),
         g_scheme_patterns=rule_strings(g, "scheme_patterns"),
         g_placeholder_pattern=rule_string(g, "placeholder_pattern"),
@@ -145,7 +153,7 @@ def load_rule_set(
         h_host_names=tuple(host_names),
         h_min_members=rule_int(h, "min_members"),
         b_name_patterns=rule_strings(b, "name_patterns"),
-        b_min_value=rule_int(b, "min_value"),
+        b_value_floor=rule_float(b, "value_floor"),
         b_text_pattern=rule_string(b, "text_pattern"),
         k_suffixes=rule_strings(k, "suffixes"),
         k_block_keys=rule_strings(k, "block_keys"),
@@ -154,6 +162,7 @@ def load_rule_set(
         k_quantity_pattern=rule_string(k, "quantity_pattern"),
         k_patch_path_pattern=rule_string(k, "patch_path_pattern"),
         k_arg_patterns=rule_strings(k, "arg_patterns"),
+        a_address_patterns=rule_strings(a, "address_patterns"),
         python_suffixes=tuple(python_suffixes),
         slash_comment_suffixes=tuple(slash_comment_suffixes),
         no_comment_suffixes=tuple(no_comment_suffixes),
@@ -172,6 +181,27 @@ def _number(node: ast.AST | None) -> float | None:
         and not isinstance(node.value, bool)
     ):
         return node.value
+    return None
+
+
+def _callee_last(node: ast.Call) -> str:
+    return _dotted(node.func).rsplit(".", 1)[-1]
+
+
+def _field_default(
+    node: ast.AST | None, rules: ModelHardcodedLiteralRuleSet
+) -> float | None:
+    """The number a ``Field(default=N)`` or ``Field(N)`` call declares, or None."""
+    if not isinstance(node, ast.Call):
+        return None
+    callee = _dotted(node.func)
+    if callee not in rules.o_field_calls:
+        return None
+    for kw in node.keywords:
+        if kw.arg == "default":
+            return _number(kw.value)
+    if node.args and callee.rsplit(".", 1)[-1] == "Field":
+        return _number(node.args[0])
     return None
 
 
@@ -255,6 +285,13 @@ def _url_pattern(
     return re.compile(f"(?:{schemes})(?:{hosts})[/:]{tail}")
 
 
+def _first_match(patterns: Iterable[re.Pattern[str]], text: str) -> str | None:
+    for pattern in patterns:
+        if hit := pattern.search(text):
+            return hit.group(0)
+    return None
+
+
 def _python_hits(
     tree: ast.Module, rules: ModelHardcodedLiteralRuleSet
 ) -> Iterator[Hit]:
@@ -266,6 +303,7 @@ def _python_hits(
     dot_dir = re.compile(rules.f_dot_directory_pattern)
     hosts = {h.lower() for h in rules.h_host_names}
     repos = set(rules.p_names)
+    address = [re.compile(pattern) for pattern in rules.a_address_patterns]
     module_level = {id(node) for node in tree.body}
     for node in ast.walk(tree):
         line = getattr(node, "lineno", 0)
@@ -273,18 +311,21 @@ def _python_hits(
             value = node.value
             for name in _target_names(node):
                 number = _number(value)
+                declared = (
+                    number if number is not None else _field_default(value, rules)
+                )
                 if (
                     "O" in families
-                    and number is not None
-                    and number >= rules.o_min_value
+                    and declared is not None
+                    and declared > rules.o_value_floor
                     and _any_match(rules.o_name_patterns, name)
                 ):
-                    yield line, "O", f"{name} = {number}"
+                    yield line, "O", f"{name} = {declared}"
                 if (
                     "B" in families
                     and id(node) in module_level
                     and number is not None
-                    and number >= rules.b_min_value
+                    and number > rules.b_value_floor
                     and _any_match(rules.b_name_patterns, name)
                 ):
                     yield line, "B", f"{name} = {number}"
@@ -307,12 +348,14 @@ def _python_hits(
         elif isinstance(node, ast.Call):
             callee = _dotted(node.func)
             if "O" in families:
+                constraint = callee in rules.o_field_calls
                 for kw in node.keywords:
                     number = _number(kw.value)
                     if (
                         kw.arg
                         and number is not None
-                        and number >= rules.o_min_value
+                        and number > rules.o_value_floor
+                        and not (constraint and kw.arg in rules.o_constraint_keywords)
                         and _any_match(rules.o_name_patterns, kw.arg)
                     ):
                         yield kw.value.lineno, "O", f"{kw.arg}={number}"
@@ -321,7 +364,7 @@ def _python_hits(
                 if (
                     last in rules.o_call_names
                     and first is not None
-                    and first >= rules.o_min_value
+                    and first > rules.o_value_floor
                 ):
                     yield line, "O", f"{last}({first})"
             if "F" in families and any(
@@ -348,7 +391,7 @@ def _python_hits(
                 if (
                     "O" in families
                     and number is not None
-                    and number >= rules.o_min_value
+                    and number > rules.o_value_floor
                     and _any_match(rules.o_name_patterns, arg.arg)
                 ):
                     yield default.lineno, "O", f"{arg.arg}={number}"
@@ -367,6 +410,8 @@ def _python_hits(
                     yield line, "G", hit.group(0)
             if "S" in families and (hit_s := stamp.search(rendered)):
                 yield line, "S", hit_s.group(0)
+            if "A" in families and (hit_a := _first_match(address, rendered)):
+                yield line, "A", hit_a
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             if id(node) in docs:
                 continue
@@ -376,6 +421,8 @@ def _python_hits(
                     yield node.lineno, "G", hit.group(0)
             if "S" in families and (hit_s := stamp.search(node.value)):
                 yield node.lineno, "S", hit_s.group(0)
+            if "A" in families and (hit_a := _first_match(address, node.value)):
+                yield node.lineno, "A", hit_a
         if isinstance(node, ast.Tuple | ast.List | ast.Set):
             names = _members(node)
             if "H" in families and sum(n.lower() in hosts for n in names) >= max(
@@ -400,6 +447,8 @@ def _text_hits(
     url = _url_pattern(rules, org_only=False)
     hosts = {h.lower() for h in rules.h_host_names}
     repos = set(rules.p_names)
+    address = [re.compile(pattern) for pattern in rules.a_address_patterns]
+    slash_form = file_suffix(path) in rules.slash_comment_suffixes
     for n, raw in enumerate(text.splitlines(), start=1):
         line = strip_comment(
             path, raw, rules.slash_comment_suffixes, rules.no_comment_suffixes
@@ -407,7 +456,12 @@ def _text_hits(
         if not line.strip():
             continue
         if "O" in families:
-            for pattern in rules.o_text_patterns:
+            patterns = (
+                (*rules.o_text_patterns, *rules.o_slash_text_patterns)
+                if slash_form
+                else rules.o_text_patterns
+            )
+            for pattern in patterns:
                 if hit := re.search(pattern, line):
                     yield n, "O", hit.group(0)
                     break
@@ -417,6 +471,8 @@ def _text_hits(
             yield n, "S", hit.group(0)
         if "B" in families and (hit := re.search(rules.b_text_pattern, line)):
             yield n, "B", hit.group(0)
+        if "A" in families and (matched_a := _first_match(address, line)):
+            yield n, "A", matched_a
         for names in _flow_members(line):
             if "H" in families and sum(m.lower() in hosts for m in names) >= max(
                 rules.h_min_members, 1
@@ -509,7 +565,8 @@ def scan_literals(
 ) -> list[Hit]:
     """Every ``(line, family, matched text)`` hit of the enabled families, in line order.
 
-    One hit per family per line, because the baseline is keyed by line content.
+    One hit per family per line, because the baseline is keyed by line content, and a line
+    judged ``O`` is not also judged ``B``.
     """
     posix = path.replace("\\", "/").removeprefix("./")
     if not rules.families() or any(
@@ -531,7 +588,13 @@ def scan_literals(
     seen: dict[tuple[int, LiteralFamily], Hit] = {}
     for hit in hits:
         seen.setdefault((hit[0], hit[1]), hit)
-    return [seen[key] for key in sorted(seen)]
+    # One finding per line for the numeric families: a line O already judges is not also B.
+    operational = {line for line, family in seen if family == "O"}
+    return [
+        seen[key]
+        for key in sorted(seen)
+        if not (key[1] == "B" and key[0] in operational)
+    ]
 
 
 def check_text(

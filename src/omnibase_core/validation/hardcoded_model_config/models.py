@@ -36,9 +36,10 @@ __all__ = [
 # of registry repository names. S: a ruling stamp bound as a value. H: a literal
 # list of lab host names. B: a numeric budget, cap, window or bound (K6,
 # OMN-21537). K: a pod CPU, memory or ephemeral-storage quantity written in a
-# manifest (OMN-28034).
+# manifest (OMN-28034). A: a generic loopback, any-address or container-gateway host
+# (OMN-28040).
 LiteralFamily = Literal[
-    "M", "E", "E-LAN", "D", "R", "L", "T", "N", "O", "G", "F", "P", "S", "H", "B", "K"
+    "M", "E", "E-LAN", "D", "R", "L", "T", "N", "O", "G", "F", "P", "S", "H", "B", "K", "A"
 ]
 
 LiteralPathClass = Literal[

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 
-"""ModelHardcodedLiteralRuleRow -- one enabled rule row of K6 families O, G, F, P, S, H and B (OMN-21537) and K (OMN-28034)."""
+"""ModelHardcodedLiteralRuleRow -- one enabled rule row of K6 families O, G, F, P, S, H, B, K and A (OMN-21537, OMN-28034, OMN-28040)."""
 
 from __future__ import annotations
 
