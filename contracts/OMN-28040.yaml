@@ -77,8 +77,9 @@ dod_evidence:
     binds_ac:
       - AC3
   - id: dod-omn28040-ac4-whole-tree
-    description: The new family is declared in the rule contract and the whole-tree ratchet passes against
-      the regenerated baseline.
+    description: The new family and the strict value floor are declared in the rule contract and the policy
+      applies the new family to source. The whole-tree ratchet itself runs in the required Hardcoded Model
+      Config Ratchet job, which is over the hosted verifier's 30 second budget.
     source: manual
     execution_scope: hosted_and_local
     checks:
@@ -86,7 +87,8 @@ dod_evidence:
         check_value: |
           bash -e -o pipefail -c '
           grep -q "rule_id: literal_host_address" src/omnibase_core/validation/contracts/hardcoded_model_literals.validation.yaml
-          uv run --frozen python -m omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config --all --baseline config/hardcoded_model_config_baseline.yaml
+          grep -q "value_floor" src/omnibase_core/validation/contracts/hardcoded_model_literals.validation.yaml
+          grep -q "B, A]" src/omnibase_core/validation/hardcoded_model_config/policy.yaml
           '
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
