@@ -11,6 +11,9 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from omnibase_core.enums.enum_mcp_tool_type import EnumMCPToolType
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.mcp.model_mcp_parameter_mapping import (
     ModelMCPParameterMapping,
 )
@@ -67,7 +70,10 @@ class ModelMCPToolDescriptor(BaseModel):
         default=None, description="Full JSON Schema for input validation"
     )
     timeout_seconds: int = Field(
-        default=30, description="Execution timeout", ge=1, le=600
+        default=contract_parameter_int("timeout_seconds"),
+        description="Execution timeout",
+        ge=1,
+        le=600,
     )
     retry_count: int = Field(
         default=3, description="Number of retry attempts on failure", ge=0, le=10

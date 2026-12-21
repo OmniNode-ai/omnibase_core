@@ -14,6 +14,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from omnibase_core.constants import TIMEOUT_DEFAULT_MS, TIMEOUT_LONG_MS, TIMEOUT_MIN_MS
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 
 __all__ = ["ModelEffectRetryPolicy"]
 
@@ -67,7 +70,7 @@ class ModelEffectRetryPolicy(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
     enabled: bool = Field(default=True)
-    max_retries: int = Field(default=3, ge=0, le=10)
+    max_retries: int = Field(default=contract_parameter_int("max_retries"), ge=0, le=10)
     backoff_strategy: Literal["fixed", "exponential", "linear"] = Field(
         default="exponential"
     )

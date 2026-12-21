@@ -55,6 +55,9 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from omnibase_core.enums.enum_event_sink_type import EnumEventSinkType
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.runtime.model_service_timings import packaged_service_timings
 
 __all__ = ["ModelEventDestination"]
@@ -148,7 +151,7 @@ class ModelEventDestination(BaseModel):
     )
 
     buffer_size: int = Field(
-        default=100,
+        default=contract_parameter_int("buffer_size"),
         description="Number of events to buffer before auto-flush. Default of 100 "
         "balances memory usage vs I/O frequency. Increase for high-throughput "
         "scenarios (reduces I/O overhead), decrease for low-latency scenarios "
@@ -213,7 +216,7 @@ class ModelEventDestination(BaseModel):
     def create_memory(
         cls,
         name: str = "memory",
-        buffer_size: int = 100,
+        buffer_size: int = contract_parameter_int("buffer_size"),
     ) -> ModelEventDestination:
         """
         Factory method for memory destination.
@@ -244,7 +247,7 @@ class ModelEventDestination(BaseModel):
         cls,
         name: str,
         file_path: str,
-        buffer_size: int = 100,
+        buffer_size: int = contract_parameter_int("buffer_size"),
         flush_interval_ms: int | None = None,
     ) -> ModelEventDestination:
         """
@@ -288,7 +291,7 @@ class ModelEventDestination(BaseModel):
         name: str,
         topic: str,
         bootstrap_servers: str,
-        buffer_size: int = 100,
+        buffer_size: int = contract_parameter_int("buffer_size"),
         flush_interval_ms: int | None = None,
     ) -> ModelEventDestination:
         """

@@ -13,6 +13,9 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.runtime.model_service_timings import packaged_service_timings
 from omnibase_core.types import TypedDictMetadataDict, TypedDictSerializedModel
@@ -37,8 +40,14 @@ class ModelNodeExecutionSettings(BaseModel):
     """
 
     # Execution control (3 fields)
-    max_retries: int = Field(default=3, description="Maximum retry attempts")
-    timeout_seconds: int = Field(default=30, description="Execution timeout")
+    max_retries: int = Field(
+        default=contract_parameter_int("max_retries"),
+        description="Maximum retry attempts",
+    )
+    timeout_seconds: int = Field(
+        default=contract_parameter_int("timeout_seconds"),
+        description="Execution timeout",
+    )
     batch_size: int = Field(default=1, description="Batch processing size")
 
     # Execution mode (1 field)
@@ -78,7 +87,7 @@ class ModelNodeExecutionSettings(BaseModel):
         return cls(
             batch_size=batch_size,
             parallel_execution=parallel,
-            max_retries=3,
+            max_retries=contract_parameter_int("max_retries"),
             timeout_seconds=packaged_service_timings().node_execution_default_wait_seconds,
         )
 

@@ -10,6 +10,9 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.primitives.model_semver import (
     ModelSemVer,
@@ -69,7 +72,10 @@ class ModelEventBusInputState(BaseModel):
         pattern="^(low|normal|high|critical)$",
     )
     timeout_seconds: int | None = Field(
-        default=30, description="Processing timeout in seconds", ge=1, le=3600
+        default=contract_parameter_int("timeout_seconds"),
+        description="Processing timeout in seconds",
+        ge=1,
+        le=3600,
     )
     retry_count: int | None = Field(
         default=3, description="Maximum retry attempts", ge=0, le=10

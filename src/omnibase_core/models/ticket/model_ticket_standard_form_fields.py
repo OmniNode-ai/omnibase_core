@@ -9,11 +9,14 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.ticket.model_ticket_business_brief import (
     ModelTicketBusinessBrief,
 )
 
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 
 # An external tracker ticket identifier such as ``OMN-1807``: not a UUID, and
 # not versioned. The ``OMN-<digits>`` pattern is a 1.1.0 rule enforced by

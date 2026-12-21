@@ -38,6 +38,9 @@ from typing import Literal
 
 from pydantic import Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.reducer.payloads.model_intent_payload_base import (
     ModelIntentPayloadBase,
 )
@@ -129,7 +132,7 @@ class ModelPayloadHTTP(ModelIntentPayloadBase):
     )
 
     timeout_seconds: int = Field(
-        default=30,
+        default=contract_parameter_int("timeout_seconds"),
         description="Request timeout in seconds. After this time, the request fails.",
         ge=1,
         le=300,

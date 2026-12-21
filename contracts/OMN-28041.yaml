@@ -1,0 +1,89 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-28041
+title: "Move the most repeated hard-coded parameters in omnibase_core into contract defaults"
+summary: The most repeated hard-coded numeric parameters of omnibase_core source (the string length bound,
+  the list item bound, retry attempts, timeouts in seconds and milliseconds, buffer size, the circuit-breaker
+  failure threshold and the cache TTL) are declared once as contract defaults in contracts/parameter_defaults.yaml,
+  each a ${env.NAME:default} reference the settings store overrides. The model fields and signatures that
+  held the literal read the contract through omnibase_core.overlays.contract_parameter_default. The shrink-only
+  baseline loses the entries these moves remove and gains none.
+delivers:
+  - AC1
+  - AC2
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28041-contract-parameter-defaults
+    statement: The top repeated parameter literals are contract defaults overridable in the settings store,
+      and no module holds a default of its own for them.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the top repeated values are declared once as a contract default read by the code,
+          and the call sites read it instead of holding the literal -- falsifier: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_parameter_defaults_omn28030.py
+          -q fails at the merge base and passes on the change"
+      - id: AC2
+        statement: "AC2: the shrink-only baseline loses the entries these moves remove and gains none
+          -- falsifier: the runtime with --base exits non-zero when an entry is added and zero on the
+          change"
+evidence_requirements:
+  - kind: tests
+    description: Contract default, store override, fail-closed and no-literal tests.
+    command: uv run pytest tests/unit/validation/hardcoded_model_config -q
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28041-ac1-contract-defaults
+    description: Each moved parameter's contract default equals the value the code held, the store override
+      changes it, an unknown or non-numeric value fails closed, a model default follows the override,
+      and no module holds a literal default for a declared parameter.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_parameter_defaults_omn28030.py
+          -q -n 0 --no-cov -p no:cacheprovider -p no:randomly -k "contract_default_is_the_value or settings_store_overrides
+          or fail_closed or model_default_follows or no_module_holds"
+        cwd: .
+    binds_ac:
+      - AC1
+  - id: dod-omn28041-ac2-baseline-shrinks
+    description: The baseline holds no entry its base did not, and every file that reads the contract
+      default passes against it (a whole-tree scan exceeds the hosted per-check budget).
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: command
+        check_value: |
+          bash -e -o pipefail -c '
+          test -f src/omnibase_core/contracts/parameter_defaults.yaml
+          git grep -l contract_parameter_default -- "src/*.py" | xargs uv run --frozen python -m omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config --baseline config/hardcoded_model_config_baseline.yaml
+          '
+        cwd: .
+    binds_ac:
+      - AC2
+  - id: dod-omn28041-ac3-whole-tree-ratchet
+    description: The whole-tree ratchet passes with the lowered baseline (the ticket's AC3, which this
+      contract does not claim). A whole-tree scan exceeds the hosted per-check budget, so only the local
+      Done gate runs this unbound check.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: uv run --frozen python -m omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config
+          --all --baseline config/hardcoded_model_config_baseline.yaml
+        cwd: .
+  - id: dod-omn28041-integration-proof
+    description: Run the contract parameter default tests on a lab host at the pushed head. Hosted CI
+      cannot reach the lab, so only the local Done gate runs this unbound check.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: env PYTHONDONTWRITEBYTECODE=1 onex lab-work run --repo OmniNode-ai/omnibase_core
+          --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-omn-28041 --kind test -- env PYTHONDONTWRITEBYTECODE=1
+          uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_parameter_defaults_omn28030.py
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .

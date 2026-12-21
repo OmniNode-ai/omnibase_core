@@ -43,6 +43,9 @@ from omnibase_core.enums.ticket.enum_dod_check_type import EnumDodCheckType
 from omnibase_core.enums.ticket.enum_dod_evidence_execution_scope import (
     EnumDodEvidenceExecutionScope,
 )
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.contracts.ticket.model_dod_evidence_check import (
     ModelDodEvidenceCheck,
 )
@@ -57,8 +60,8 @@ from omnibase_core.models.ticket.model_contract_delivered_by import (
     ModelContractDeliveredBy,
 )
 
-_MAX_STRING_LENGTH = 10000
-_MAX_LIST_ITEMS = 1000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 
 # OMN-20074. The two ``binds_ac`` refusals onex_change_control's
 # ``validate-yaml`` adds before it hands a ticket contract to core: it validates

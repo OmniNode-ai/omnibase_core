@@ -10,12 +10,15 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.ticket.model_golden_path_assertion import (
     ModelGoldenPathAssertion,
 )
 
-_MAX_STRING_LENGTH = 10000
-_MAX_LIST_ITEMS = 1000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 
 
 class ModelGoldenPathOutput(BaseModel):

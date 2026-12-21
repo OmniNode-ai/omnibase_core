@@ -7,6 +7,9 @@ from urllib.parse import urljoin, urlparse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.configuration.model_network_defaults import (
     ModelNetworkDefaults,
 )
@@ -55,13 +58,16 @@ class ModelRestApiConnectionConfig(BaseModel):
         description="Bearer token for authentication (secured)",
     )
     timeout_seconds: int = Field(
-        default=30,
+        default=contract_parameter_int("timeout_seconds"),
         description="Request timeout in seconds",
         ge=1,
         le=300,
     )
     max_retries: int = Field(
-        default=3, description="Maximum number of retries", ge=0, le=10
+        default=contract_parameter_int("max_retries"),
+        description="Maximum number of retries",
+        ge=0,
+        le=10,
     )
     headers: dict[str, str] | None = Field(
         default=None,

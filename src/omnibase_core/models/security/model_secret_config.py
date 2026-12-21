@@ -44,6 +44,9 @@ from omnibase_core.enums.enum_backend_type import EnumBackendType
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.enums.enum_latency_level import EnumLatencyLevel
 from omnibase_core.enums.enum_security_level import EnumSecurityLevel
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.runtime.model_service_timings import packaged_service_timings
 
@@ -148,7 +151,7 @@ class ModelSecretConfig(BaseModel):
     )
 
     cache_ttl_seconds: int = Field(
-        default=300,
+        default=contract_parameter_int("cache_ttl_seconds"),
         description="Secret cache TTL in seconds",
         ge=0,
         le=3600,

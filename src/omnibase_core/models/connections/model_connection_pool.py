@@ -13,6 +13,9 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.configuration.model_resilience_defaults import (
     ModelResilienceDefaults,
 )
@@ -34,7 +37,7 @@ class ModelConnectionPool(BaseModel):
 
     # Connection parameters
     timeout_seconds: int = Field(
-        default=30,
+        default=contract_parameter_int("timeout_seconds"),
         description="Connection timeout in seconds",
         ge=1,
         le=3600,

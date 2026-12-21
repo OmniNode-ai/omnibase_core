@@ -9,6 +9,9 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from omnibase_core.enums.governance.enum_dogfood_status import EnumDogfoodStatus
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.governance.model_delegation_health import (
     ModelDelegationHealth,
 )
@@ -26,7 +29,7 @@ from omnibase_core.models.governance.model_readiness_dimension import (
     ModelReadinessDimension,
 )
 
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 _MAX_LIST_ITEMS = 500
 _SEMVER_PATTERN = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"

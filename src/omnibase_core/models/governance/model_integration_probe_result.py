@@ -14,9 +14,12 @@ from omnibase_core.enums.governance.enum_integration_surface import (
 )
 from omnibase_core.enums.governance.enum_invariant_status import EnumInvariantStatus
 from omnibase_core.enums.governance.enum_probe_reason import EnumProbeReason
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 
 _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 
 
 class ModelIntegrationProbeResult(BaseModel):

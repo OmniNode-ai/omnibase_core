@@ -29,6 +29,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from omnibase_core.constants import TIMEOUT_DEFAULT_MS
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 
 __all__ = ["ModelActionExecutionContext"]
 
@@ -116,7 +119,7 @@ class ModelActionExecutionContext(BaseModel):
         description="Current retry attempt number (0-indexed)",
     )
     max_retries: int = Field(
-        default=3,
+        default=contract_parameter_int("max_retries"),
         ge=0,
         description="Maximum retry attempts before permanent failure",
     )

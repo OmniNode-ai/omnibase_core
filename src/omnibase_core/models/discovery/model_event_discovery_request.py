@@ -10,6 +10,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.discovery.model_event_descriptor import (
     EnumDiscoveryPhase,
     EnumEventType,
@@ -57,6 +60,9 @@ class ModelEventDiscoveryRequest(BaseModel):
         default=False,
         description="Whether to include inactive services",
     )
-    timeout_seconds: int = Field(default=30, description="Query timeout in seconds")
+    timeout_seconds: int = Field(
+        default=contract_parameter_int("timeout_seconds"),
+        description="Query timeout in seconds",
+    )
 
     model_config = ConfigDict(use_enum_values=True, extra="forbid")

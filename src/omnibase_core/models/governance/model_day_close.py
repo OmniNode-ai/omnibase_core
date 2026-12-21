@@ -8,6 +8,9 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.governance.model_day_close_actual_repo import (
     ModelDayCloseActualRepo,
 )
@@ -33,7 +36,7 @@ _SEMVER_PATTERN: re.Pattern[str] = re.compile(
 
 _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-_MAX_LIST_ITEMS = 1000
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 
 __all__ = [
     "ModelDayClose",

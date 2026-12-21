@@ -9,6 +9,10 @@ This model represents performance optimization settings for secret backends.
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 
 class ModelPerformanceOptimizationConfig(BaseModel):
     """Performance optimization configuration for secret backends."""
@@ -18,7 +22,7 @@ class ModelPerformanceOptimizationConfig(BaseModel):
     cache_enabled: bool = Field(default=True, description="Whether caching is enabled")
 
     cache_ttl_seconds: int = Field(
-        default=300,
+        default=contract_parameter_int("cache_ttl_seconds"),
         description="Cache time-to-live in seconds",
         ge=0,
         le=3600,

@@ -36,6 +36,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.types.type_serializable_value import SerializableValue
 
 __all__ = ["ModelReducerIntentPayload"]
@@ -222,7 +225,7 @@ class ModelReducerIntentPayload(BaseModel):
         ge=0,
     )
     max_retries: int = Field(
-        default=3,
+        default=contract_parameter_int("max_retries"),
         description="Maximum number of retry attempts allowed",
         ge=0,
     )

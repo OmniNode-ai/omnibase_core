@@ -51,6 +51,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from omnibase_core.enums.enum_execution_shape import EnumMessageCategory
 from omnibase_core.enums.enum_node_kind import EnumNodeKind
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 
 
 class ModelHandlerRegistration(BaseModel):
@@ -139,7 +142,7 @@ class ModelHandlerRegistration(BaseModel):
 
     # ---- Execution Configuration ----
     timeout_seconds: int = Field(
-        default=30,
+        default=contract_parameter_int("timeout_seconds"),
         description="Maximum execution time before timeout.",
         ge=1,
         le=3600,
@@ -151,7 +154,7 @@ class ModelHandlerRegistration(BaseModel):
         le=1000,
     )
     max_retries: int = Field(
-        default=3,
+        default=contract_parameter_int("max_retries"),
         description="Maximum retry attempts for failed executions.",
         ge=0,
         le=10,
