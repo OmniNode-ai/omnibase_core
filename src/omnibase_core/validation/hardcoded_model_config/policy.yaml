@@ -72,11 +72,14 @@ path_classes:
 
   # A file that starts a model server takes the model it serves from an
   # overlay, like any other configuration (OMN-21147). It may name an endpoint.
+  # A manifest takes its pod CPU and memory from the contract default and the
+  # settings store through the renderer, never as a literal (family K, OMN-28034,
+  # operator ruling 2026-12-21T12:03:22Z).
   - name: LAUNCH
     globs:
       - "deploy/systemd/*.service"
       - "k8s/**"
-    families: [M, E-LAN, D, R]
+    families: [M, E-LAN, D, R, K]
 
   - name: DOC
     globs:
@@ -103,7 +106,7 @@ path_classes:
   - name: SOURCE
     globs:
       - "**"
-    families: [M, E, E-LAN, D, R, L, T, N, O, G, F, P, S, H, B]
+    families: [M, E, E-LAN, D, R, L, T, N, O, G, F, P, S, H, B, K]
 
 # Family M: the plan's P1 model-family regex, applied case-insensitively.
 model_id_pattern: >-
@@ -150,6 +153,8 @@ retired_values:
   - "qwen38-serve"
   - "BIFROST_LOCAL_DS_V4_FLASH"
 
+# Family K (OMN-28034), a pod resource quantity in a manifest, applies to LAUNCH and
+# SOURCE; its vocabulary is the literal_pod_resource row of the same contract.
 # Families O, G, F, P, S, H and B (OMN-21537, K6) apply to SOURCE only. Their
 # vocabularies are the rule rows of validation/contracts/hardcoded_model_literals.validation.yaml
 # (patterns, name lists, thresholds, remediation) and three facts the runtime reads: the

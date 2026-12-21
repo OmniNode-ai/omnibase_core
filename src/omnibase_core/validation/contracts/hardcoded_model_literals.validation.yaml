@@ -8,9 +8,10 @@ validation:
     minor: 0
     patch: 0
   validator_id: hardcoded_model_literals
-  validator_name: Hardcoded Model Literals (K6 families O, G, F, P, S, H, B)
+  validator_name: Hardcoded Model Literals (K6 families O, G, F, P, S, H, B and family K)
   validator_description: |
-    K6 families O, G, F, P, S, H and B of hardcoded_model_config (OMN-21537, plan task T4.1b).
+    K6 families O, G, F, P, S, H and B of hardcoded_model_config (OMN-21537, plan task T4.1b),
+    and family K, a pod resource quantity in a manifest (OMN-28034).
     Every pattern, name list, threshold and remediation text is a parameters entry of a rule
     row; the checker spells none of them. Three facts come from the repository, not from here:
     the first-party organisation (github_org of the contract named by the G row), the registry
@@ -21,6 +22,8 @@ validation:
     a sleep. G a first-party repository URL, f-strings included. F a filesystem location in code.
     P a literal list of registry repository names. S a ruling stamp bound as a value. H a literal
     list of lab host names. B a numeric budget, cap, window or bound on a module-level constant.
+    K a pod CPU, memory or ephemeral-storage quantity written in a manifest rather than rendered
+    from the contract default and the settings store.
     A comment and a docstring are prose and pass.
 
   target_patterns:
@@ -163,6 +166,40 @@ validation:
           - '^[A-Z][A-Z0-9_]*_(BUDGET|LIMIT|MAX|CAP|WINDOW|BOUND)$'
         min_value: 1
         text_pattern: '^\s*(?:export\s+)?[A-Z][A-Z0-9_]*_(BUDGET|LIMIT|MAX|CAP|WINDOW|BOUND)\s*[:=]\s*["'']?[0-9]+'
+
+    # OMN-28034, operator ruling 2026-12-21T12:03:22Z: pod memory and CPU limits are
+    # configuration, a default in the node's contract, overridable in the settings store,
+    # rendered into the manifest; never a literal in a repository manifest.
+    - rule_id: literal_pod_resource
+      description: >-
+        A pod CPU, memory or ephemeral-storage quantity is a literal in a manifest: under a container's
+        resources limits or requests, as the value of a patch whose path names one, or as a broker memory
+        argument.
+      severity: error
+      enabled: true
+      parameters:
+        family: 'K'
+        remediation: >-
+          Declare the requests and limits in the node contract (or, for a service with no node contract,
+          the environment's settings record), override them in the settings store, and let the renderer
+          write them into the manifest; do not write the quantity in the manifest.
+        suffixes:
+          - .yaml
+          - .yml
+        block_keys:
+          - limits
+          - requests
+        resource_keys:
+          - cpu
+          - memory
+          - ephemeral-storage
+        # One YAML mapping line: the indentation and list-item dashes before the key (their
+        # width is the column a block ends at), the key, optionally quoted, and its value.
+        key_line_pattern: '^(?P<lead> *(?:- +)*)(?P<key>["'']?[\w./-]+["'']?) *:(?: +(?P<value>.*))?$'
+        quantity_pattern: '^["'']?[0-9]+(?:\.[0-9]+)?(?:[eE][0-9]+|[KMGTPE]i?|[kmun])?["'']?$'
+        patch_path_pattern: '/resources/(?:limits|requests)/(?:cpu|memory|ephemeral-storage)\b'
+        arg_patterns:
+          - '(?:^|[\s"''])--(?:memory|smp)=[0-9][\w.]*'
 
   suppression_comments: []
 

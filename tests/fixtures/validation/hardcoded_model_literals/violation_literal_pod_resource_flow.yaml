@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+# A flow mapping carries the same literal on one line.
+containers:
+  - name: writer-alarm
+    resources:
+      limits: {memory: 128Mi}
