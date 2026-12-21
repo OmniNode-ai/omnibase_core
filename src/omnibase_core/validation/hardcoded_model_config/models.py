@@ -38,19 +38,13 @@ __all__ = [
 # OMN-21537). K: a pod CPU, memory or ephemeral-storage quantity written in a
 # manifest (OMN-28034). A: a generic loopback, any-address or container-gateway host
 # (OMN-28040).
-LiteralFamily = Literal[
-    "M", "E", "E-LAN", "D", "R", "L", "T", "N", "O", "G", "F", "P", "S", "H", "B", "K", "A"
+_LiteralFamilyCore = Literal[
+    "M", "E", "E-LAN", "D", "R", "L", "T", "N", "O", "G", "F", "P", "S", "H", "B", "K"
 ]
+LiteralFamily = Literal[_LiteralFamilyCore, "A"]
 
 LiteralPathClass = Literal[
-    "HISTORICAL",
-    "GUARD",
-    "OVERLAY",
-    "EXAMPLE",
-    "LAUNCH",
-    "DOC",
-    "TEST",
-    "SOURCE",
+    "HISTORICAL", "GUARD", "OVERLAY", "EXAMPLE", "LAUNCH", "DOC", "TEST", "SOURCE"
 ]
 
 
