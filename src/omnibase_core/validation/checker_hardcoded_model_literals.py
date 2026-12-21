@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 
-"""Pure checker for K6 families O, G, F, P, S, H and B (OMN-21537).
+"""Pure checker for K6 families O, G, F, P, S, H and B (OMN-21537) and family K (OMN-28034).
 
 Facts in (one file's path and text, a rule set), ``ModelValidationIssue`` out: no file
 read, no clock, no environment. Every name, pattern, threshold and remediation text is a
@@ -19,6 +19,10 @@ organisation, the registry repository names, the lab host names) are arguments o
 * ``S``: a ruling stamp bound as a value.
 * ``H``: a literal list of lab host names.
 * ``B``: a numeric budget, cap, window or bound assigned to a module-level constant.
+* ``K``: a pod CPU, memory or ephemeral-storage quantity written in a manifest: under a
+  ``limits`` or ``requests`` block, as the ``value`` of a patch whose ``path`` names one, or
+  as a broker memory argument. A value the renderer fills (a placeholder) is not a quantity
+  and passes; the default belongs in the contract and the override in the settings store.
 
 Python is judged on its syntax tree, so a comment is not there and a docstring is prose.
 Other text forms are judged line by line with comments removed.
@@ -90,14 +94,16 @@ def load_rule_set(
     even while its family is off. Only enabled rows judge.
     """
     by_family = {rule_string(rule, _FAMILY_KEY): rule for rule in rules}
-    wanted = {"O", "G", "F", "P", "S", "H", "B"}
+    wanted = {"O", "G", "F", "P", "S", "H", "B", "K"}
     missing = wanted - by_family.keys()
     if missing:
         raise ModelOnexError(
             message=f"contract has no rule row for families {sorted(missing)}",
             error_code=EnumCoreErrorCode.INVALID_CONFIGURATION,
         )
-    o, g, f, p, s, h, b = (by_family[k] for k in ("O", "G", "F", "P", "S", "H", "B"))
+    o, g, f, p, s, h, b, k = (
+        by_family[key] for key in ("O", "G", "F", "P", "S", "H", "B", "K")
+    )
     for pattern in (
         *rule_strings(o, "name_patterns"),
         *rule_strings(o, "text_patterns"),
@@ -110,6 +116,10 @@ def load_rule_set(
         rule_string(s, "stamp_pattern"),
         rule_string(s, "text_pattern"),
         rule_string(b, "text_pattern"),
+        rule_string(k, "key_line_pattern"),
+        rule_string(k, "quantity_pattern"),
+        rule_string(k, "patch_path_pattern"),
+        *rule_strings(k, "arg_patterns"),
     ):
         re.compile(pattern)
     return ModelHardcodedLiteralRuleSet(
@@ -137,6 +147,13 @@ def load_rule_set(
         b_name_patterns=rule_strings(b, "name_patterns"),
         b_min_value=rule_int(b, "min_value"),
         b_text_pattern=rule_string(b, "text_pattern"),
+        k_suffixes=rule_strings(k, "suffixes"),
+        k_block_keys=rule_strings(k, "block_keys"),
+        k_resource_keys=rule_strings(k, "resource_keys"),
+        k_key_line_pattern=rule_string(k, "key_line_pattern"),
+        k_quantity_pattern=rule_string(k, "quantity_pattern"),
+        k_patch_path_pattern=rule_string(k, "patch_path_pattern"),
+        k_arg_patterns=rule_strings(k, "arg_patterns"),
         python_suffixes=tuple(python_suffixes),
         slash_comment_suffixes=tuple(slash_comment_suffixes),
         no_comment_suffixes=tuple(no_comment_suffixes),
@@ -411,6 +428,82 @@ def _text_hits(
                 yield n, "P", ",".join(names)
 
 
+def _resource_hits(
+    path: str, text: str, rules: ModelHardcodedLiteralRuleSet
+) -> Iterator[Hit]:
+    """Family K: pod resource quantities written in a YAML manifest.
+
+    Three shapes: a ``limits``/``requests`` block (or flow mapping) whose resource keys carry
+    a quantity; a patch item whose ``path`` names a resource and whose ``value`` is a quantity;
+    and a container argument the row's ``arg_patterns`` match. Indentation decides where a
+    block ends, so a sibling key closes it.
+    """
+    if file_suffix(path) not in rules.k_suffixes:
+        return
+    key_line = re.compile(rules.k_key_line_pattern)
+    quantity = re.compile(rules.k_quantity_pattern)
+    patch_path = re.compile(rules.k_patch_path_pattern)
+    args = [re.compile(pattern) for pattern in rules.k_arg_patterns]
+    blocks = set(rules.k_block_keys)
+    resources = set(rules.k_resource_keys)
+    flow_pair = (
+        re.compile(
+            r"(?P<key>"
+            + "|".join(re.escape(r) for r in sorted(resources))
+            + r")\s*:\s*(?P<value>[^,}]+)"
+        )
+        if resources
+        else None
+    )
+    block_col: int | None = None
+    patch_col: int | None = None
+    for n, raw in enumerate(text.splitlines(), start=1):
+        line = strip_comment(
+            path, raw, rules.slash_comment_suffixes, rules.no_comment_suffixes
+        )
+        if not line.strip():
+            continue
+        for pattern in args:
+            if hit := pattern.search(line):
+                yield n, "K", hit.group(0).strip()
+                break
+        match = key_line.match(line)
+        if match is None:
+            continue
+        col = len(match.group("lead"))
+        item_start = "-" in match.group("lead")
+        key = match.group("key").strip("\"'")
+        value = (match.group("value") or "").strip()
+        if block_col is not None and col <= block_col:
+            block_col = None
+        if patch_col is not None and (
+            col < patch_col or (col == patch_col and item_start)
+        ):
+            patch_col = None
+        if block_col is not None and key in resources and quantity.match(value):
+            yield n, "K", f"{key}: {value}"
+            continue
+        if key in blocks:
+            if not value:
+                block_col = col
+            elif value.startswith("{") and flow_pair is not None:
+                for pair in flow_pair.finditer(value):
+                    if quantity.match(pair.group("value").strip()):
+                        yield n, "K", pair.group(0).strip()
+                        break
+            continue
+        if key == "path" and patch_path.search(value):
+            patch_col = col
+            continue
+        if (
+            patch_col is not None
+            and key == "value"
+            and col == patch_col
+            and quantity.match(value)
+        ):
+            yield n, "K", f"{key}: {value}"
+
+
 def scan_literals(
     path: str, text: str, rules: ModelHardcodedLiteralRuleSet
 ) -> list[Hit]:
@@ -433,6 +526,8 @@ def scan_literals(
             hits = _python_hits(tree, rules)
     else:
         hits = _text_hits(path, text, rules)
+    if "K" in rules.families():
+        hits = [*hits, *_resource_hits(path, text, rules)]
     seen: dict[tuple[int, LiteralFamily], Hit] = {}
     for hit in hits:
         seen.setdefault((hit[0], hit[1]), hit)

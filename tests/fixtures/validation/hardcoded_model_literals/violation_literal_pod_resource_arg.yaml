@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+# A broker container whose memory argument is a literal, as dev Redpanda in
+# omninode_infra#2590. Its resources block is rendered.
+containers:
+  - name: redpanda
+    args:
+      - redpanda
+      - start
+      - --memory=6G
+    resources:
+      requests:
+        memory: "${runtime_resources.redpanda.requests.memory}"
+      limits:
+        memory: "${runtime_resources.redpanda.limits.memory}"

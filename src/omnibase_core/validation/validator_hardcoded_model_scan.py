@@ -76,7 +76,7 @@ def unjudged_families(
     unjudged: set[str] = set()
     if not (policy.lab_host_names or policy.lab_ports):
         unjudged.add("D")
-    literal_families = frozenset("OGFPSHB")
+    literal_families = frozenset("OGFPSHBK")
     if literals is None:
         return frozenset(unjudged | literal_families)
     unjudged |= literal_families - literals.families()

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 
-"""ModelHardcodedLiteralRuleSet -- the rule rows of K6 families O, G, F, P, S, H and B (OMN-21537)."""
+"""ModelHardcodedLiteralRuleSet -- the rule rows of K6 families O, G, F, P, S, H and B (OMN-21537) and K (OMN-28034)."""
 
 from __future__ import annotations
 
@@ -45,6 +45,13 @@ class ModelHardcodedLiteralRuleSet:
     b_name_patterns: tuple[str, ...]
     b_min_value: int
     b_text_pattern: str
+    k_suffixes: tuple[str, ...]
+    k_block_keys: tuple[str, ...]
+    k_resource_keys: tuple[str, ...]
+    k_key_line_pattern: str
+    k_quantity_pattern: str
+    k_patch_path_pattern: str
+    k_arg_patterns: tuple[str, ...]
     python_suffixes: tuple[str, ...]
     slash_comment_suffixes: tuple[str, ...]
     no_comment_suffixes: tuple[str, ...]

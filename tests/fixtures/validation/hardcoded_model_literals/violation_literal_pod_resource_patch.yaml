@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+# A kustomize patch that sets a CPU limit as a literal, as omninode_infra#2590 did for
+# runtime-effects (merged 1ea79eec).
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: omninode-runtime-effects
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "2"

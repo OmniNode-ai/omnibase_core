@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+# The fill-tick CronJob container as omninode_infra#2585 wrote it at 33b3c14 (OMN-28030):
+# the memory limit is a literal in the manifest. Only that line is a literal here; the
+# other three quantities are rendered.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fill-tick
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: fill-tick
+              image: lab-registry.example/onex-lab/omninode-factory:placeholder
+              resources:
+                requests:
+                  cpu: "${runtime_resources.fill-tick.requests.cpu}"
+                  memory: "${runtime_resources.fill-tick.requests.memory}"
+                limits:
+                  cpu: "${runtime_resources.fill-tick.limits.cpu}"
+                  memory: "4Gi"

@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+# The rendered form: the manifest names no quantity. The fill-tick container takes its
+# requests and limits from the renderer, which reads the node contract's default and the
+# settings store's override; the second container has no resources block, and the renderer
+# adds it as a patch. A limits block that is not a pod resource, and a patch to some other
+# path, are not judged.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fill-tick
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: fill-tick
+              image: lab-registry.example/onex-lab/omninode-factory:placeholder
+              args:
+                - --reserve-memory=0M
+              resources:
+                requests:
+                  cpu: "${runtime_resources.fill-tick.requests.cpu}"
+                  memory: "${runtime_resources.fill-tick.requests.memory}"
+                limits:
+                  cpu: "${runtime_resources.fill-tick.limits.cpu}"
+                  memory: "${runtime_resources.fill-tick.limits.memory}"
+            - name: sidecar
+              image: lab-registry.example/onex-lab/omninode-factory:placeholder
+          rate:
+            limits:
+              requests_per_minute: 30
+patches:
+  - target:
+      kind: Deployment
+      name: omninode-runtime-effects
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
