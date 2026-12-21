@@ -47,8 +47,8 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_parameter_defaults_omn28030.py
-          -q -p no:randomly -k "contract_default_is_the_value or settings_store_overrides or fail_closed
-          or model_default_follows or no_module_holds"
+          -q -n 0 --no-cov -p no:cacheprovider -p no:randomly -k "contract_default_is_the_value or settings_store_overrides
+          or fail_closed or model_default_follows or no_module_holds"
         cwd: .
     binds_ac:
       - AC1
