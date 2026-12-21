@@ -106,7 +106,7 @@ path_classes:
   - name: SOURCE
     globs:
       - "**"
-    families: [M, E, E-LAN, D, R, L, T, N, O, G, F, P, S, H, B, K]
+    families: [M, E, E-LAN, D, R, L, T, N, O, G, F, P, S, H, B, K, A]
 
 # Family M: the plan's P1 model-family regex, applied case-insensitively.
 model_id_pattern: >-
@@ -155,7 +155,7 @@ retired_values:
 
 # Family K (OMN-28034), a pod resource quantity in a manifest, applies to LAUNCH and
 # SOURCE; its vocabulary is the literal_pod_resource row of the same contract.
-# Families O, G, F, P, S, H and B (OMN-21537, K6) apply to SOURCE only. Their
+# Families O, G, F, P, S, H, B and A (OMN-21537, K6; A OMN-28040) apply to SOURCE only. Their
 # vocabularies are the rule rows of validation/contracts/hardcoded_model_literals.validation.yaml
 # (patterns, name lists, thresholds, remediation) and three facts the runtime reads: the
 # first-party organisation and the registry repository names, both from

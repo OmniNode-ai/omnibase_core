@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
-"""K6 families O, G, F, P, S, H and B (OMN-21537, plan task T4.1b) and family K (OMN-28034)."""
+"""K6 families O, G, F, P, S, H, B, K and A (OMN-21537, plan task T4.1b; OMN-28034; OMN-28040)."""
 
 from __future__ import annotations
 
@@ -53,6 +53,7 @@ RULE_IDS = {
     "H": "literal_host_list",
     "B": "literal_budget_constant",
     "K": "literal_pod_resource",
+    "A": "literal_host_address",
 }
 
 
@@ -135,7 +136,8 @@ PLANTED = [
     ("S", 'RULING = "RULING 2026-10-28T13:32:09Z"'),
     ("H", 'HOSTS = ("h201", "h202")'),
     ("P", 'REPOS = ("omnibase_core", "omnimarket")'),
-    ("B", "GH_CALL_BUDGET = 12"),
+    ("B", "OUTPUT_ITEMS_BOUND = 12"),
+    ("A", 'BIND = "0.0.0.0"'),
 ]
 
 
@@ -176,7 +178,25 @@ def test_checker_is_pure_facts_in_issues_out(monkeypatch: pytest.MonkeyPatch) ->
 MUTATIONS: list[tuple[str, str, str, object]] = [
     ("O", "name_patterns", "violation_literal_operational_number_constant.py", []),
     ("O", "call_names", "violation_literal_operational_number_sleep.py", []),
-    ("O", "min_value", "violation_literal_operational_number.py", 10**9),
+    ("O", "value_floor", "violation_literal_operational_number.py", 10**9),
+    (
+        "O",
+        "field_calls",
+        "violation_literal_operational_number_field_default.py",
+        [],
+    ),
+    (
+        "O",
+        "constraint_keywords",
+        "mutation_literal_operational_number_constraint.py",
+        [],
+    ),
+    (
+        "O",
+        "slash_text_patterns",
+        "violation_literal_operational_number_default.ts",
+        [],
+    ),
     ("O", "text_patterns", "violation_literal_operational_number_workflow.yml", []),
     ("G", "hosts", "violation_literal_first_party_url_literal.py", ["other.invalid"]),
     ("G", "scheme_patterns", "violation_literal_first_party_url_literal.py", []),
@@ -218,7 +238,8 @@ MUTATIONS: list[tuple[str, str, str, object]] = [
     ("S", "text_pattern", "violation_literal_ruling_stamp.yml", "NEVER_X"),
     ("H", "min_members", "violation_literal_host_list.py", 3),
     ("B", "name_patterns", "violation_literal_budget_constant.py", ["^NEVER$"]),
-    ("B", "min_value", "violation_literal_budget_constant.py", 10**9),
+    ("B", "value_floor", "violation_literal_budget_constant.py", 10**9),
+    ("A", "address_patterns", "violation_literal_host_address.py", []),
     ("B", "text_pattern", "violation_literal_budget_constant_env.yml", "NEVER_X"),
     ("K", "suffixes", "violation_literal_pod_resource.yaml", []),
     ("K", "block_keys", "violation_literal_pod_resource.yaml", []),
@@ -242,8 +263,8 @@ def test_every_parameters_key_changes_the_verdict_on_its_fixture(
     rule_id = _row_of(family).rule_id
     clean_value = (_row_of(family).parameters or {})[key]
     assert mutated != clean_value
-    if fixture.startswith("mutation_literal_repository_list_extra"):
-        # the extra names are what makes this fixture a violation
+    if fixture.startswith("mutation_"):
+        # the mutated value is what makes this fixture a violation
         assert _issues(fixture) == []
         assert _issues(fixture, _with(rule_id, **{key: mutated})) == [rule_id]
         return
@@ -283,7 +304,7 @@ def test_mutation_table_covers_every_parameters_key() -> None:
     [
         {"name_patterns": "not-a-list"},
         {"name_patterns": ["("]},
-        {"min_value": "one"},
+        {"value_floor": "zero"},
         {"remediation": ""},
         {"family": ""},
     ],

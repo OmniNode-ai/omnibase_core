@@ -8,10 +8,10 @@ validation:
     minor: 0
     patch: 0
   validator_id: hardcoded_model_literals
-  validator_name: Hardcoded Model Literals (K6 families O, G, F, P, S, H, B and family K)
+  validator_name: Hardcoded Model Literals (K6 families O, G, F, P, S, H, B, K, A)
   validator_description: |
-    K6 families O, G, F, P, S, H and B of hardcoded_model_config (OMN-21537, plan task T4.1b),
-    and family K, a pod resource quantity in a manifest (OMN-28034).
+    K6 families O, G, F, P, S, H, B, K and A of hardcoded_model_config (OMN-21537, plan task T4.1b;
+    OMN-28034 added K; OMN-28040 widened O and B and added A).
     Every pattern, name list, threshold and remediation text is a parameters entry of a rule
     row; the checker spells none of them. Three facts come from the repository, not from here:
     the first-party organisation (github_org of the contract named by the G row), the registry
@@ -24,7 +24,12 @@ validation:
     list of lab host names. B a numeric budget, cap, window or bound on a module-level constant.
     K a pod CPU, memory or ephemeral-storage quantity written in a manifest rather than rendered
     from the contract default and the settings store.
-    A comment and a docstring are prose and pass.
+    A a generic loopback, any-address or container-gateway host, bare or with a port. A comment and
+    a docstring are prose and pass.
+
+    The rule (operator rulings 2026-12-21): a limit, timeout, retry, interval, batch size,
+    threshold, lease, port, URL, host or model name lives only as a contract default that the
+    settings store can override; code reads it and never holds its own default.
 
   target_patterns:
     - "**/*.py"
@@ -49,27 +54,58 @@ validation:
   rules:
     - rule_id: literal_operational_number
       description: >-
-        An operational number (timeout, millisecond or chunk size, attempt or retry count, sleep) is a
-        literal in code or a workflow.
+        An operational number (timeout, limit, retry or attempt count, interval, delay, lease, threshold,
+        batch or buffer size, concurrency, port, TTL, bound or sleep) is a literal in code or a workflow,
+        as an assignment, a keyword, a parameter default or a Field default.
       severity: error
       enabled: true
       parameters:
         family: 'O'
         remediation: >-
-          Declare the number in the contract or its overlay and read it through the injected configuration;
-          do not write it in code or a workflow.
+          Declare the number as a default of the owning contract, overridable in the settings store, and
+          read it through the injected configuration; do not write it, or a default for it, in code or
+          a workflow.
         name_patterns:
           - '(?i)timeout'
-          - '(?i)_ms$'
+          - '(?i)_(ms|s|sec|secs)$'
           - '(?i)(^|_)chunk'
-          - '(?i)(^|_)(attempts|retries)$'
+          - '(?i)(^|_)(attempts|retries|retry|interval|poll|backoff|delay|limit|limits|cap|budget|window|batch|size|bytes|threshold|ttl|concurrency|workers?|parallel|port|lease|deadline|grace|cooldown|quota|top_k|depth|lag|seconds|minutes|hours|duration|period)(_|$)'
+          - '(?i)(^|_)(max|min)_'
+          - '(?i)_(max|min)$'
         call_names:
           - sleep
-        min_value: 1
+        value_floor: 0
+        field_calls:
+          - Field
+          - pydantic.Field
+          - conint
+          - confloat
+          - condecimal
+          - constr
+          - conlist
+          - conset
+          - confrozenset
+          - conbytes
+          - StringConstraints
+          - pydantic.StringConstraints
+        constraint_keywords:
+          - ge
+          - gt
+          - le
+          - lt
+          - multiple_of
+          - min_length
+          - max_length
+          - min_items
+          - max_items
+          - max_digits
+          - decimal_places
         text_patterns:
           - '\bsleep\s+[0-9]+'
           - 'attempt\s*<=?\s*[0-9]+'
           - '(?i)_TIMEOUT[A-Z_]*\s*[:=]\s*["'']?[0-9]+'
+        slash_text_patterns:
+          - '(?i)\b[\w.]*(?:timeout|interval|limit|retries|retry|attempts|delay|backoff|ttl|threshold|batch|concurrency|workers|port|lease|deadline|size|max|min|ms|seconds)[\w.]*(?:\s*:\s*number)?\s*(?:=(?!=)|\?\?|\|\||:(?!:))\s*["'']?[0-9]'
 
     - rule_id: literal_first_party_url
       description: A first-party repository URL (host plus the organisation of the repository layer map)
@@ -154,18 +190,37 @@ validation:
         min_members: 2
 
     - rule_id: literal_budget_constant
-      description: A numeric budget, cap, window or bound is a module-level constant.
+      description: A numeric budget, cap, window, bound or default is a module-level constant.
       severity: error
       enabled: true
       parameters:
         family: 'B'
         remediation: >-
-          Declare the budget in the contract or its overlay (a policy model field default is the one admitted
-          home); do not write it as a module constant.
+          Declare the budget as a default of the owning contract, overridable in the settings store, and
+          read it through the injected configuration; the contract or its overlay is the only home, so
+          do not write it as a module constant or as a model field default.
         name_patterns:
-          - '^[A-Z][A-Z0-9_]*_(BUDGET|LIMIT|MAX|CAP|WINDOW|BOUND)$'
-        min_value: 1
-        text_pattern: '^\s*(?:export\s+)?[A-Z][A-Z0-9_]*_(BUDGET|LIMIT|MAX|CAP|WINDOW|BOUND)\s*[:=]\s*["'']?[0-9]+'
+          - '^_?[A-Z][A-Z0-9_]*_(BUDGET|LIMIT|MAX|MIN|CAP|WINDOW|BOUND|LENGTH|ITEMS|SIZE|TTL|TIMEOUT|INTERVAL|THRESHOLD|RETRIES|ATTEMPTS|DELAY|LEASE|DEADLINE|BATCH|PORT)$'
+          - '^_?(MAX|MIN|DEFAULT|LIMIT)_[A-Z0-9_]+$'
+          - '^_?[A-Z][A-Z0-9_]*_(BOUND|LIMIT|MAX|BUDGET)_[A-Z0-9_]+$'
+        value_floor: 0
+        text_pattern: '^\s*(?:export\s+)?(?:const\s+)?(?:_?[A-Z][A-Z0-9_]*_(?:BUDGET|LIMIT|MAX|MIN|CAP|WINDOW|BOUND|LENGTH|ITEMS|SIZE|TTL|TIMEOUT|INTERVAL|THRESHOLD|RETRIES|ATTEMPTS|DELAY|LEASE|DEADLINE|BATCH|PORT)|_?(?:MAX|MIN|DEFAULT|LIMIT)_[A-Z0-9_]+)\s*[:=]\s*["'']?[0-9]+'
+
+    - rule_id: literal_host_address
+      description: A generic loopback, any-address or container-gateway host (localhost, 127.0.0.1, 0.0.0.0,
+        host.docker.internal), bare or with a port, is a literal in code or a workflow.
+      severity: error
+      enabled: true
+      parameters:
+        family: 'A'
+        remediation: >-
+          Declare the host and port as defaults of the owning contract, overridable in the settings store,
+          and read them through the injected configuration; do not write a host or an address in code.
+        address_patterns:
+          - '(?i)^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|host\.docker\.internal|::1)$'
+          - '(?i)://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|host\.docker\.internal|\[::1\])(?![\w.-])'
+          - '(?i)(?<![\w.-])(?:localhost|127\.0\.0\.1|0\.0\.0\.0|host\.docker\.internal):[0-9]+'
+          - '(?i)\b(?:host|hostname|bind|address|addr|server)\w*\s*[:=]\s*["'']?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|host\.docker\.internal)(?![\w.-])'
 
     # OMN-28034, operator ruling 2026-12-21T12:03:22Z: pod memory and CPU limits are
     # configuration, a default in the node's contract, overridable in the settings store,

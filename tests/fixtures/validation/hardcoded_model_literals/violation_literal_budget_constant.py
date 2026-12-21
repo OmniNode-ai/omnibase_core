@@ -1,3 +1,3 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
-GH_CALL_BUDGET = 12
+OUTPUT_ITEMS_BOUND = 12

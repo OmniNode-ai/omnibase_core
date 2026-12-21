@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
 # SPDX-License-Identifier: MIT
 
-"""ModelHardcodedLiteralRuleSet -- the rule rows of K6 families O, G, F, P, S, H and B (OMN-21537) and K (OMN-28034)."""
+"""ModelHardcodedLiteralRuleSet -- the rule rows of K6 families O, G, F, P, S, H, B, K and A (OMN-21537, OMN-28034, OMN-28040)."""
 
 from __future__ import annotations
 
@@ -24,8 +24,11 @@ class ModelHardcodedLiteralRuleSet:
     rows: tuple[ModelHardcodedLiteralRuleRow, ...]
     o_name_patterns: tuple[str, ...]
     o_call_names: tuple[str, ...]
-    o_min_value: int
+    o_value_floor: float
+    o_field_calls: tuple[str, ...]
+    o_constraint_keywords: tuple[str, ...]
     o_text_patterns: tuple[str, ...]
+    o_slash_text_patterns: tuple[str, ...]
     g_hosts: tuple[str, ...]
     g_scheme_patterns: tuple[str, ...]
     g_placeholder_pattern: str
@@ -43,7 +46,7 @@ class ModelHardcodedLiteralRuleSet:
     h_host_names: tuple[str, ...]
     h_min_members: int
     b_name_patterns: tuple[str, ...]
-    b_min_value: int
+    b_value_floor: float
     b_text_pattern: str
     k_suffixes: tuple[str, ...]
     k_block_keys: tuple[str, ...]
@@ -52,6 +55,7 @@ class ModelHardcodedLiteralRuleSet:
     k_quantity_pattern: str
     k_patch_path_pattern: str
     k_arg_patterns: tuple[str, ...]
+    a_address_patterns: tuple[str, ...]
     python_suffixes: tuple[str, ...]
     slash_comment_suffixes: tuple[str, ...]
     no_comment_suffixes: tuple[str, ...]
