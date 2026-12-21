@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.mcp.model_mcp_parameter_mapping import (
     ModelMCPParameterMapping,
 )
@@ -65,13 +68,16 @@ class ModelMCPToolConfig(BaseModel):
         default_factory=list, description="Categorization tags for tool discovery"
     )
     timeout_seconds: int = Field(
-        default=30, description="Execution timeout for the tool", ge=1, le=600
+        default=contract_parameter_int("timeout_seconds"),
+        description="Execution timeout for the tool",
+        ge=1,
+        le=600,
     )
     retry_enabled: bool = Field(
         default=True, description="Whether retries are allowed on failure"
     )
     max_retries: int = Field(
-        default=3,
+        default=contract_parameter_int("max_retries"),
         description="Maximum retry attempts if retry_enabled is True",
         ge=0,
         le=10,

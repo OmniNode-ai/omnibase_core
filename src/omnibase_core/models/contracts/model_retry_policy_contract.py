@@ -20,6 +20,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 
 class ModelRetryPolicyContract(BaseModel):
     """
@@ -53,7 +57,7 @@ class ModelRetryPolicyContract(BaseModel):
     )
 
     max_retries: int = Field(
-        default=3,
+        default=contract_parameter_int("max_retries"),
         ge=0,
         le=10,
         description="Maximum number of retry attempts (0 = retries disabled)",

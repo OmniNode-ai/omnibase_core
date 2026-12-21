@@ -18,10 +18,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.ticket.model_golden_path_input import ModelGoldenPathInput
 from omnibase_core.models.ticket.model_golden_path_output import ModelGoldenPathOutput
 
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 
 
 class ModelGoldenPath(BaseModel):
@@ -47,7 +50,7 @@ class ModelGoldenPath(BaseModel):
         description="Output event specification",
     )
     timeout_ms: int = Field(
-        default=30000,
+        default=contract_parameter_int("timeout_ms"),
         description="Timeout in milliseconds for the full input-to-output round trip",
         ge=1,
     )

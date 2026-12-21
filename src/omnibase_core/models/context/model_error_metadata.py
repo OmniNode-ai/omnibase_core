@@ -42,6 +42,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from omnibase_core.constants.constants_error import ERROR_CODE_PATTERN
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 
 __all__ = [
     "ModelErrorMetadata",
@@ -252,7 +255,9 @@ class ModelErrorMetadata(BaseModel):
             )
         return value
 
-    def should_retry(self, max_retries: int = 3) -> bool:
+    def should_retry(
+        self, max_retries: int = contract_parameter_int("max_retries")
+    ) -> bool:
         """Determine if the operation should be retried.
 
         Returns True if the error is marked as retryable and the retry

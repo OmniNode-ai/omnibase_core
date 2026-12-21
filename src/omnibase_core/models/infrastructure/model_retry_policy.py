@@ -19,6 +19,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.enums.enum_retry_backoff_strategy import EnumRetryBackoffStrategy
 from omnibase_core.models.common.model_schema_value import ModelSchemaValue
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.configuration.model_resilience_defaults import (
     ModelResilienceDefaults,
 )
@@ -208,7 +211,9 @@ class ModelRetryPolicy(BaseModel):
         }
 
     @classmethod
-    def create_simple(cls, max_retries: int = 3) -> ModelRetryPolicy:
+    def create_simple(
+        cls, max_retries: int = contract_parameter_int("max_retries")
+    ) -> ModelRetryPolicy:
         """Create simple retry policy with default settings."""
         config = ModelRetryConfig(max_attempts=max_retries)
         return cls(config=config)
@@ -239,7 +244,7 @@ class ModelRetryPolicy(BaseModel):
     @classmethod
     def create_fixed_delay(
         cls,
-        max_retries: int = 3,
+        max_retries: int = contract_parameter_int("max_retries"),
         delay: float | None = None,
     ) -> ModelRetryPolicy:
         """Create fixed delay retry policy.
@@ -286,7 +291,7 @@ class ModelRetryPolicy(BaseModel):
     @classmethod
     def create_for_database(
         cls,
-        max_retries: int = 3,
+        max_retries: int = contract_parameter_int("max_retries"),
         base_delay: float | None = None,
     ) -> ModelRetryPolicy:
         """Create retry policy optimized for database operations.

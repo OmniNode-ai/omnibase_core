@@ -53,6 +53,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 from omnibase_core.enums.enum_circuit_breaker_state import EnumCircuitBreakerState
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.configuration.model_resilience_defaults import (
     ModelResilienceDefaults,
 )
@@ -245,7 +248,7 @@ class ModelCircuitBreaker(BaseModel):
     )
 
     failure_threshold: int = Field(
-        default=5,
+        default=contract_parameter_int("failure_threshold"),
         description="Number of failures before opening circuit",
         ge=1,
         le=100,

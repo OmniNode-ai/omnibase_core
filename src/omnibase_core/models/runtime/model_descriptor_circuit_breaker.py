@@ -17,6 +17,10 @@ Related:
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 __all__ = [
     "ModelDescriptorCircuitBreaker",
 ]
@@ -56,7 +60,7 @@ class ModelDescriptorCircuitBreaker(BaseModel):
         description="Whether circuit breaker protection is active",
     )
     failure_threshold: int = Field(
-        default=5,
+        default=contract_parameter_int("failure_threshold"),
         ge=1,
         le=100,
         description="Number of failures before opening the circuit",

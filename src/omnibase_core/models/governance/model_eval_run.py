@@ -11,9 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from omnibase_core.enums.governance.enum_eval_metric_type import EnumEvalMetricType
 from omnibase_core.enums.governance.enum_eval_mode import EnumEvalMode
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.governance.model_eval_metric import ModelEvalMetric
 
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 
 
 class ModelEvalRun(BaseModel):

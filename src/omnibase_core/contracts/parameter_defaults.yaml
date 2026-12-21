@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+# Contract defaults of the numeric parameters that model fields and function signatures of
+# this package used to hold as literals (OMN-28041, operator rulings 2026-12-21). A parameter
+# lives only here, as a contract default, and the settings store overrides it: each value is a
+# ${env.NAME:default} reference, so the operator environment (which the store populates) wins
+# and the text after the colon is the contract default. Code reads a parameter through
+# omnibase_core.models.configuration.model_contract_parameter_defaults and never holds its own default.
+# The hard-coded-parameter ratchet (config/hardcoded_model_config_baseline.yaml) refuses a
+# literal that bypasses this file.
+---
+schema_version: 1
+parameters:
+  max_string_length:
+    value: ${env.ONEX_PARAM_MAX_STRING_LENGTH:10000}
+    description: Longest string a governance record field accepts.
+  max_list_items:
+    value: ${env.ONEX_PARAM_MAX_LIST_ITEMS:1000}
+    description: Most items a governance or ticket record list field accepts.
+  max_retries:
+    value: ${env.ONEX_PARAM_MAX_RETRIES:3}
+    description: Retry attempts a retry-capable model or call allows when its contract names none.
+  timeout_seconds:
+    value: ${env.ONEX_PARAM_TIMEOUT_SECONDS:30}
+    description: Seconds a call may run when its contract names no timeout.
+  buffer_size:
+    value: ${env.ONEX_PARAM_BUFFER_SIZE:100}
+    description: Entries a buffer holds before it flushes when its contract names no size.
+  failure_threshold:
+    value: ${env.ONEX_PARAM_FAILURE_THRESHOLD:5}
+    description: Consecutive failures that open a circuit breaker when its contract names none.
+  timeout_ms:
+    value: ${env.ONEX_PARAM_TIMEOUT_MS:30000}
+    description: Milliseconds a call may run when its contract names no timeout.
+  cache_ttl_seconds:
+    value: ${env.ONEX_PARAM_CACHE_TTL_SECONDS:300}
+    description: Seconds a cache entry lives when its contract names no TTL.

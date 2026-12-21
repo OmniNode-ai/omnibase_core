@@ -9,9 +9,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.governance.model_eval_task import ModelEvalTask
 
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 _MAX_LIST_ITEMS = 500
 
 

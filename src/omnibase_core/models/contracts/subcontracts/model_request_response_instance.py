@@ -16,6 +16,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 from .model_correlation_config import ModelCorrelationConfig
 from .model_reply_topics import ModelReplyTopics
 
@@ -54,7 +58,7 @@ class ModelRequestResponseInstance(BaseModel):
     )
 
     timeout_seconds: int = Field(
-        default=30,
+        default=contract_parameter_int("timeout_seconds"),
         ge=1,
         description="Response timeout in seconds",
     )

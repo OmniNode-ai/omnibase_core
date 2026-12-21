@@ -10,6 +10,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from omnibase_core.enums.governance.enum_invariant_status import EnumInvariantStatus
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.governance.model_dod_sweep_check_result import (
     ModelDodSweepCheckResult,
 )
@@ -24,8 +27,8 @@ _SEMVER_PATTERN: re.Pattern[str] = re.compile(
 
 _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-_MAX_STRING_LENGTH = 10000
-_MAX_LIST_ITEMS = 1000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 
 __all__ = [
     "ModelDodSweepResult",

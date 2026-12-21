@@ -10,6 +10,10 @@ Provides effect-specific defaults optimized for common I/O operation patterns.
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 __all__ = ["ModelEffectCircuitBreaker"]
 
 
@@ -84,7 +88,7 @@ class ModelEffectCircuitBreaker(BaseModel):
         description="Whether circuit breaker protection is active for this operation",
     )
     failure_threshold: int = Field(
-        default=5,
+        default=contract_parameter_int("failure_threshold"),
         ge=1,
         le=100,
         description="Consecutive failures before opening the circuit",

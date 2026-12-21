@@ -5,10 +5,13 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.governance.model_day_close_pr import ModelDayClosePR
 
-_MAX_STRING_LENGTH = 10000
-_MAX_LIST_ITEMS = 1000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 
 
 class ModelDayCloseActualRepo(BaseModel):

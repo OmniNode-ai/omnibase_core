@@ -10,6 +10,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 
 class ModelDelegationShadowConfig(BaseModel):
     """Shadow routing comparison settings."""
@@ -191,7 +195,7 @@ class ModelDelegationBackendConfig(BaseModel):
         ),
     )
     timeout_ms: int = Field(
-        default=30000,
+        default=contract_parameter_int("timeout_ms"),
         ge=100,
         le=600000,
         description="Per-backend HTTP timeout in milliseconds.",
@@ -226,7 +230,7 @@ class ModelDelegationCircuitBreakerConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
     failure_threshold: int = Field(
-        default=5,
+        default=contract_parameter_int("failure_threshold"),
         ge=1,
         le=100,
         description="Consecutive failures that open the circuit.",

@@ -14,6 +14,9 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.primitives.model_semver import (
     ModelSemVer,
     default_model_version,
@@ -46,7 +49,7 @@ class ModelEventHeaders(BaseModel):
     routing_key: str | None = Field(default=None)
     partition_key: str | None = Field(default=None)
     retry_count: int = Field(default=0)
-    max_retries: int = Field(default=3)
+    max_retries: int = Field(default=contract_parameter_int("max_retries"))
     ttl_seconds: int | None = Field(default=None)
 
     async def validate_headers(self) -> bool:

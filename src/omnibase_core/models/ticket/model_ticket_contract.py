@@ -50,6 +50,9 @@ from omnibase_core.enums.ticket import (
 from omnibase_core.enums.ticket.enum_contract_interface_surface import (
     EnumContractInterfaceSurface,
 )
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.errors.model_onex_error import ModelOnexError
 from omnibase_core.models.ticket.model_clarifying_question import (
     ModelClarifyingQuestion,
@@ -91,8 +94,8 @@ from omnibase_core.utils.util_contract_schema_version import (
 from omnibase_core.utils.util_decorators import allow_dict_str_any, allow_string_id
 
 # Security constraints (matching OCC values to prevent DoS)
-_MAX_STRING_LENGTH = 10000
-_MAX_LIST_ITEMS = 1000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 _MAX_DOD_EVIDENCE_ITEMS = 10000
 
 # OMN-23758. Schema 1.1.0 is the one standard ticket form. A contract that

@@ -14,6 +14,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.runtime.model_service_timings import packaged_service_timings
 from omnibase_core.types.type_serializable_value import SerializedDict
 
@@ -82,7 +85,7 @@ class ModelCliExecutionResources(BaseModel):
         cls,
         timeout_seconds: int | None = None,
         max_memory_mb: int = 1024,
-        max_retries: int = 3,
+        max_retries: int = contract_parameter_int("max_retries"),
     ) -> ModelCliExecutionResources:
         """Create resources with specified limits."""
         if timeout_seconds is None:

@@ -12,6 +12,9 @@ from omnibase_core.enums.enum_proof_class import EnumProofClass
 from omnibase_core.enums.ticket.enum_contract_interface_surface import (
     EnumContractInterfaceSurface,
 )
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.ticket.model_contract_dod_item import (
     ModelContractDodItem,
 )
@@ -30,8 +33,8 @@ from omnibase_core.models.ticket.model_ticket_standard_form_fields import (
     TicketIdentifier,
 )
 
-_MAX_STRING_LENGTH = 10000
-_MAX_LIST_ITEMS = 1000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
+_MAX_LIST_ITEMS = contract_parameter_int("max_list_items")
 _MAX_DOD_EVIDENCE_ITEMS = 10000
 
 

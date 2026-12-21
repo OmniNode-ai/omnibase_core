@@ -9,8 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from omnibase_core.enums.governance.enum_dod_sweep_check import EnumDodSweepCheck
 from omnibase_core.enums.governance.enum_invariant_status import EnumInvariantStatus
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 
-_MAX_STRING_LENGTH = 10000
+_MAX_STRING_LENGTH = contract_parameter_int("max_string_length")
 
 
 class ModelDodSweepCheckResult(BaseModel):

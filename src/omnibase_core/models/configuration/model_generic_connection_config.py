@@ -12,6 +12,10 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
+
 
 class ModelGenericConnectionConfig(BaseModel):
     """Generic connection configuration for unknown service types."""
@@ -31,6 +35,6 @@ class ModelGenericConnectionConfig(BaseModel):
         description="Additional connection options",
     )
     timeout_seconds: int | None = Field(
-        default=30,
+        default=contract_parameter_int("timeout_seconds"),
         description="Connection timeout in seconds",
     )

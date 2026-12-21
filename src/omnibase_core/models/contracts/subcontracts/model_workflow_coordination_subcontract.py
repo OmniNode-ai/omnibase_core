@@ -37,6 +37,9 @@ from typing import ClassVar
 from pydantic import BaseModel, ConfigDict, Field
 
 from omnibase_core.constants import TIMEOUT_DEFAULT_MS, TIMEOUT_LONG_MS
+from omnibase_core.models.configuration.model_contract_parameter_defaults import (
+    contract_parameter_int,
+)
 from omnibase_core.models.primitives.model_semver import ModelSemVer
 
 # Import all individual model components
@@ -154,7 +157,7 @@ class ModelWorkflowCoordinationSubcontract(BaseModel):
 
     # Failure recovery configuration
     max_retries: int = Field(
-        default=3,
+        default=contract_parameter_int("max_retries"),
         description="Maximum number of retries for failed operations",
         ge=0,
         le=10,
