@@ -88,7 +88,7 @@ dod_evidence:
           bash -e -o pipefail -c '
           grep -q "rule_id: literal_host_address" src/omnibase_core/validation/contracts/hardcoded_model_literals.validation.yaml
           grep -q "value_floor" src/omnibase_core/validation/contracts/hardcoded_model_literals.validation.yaml
-          grep -q "B, A]" src/omnibase_core/validation/hardcoded_model_config/policy.yaml
+          grep -q "B, K, A]" src/omnibase_core/validation/hardcoded_model_config/policy.yaml
           '
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
