@@ -57,7 +57,7 @@ dod_evidence:
       at the need it passes.'
     source: manual
     binds_ac:
-      - AC1b
+      - AC1
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/models/contracts/test_model_contract_runtime_resources.py
