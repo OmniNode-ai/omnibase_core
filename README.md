@@ -3,6 +3,21 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.97 (2026-12-22)
+
+### Release
+- Cut omnibase-core from dev at 0.47.97 by the scheduled release train.
+- 6 release-relevant commit(s) merged since v0.47.96.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.96
+- : the most repeated hard-coded parameters are contract defaults the settings store overrides (#2458)
+- : end the lab route of the retired dev-head job in the pinned public route list (#2460)
+- : a node contract declares each container's CPU and memory, and a limit below its declared need is refused (#2459)
+- : the hard-coded-parameter ratchet refuses limits, thresholds, intervals, ports and generic hosts (#2457)
+- : the hard-coded configuration guard refuses a literal pod CPU or memory quantity in a manifest (#2456)
+- : the onex.cli.help entry value is a reference to the help string, so importlib_metadata 8.x can build the entry points (#2455)
+
 ## v0.47.96 (2026-12-21)
 
 ### Release
