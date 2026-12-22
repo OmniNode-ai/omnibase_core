@@ -350,6 +350,15 @@ class ModelInferenceResponseData(BaseModel):
         exclude_if=lambda value: value is None,
         description="Provider-stated charge for this call in USD; absent when the provider stated none.",
     )
+    # OMN-27474 AC39: why the provider stopped generating, as the inference effect read it off the reply
+    # (choices[0].finish_reason: "stop", "length", ...). Absent means the provider stated none, never "stop".
+    finish_reason: str | None = Field(
+        default=None,
+        max_length=64,
+        pattern=r"\S",
+        exclude_if=lambda value: value is None,
+        description="Provider-stated finish reason for this call; absent when the provider stated none.",
+    )
     error_message: str = Field(
         default="",
         description="Failure reason when inference could not produce content.",
