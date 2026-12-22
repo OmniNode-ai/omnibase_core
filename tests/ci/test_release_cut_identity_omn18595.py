@@ -734,3 +734,15 @@ def test_release_changelog_retains_version_0_47_96_in_root_readme() -> None:
     assert "### Included Since v0.47.95" in readme
     assert "- : CI Summary treats a listed App's checks as advisory (#2449)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_97_in_root_readme() -> None:
+    """Keep the 0.47.97 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.97 (2026-12-22)" in readme
+    assert "### Included Since v0.47.96" in readme
+    assert (
+        "- : the most repeated hard-coded parameters are contract defaults the settings store overrides (#2458)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
