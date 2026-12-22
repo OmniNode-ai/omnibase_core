@@ -2,14 +2,18 @@
 schema_version: "1.0.0"
 ticket_id: OMN-21537
 title: "T4.1b: hardcoded_model_config families O, G, F, P, S, H and B"
+delivers:
+  - AC5
+  - AC8
 summary: The existing hardcoded_model_config gate gains families O (operational numbers), G (first-party
   repository URLs), F (filesystem locations), P (repository lists), S (ruling stamps), H (lab host lists)
   and B (budget constants). The families are a pure checker over the rule rows of hardcoded_model_literals.validation.yaml;
   the organisation comes from the sibling pins contract, the repository names from the repository layer
   contract and the host names from the private vocabulary. The tree passes with a first-install baseline
-  that only shrinks to zero; the files the plan names are fixed, not baselined. The report-writer and
-  bus resolution from the container is not in this change, because the import-linter contract forbids
-  the validation package from importing nodes, so it belongs to a node home that OMN-21529 adds.
+  that only shrinks to zero; the files the plan names are fixed, not baselined. The follow-up change delivers
+  AC5 and AC8 only. Under the validator runtime, which resolves the report writer and the bus from its
+  container, the validator now reads the organisation, repository names and lab hosts from their declared
+  homes, and the fixture set runs on the in-memory default and on the broker overlay.
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -37,9 +41,10 @@ requirements:
           and K10 reports no rule table in the checker -- falsifier: uv run pytest tests/unit/validation/hardcoded_model_config
           -q -k 'every_parameters_key or invalid_contract or missing_parameters or k10'"
       - id: AC5
-        statement: "AC5: the checker is pure: facts in, issues out, no file read; resolving the report
-          writer and the bus from the container is not in this change (see the summary) -- falsifier:
-          uv run pytest tests/unit/validation/hardcoded_model_config -q -k checker_is_pure"
+        statement: "AC5: the checker is pure; its runtime resolves the report writer and the bus from
+          the container, and call_site_construction reports nothing on the runtime module -- falsifier:
+          uv run pytest tests/unit/validation/hardcoded_model_config -q -k 'checker_is_pure or in_memory_run
+          or call_site_construction'"
       - id: AC6
         statement: "AC6: the changed production source holds no finding of the gate, with the rule data
           and the planted fixtures excluded by exclude_patterns -- falsifier: uv run pytest tests/unit/validation/hardcoded_model_config
@@ -49,10 +54,10 @@ requirements:
           run pytest tests/unit/validation/hardcoded_model_config -q -k disabled_row (the T0.8 corpus
           assertions wait on OMN-21530)"
       - id: AC8
-        statement: "AC8: the runtime runs on the in-memory default and with the CI bus overlay with no
-          code change, once OMN-21529 lands the overlay pair -- falsifier: the validator entry runs on
-          the default wiring in the test below; the broker overlay half waits on OMN-21529 and is not
-          claimed here"
+        statement: "AC8: the fixture set run on the in-memory default and with the broker overlay gives
+          the committed golden report and one run event each, with the overlay file the only difference
+          -- falsifier: the hosted test below binds the broker overlay to a recording bus; the run against
+          a live broker is tests/integration/validation/lab and is recorded in the pull request"
 evidence_requirements:
   - kind: tests
     description: Fixtures, rule-row mutation, ratchet, runtime and validator entry tests.
@@ -108,13 +113,14 @@ dod_evidence:
     binds_ac:
       - AC4
   - id: dod-omn21537-ac5-pure
-    description: The checker reads no file (open and Path reads patched to raise); the writer and bus
-      resolution from the container is not claimed.
+    description: The checker reads no file; under the runtime the container resolves the report writer
+      and the bus, and the runtime module has no call-site construction.
     source: manual
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals.py
-          -q -p no:randomly -k checker_is_pure
+          tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_overlays.py -q -p
+          no:randomly -k "checker_is_pure or in_memory_run or call_site_construction"
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC5
@@ -140,14 +146,13 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC7
-  - id: dod-omn21537-ac8-in-memory-default
-    description: The validator entry runs on the default wiring with no overlay; the broker overlay half
-      waits on OMN-21529 and is not claimed.
+  - id: dod-omn21537-ac8-two-overlays
+    description: Both overlays give the committed golden report and one run event each.
     source: manual
     checks:
       - check_type: test_passes
-        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_ratchet.py
-          -q -p no:randomly -k validator_entry_loads_its_contract
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_literals_overlays.py
+          -q -p no:randomly -k "equals_the_golden_report"
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC8

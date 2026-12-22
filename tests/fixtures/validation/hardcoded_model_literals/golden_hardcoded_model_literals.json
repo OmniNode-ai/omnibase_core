@@ -1,0 +1,234 @@
+{
+  "report_id": "<normalised>",
+  "profile": "default",
+  "overall_status": "FAIL",
+  "required_validators": [],
+  "findings": [
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_budget_constant.py:3",
+      "message": "literal_budget_constant: OUTPUT_ITEMS_BOUND = 12",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_budget_constant"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_budget_constant_env.yml:4",
+      "message": "literal_budget_constant: OUTPUT_ITEMS_BOUND: 12",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_budget_constant"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_filesystem_location.py:6",
+      "message": "literal_filesystem_location: Path.home",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_filesystem_location"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_filesystem_location_constant.py:5",
+      "message": "literal_filesystem_location: REGISTRY_PATH",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_filesystem_location"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_filesystem_location_constructor.py:5",
+      "message": "literal_filesystem_location: REGISTRY_PATH",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_filesystem_location"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_filesystem_location_dot_directory.py:3",
+      "message": "literal_filesystem_location: cache_dir='.cache'",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_filesystem_location"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_first_party_url.py:4",
+      "message": "literal_first_party_url: https://github.com/{",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_first_party_url"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_host_address.py:3",
+      "message": "literal_host_address: 0.0.0.0",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_host_address"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_host_list.py:3",
+      "message": "literal_host_list: h201,h202",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_host_list"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number.py:4",
+      "message": "literal_operational_number: timeout=30",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_constant.py:3",
+      "message": "literal_operational_number: _POLL_TIMEOUT_MS = 1000",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_default.ts:3",
+      "message": "literal_operational_number: process.env.PORT ?? 5",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_field_default.py:7",
+      "message": "literal_operational_number: max_retries = 3",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_fraction.py:3",
+      "message": "literal_operational_number: MAX_LOAD_PER_CORE = 0.75",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_sleep.py:7",
+      "message": "literal_operational_number: sleep(5)",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_workflow.yml:7",
+      "message": "literal_operational_number: sleep 20",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_pod_resource.yaml:25",
+      "message": "literal_pod_resource: memory: \"4Gi\"",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_pod_resource"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_pod_resource_arg.yaml:11",
+      "message": "literal_pod_resource: --memory=6G",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_pod_resource"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_pod_resource_flow.yaml:8",
+      "message": "literal_pod_resource: memory: 128Mi",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_pod_resource"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_pod_resource_patch.yaml:15",
+      "message": "literal_pod_resource: value: \"2\"",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_pod_resource"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_repository_list.py:3",
+      "message": "literal_repository_list: omnibase_core,omnimarket",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_repository_list"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_ruling_stamp.py:3",
+      "message": "literal_ruling_stamp: RULING 2026-10-28T13:32:09Z",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_ruling_stamp"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_ruling_stamp.yml:4",
+      "message": "literal_ruling_stamp: : \"RULING 2026-10-28T13:32:09Z",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_ruling_stamp"
+    }
+  ],
+  "metrics": {
+    "total": 23,
+    "pass_count": 0,
+    "warn_count": 0,
+    "fail_count": 23,
+    "error_count": 0,
+    "skip_count": 0,
+    "not_applicable_count": 0,
+    "missing_count": 0,
+    "advisory_count": 0
+  },
+  "provenance": {
+    "generated_at": "<normalised>",
+    "request_id": null,
+    "schema_version": "1.0",
+    "validators_run": [
+      "hardcoded_model_literals"
+    ]
+  }
+}

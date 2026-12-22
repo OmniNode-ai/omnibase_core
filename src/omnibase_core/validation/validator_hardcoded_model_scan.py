@@ -15,21 +15,15 @@ import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable
-from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
 
 from omnibase_core.errors.model_onex_error import ModelOnexError
-from omnibase_core.models.dependency_direction.model_repo_layer_map import (
-    ModelRepoLayerMap,
-)
 from omnibase_core.models.validation.model_hardcoded_literal_rule_set import (
     ModelHardcodedLiteralRuleSet,
 )
-from omnibase_core.utils.util_safe_yaml_loader import load_yaml_content_as_model
 from omnibase_core.validation.checker_hardcoded_model_literals import load_rule_set
 from omnibase_core.validation.checker_hardcoded_model_views import file_suffix
-from omnibase_core.validation.checker_rule_parameters import rule_string
 from omnibase_core.validation.hardcoded_model_config.handler import (
     HandlerHardcodedModelConfigCompute,
     content_sha1,
@@ -42,6 +36,7 @@ from omnibase_core.validation.hardcoded_model_config.models import (
 )
 from omnibase_core.validation.validator_hardcoded_model_literals import (
     ValidatorHardcodedModelLiterals,
+    registry_layer_map,
 )
 
 __all__ = [
@@ -89,16 +84,6 @@ def unjudged_families(
     return frozenset(unjudged)
 
 
-def read_package_text(root: Traversable, relative: str) -> str:
-    node = root
-    for part in relative.split("/"):
-        node = node.joinpath(part)
-    try:
-        return node.read_text("utf-8")
-    except OSError as exc:
-        raise InputError(f"{relative}: unreadable: {exc}") from exc
-
-
 def load_literal_rule_set(
     policy: ModelHardcodedModelConfigPolicy, root: Traversable | None = None
 ) -> ModelHardcodedLiteralRuleSet:
@@ -112,14 +97,7 @@ def load_literal_rule_set(
     try:
         contract = ValidatorHardcodedModelLiterals().contract
         rules = contract.rules
-        by_family = {rule_string(rule, "family"): rule for rule in rules}
-        package = root or resources.files("omnibase_core")
-        layer_map = load_yaml_content_as_model(
-            read_package_text(
-                package, rule_string(by_family["P"], "registry_contract")
-            ),
-            ModelRepoLayerMap,
-        )
+        layer_map = registry_layer_map(rules, root)
         return load_rule_set(
             rules,
             github_org=layer_map.github_org,
