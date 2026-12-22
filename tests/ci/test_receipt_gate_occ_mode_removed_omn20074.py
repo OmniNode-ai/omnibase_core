@@ -42,6 +42,8 @@ CALLER_INPUTS = {
     "check-timeout-seconds",
     "factory-task-tickets",
     "dod-verify-overlay",
+    "postgres-connect-window-seconds",
+    "postgres-connect-attempt-seconds",
 }
 
 CLI_MODULES = (

@@ -62,6 +62,9 @@ def test_inputs_preserve_existing_defaults_and_expose_caller_verifier() -> None:
         "dod-verify-overlay": "",
         "factory-task-tickets": "",
         "check-timeout-seconds": "",
+        # OMN-20543: how long the job retries its Postgres service.
+        "postgres-connect-window-seconds": "15",
+        "postgres-connect-attempt-seconds": "3",
     }
     assert set(inputs) == set(expected)
     for name, default in expected.items():
@@ -648,7 +651,14 @@ def test_postgres_steps_are_gated_and_fail_closed_before_any_verdict() -> None:
     assert '>> "$GITHUB_ENV"' in tools
     export = _step(PG_ENV_STEP)
     assert export["env"] == {
-        "POSTGRES_PORT": "${{ job.services.postgres.ports['5432'] }}"
+        "POSTGRES_PORT": "${{ job.services.postgres.ports['5432'] }}",
+        "POSTGRES_CONTAINER_ID": "${{ job.services.postgres.id }}",
+        "POSTGRES_CONNECT_WINDOW_SECONDS": (
+            "${{ inputs.postgres-connect-window-seconds }}"
+        ),
+        "POSTGRES_CONNECT_ATTEMPT_SECONDS": (
+            "${{ inputs.postgres-connect-attempt-seconds }}"
+        ),
     }
     assert '>> "$GITHUB_ENV"' in export["run"]
 
@@ -687,6 +697,14 @@ def _export_path() -> str:
     return os.pathsep.join([*sorted(tool_dirs), "/usr/bin", "/bin"])
 
 
+# OMN-20543: the retry window and per-attempt timeout the step reads.
+_CONNECT_ENV = {
+    "POSTGRES_CONTAINER_ID": "0123456789ab",
+    "POSTGRES_CONNECT_WINDOW_SECONDS": "1",
+    "POSTGRES_CONNECT_ATTEMPT_SECONDS": "1",
+}
+
+
 def _listening_port() -> tuple[Any, int]:
     import socket
 
@@ -708,6 +726,7 @@ def test_postgres_export_writes_the_integration_env_for_a_reachable_service(
             env={
                 "PATH": _export_path(),
                 "POSTGRES_PORT": str(port),
+                **_CONNECT_ENV,
                 "GITHUB_ENV": str(github_env),
             },
             capture_output=True,
@@ -739,6 +758,7 @@ def test_postgres_export_fails_when_the_service_is_unreachable(
         env={
             "PATH": _export_path(),
             "POSTGRES_PORT": str(port),
+            **_CONNECT_ENV,
             "GITHUB_ENV": str(github_env),
         },
         capture_output=True,
