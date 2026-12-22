@@ -15,6 +15,7 @@ interfaces_touched:
 delivers:
   - AC26
   - AC27
+  - AC39
 requirements:
   - id: req-omn27474-r6-wire-run-facts-and-reported-charge
     statement: The delegation wire can carry a cloud run's run facts and its provider-reported charge.
@@ -29,6 +30,15 @@ requirements:
           (non-negative), backend_id, host and requested_model; each is optional and absent from the dump
           when unset, so an older producer parses and serialises unchanged -- falsifier: the same file,
           red at the merge base (6 of its 9 tests fail there across AC26 and AC27)"
+  - id: req-omn27474-ac39-inference-finish-reason
+    statement: The inference response can carry why the provider stopped.
+    acceptance:
+      - id: AC39
+        statement: "AC39 (core part): ModelInferenceResponseData accepts finish_reason, a non-blank string
+          of at most 64 characters; it is optional and absent from the dump when unset, so an older producer
+          parses and serialises unchanged (cloud dev 2026-12-22T15:41Z, run c9feea41: finish_reason absent
+          while a local run reads stop) -- falsifier: tests/unit/models/delegation/wire/test_omn27474_inference_finish_reason.py,
+          6 of its 9 tests red at the merge base"
 evidence_requirements:
   - kind: tests
     description: The wire model test for the new optional fields, their bounds and their absence from
@@ -48,5 +58,15 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run --frozen pytest tests/unit/models/delegation/wire/test_omn27474_run_facts_and_reported_charge.py
+          -q --no-cov
+        cwd: .
+  - id: dod-omn27474-ac39-inference-finish-reason
+    description: The inference response accepts a bounded finish_reason and leaves it out of an older
+      producer's dump; the test fails at the merge base, where the model refuses the key.
+    source: manual
+    binds_ac: [AC39]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/models/delegation/wire/test_omn27474_inference_finish_reason.py
           -q --no-cov
         cwd: .
