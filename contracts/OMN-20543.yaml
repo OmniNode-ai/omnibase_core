@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-20543
+title: The dod-verify Postgres export step retries its service and names what it saw when it fails
+summary: 'The export step tried each address once with a 1 second timeout and failed jobs whose service
+  container was already reported healthy. It now retries for a declared window and on failure prints every
+  address tried and the container state. This change delivers the AC4 falsifier; a live read on each self-hosted
+  runner set comes after callers pin the new workflow revision. AC1 to AC3 are not delivered here.'
+delivers:
+  - AC4
+is_seam_ticket: false
+interface_change: true
+interfaces_touched:
+  - public_api
+requirements:
+  - id: req-omn20543-export-retry
+    statement: The export step reaches a started service, and when it cannot it prints what it tried and
+      the service container state.
+    acceptance:
+      - id: AC4
+        statement: 'AC4: the step that exports the Postgres service reaches a started service on every
+          self-hosted runner set, and when it cannot it prints what it tried and the service container
+          state -- falsifier: uv run pytest tests/ci -k postgres_export with a service that starts listening
+          after the first attempt, which must pass, and one that never listens, which must fail naming
+          host, port and container state'
+evidence_requirements:
+  - kind: tests
+    description: The step's own script passes against a late listener and fails with address, port and
+      container state against none.
+    command: uv run pytest tests/ci/test_receipt_gate_postgres_export_omn20543.py -q -n 0 --no-cov -p
+      no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn20543-ac4
+    description: 'AC4: a late-starting service is reached; a silent one fails naming address, port and
+      container state.'
+    source: manual
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_postgres_export_omn20543.py -q -n 0 --no-cov
+          -p no:cacheprovider
+        cwd: .

@@ -110,6 +110,21 @@ on:
         required: false
         default: ""
 
+      postgres-connect-window-seconds:
+        # OMN-20543: container start to "healthy" took 5.9 s and 7.3 s in the two
+        # failing jobs read; this is twice the slower one, rounded up.
+        description: "Seconds the job keeps trying to reach its Postgres service before it fails (OMN-20543)."
+        type: string
+        required: false
+        default: "15"
+      postgres-connect-attempt-seconds:
+        # OMN-20543: an unanswered first SYN is retransmitted after 1 s, so a
+        # 1 s attempt never saw the retransmit; 3 s leaves it 2 s to be answered.
+        description: "Seconds one connect to the Postgres service may take, and the shortest gap between two rounds (OMN-20543)."
+        type: string
+        required: false
+        default: "3"
+
 permissions:
   contents: read
   pull-requests: read
@@ -1361,25 +1376,25 @@ jobs:
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+          POSTGRES_CONNECT_WINDOW_SECONDS: ${{ inputs.postgres-connect-window-seconds }}
+          POSTGRES_CONNECT_ATTEMPT_SECONDS: ${{ inputs.postgres-connect-attempt-seconds }}
         run: |
           set -euo pipefail
-          host="$(python3 - <<'PY'
+          # OMN-20543: one 1 s connect per address failed jobs whose service
+          # container was already healthy. Retry for the declared window, and on
+          # failure print every address tried and the container's state.
+          if ! host="$(python3 - <<'PY'
           import os
           import socket
+          import sys
+          import time
 
           port = int(os.environ["POSTGRES_PORT"])
+          window = float(os.environ["POSTGRES_CONNECT_WINDOW_SECONDS"])
+          attempt = float(os.environ["POSTGRES_CONNECT_ATTEMPT_SECONDS"])
 
-          def can_connect(candidate: str) -> bool:
-              try:
-                  with socket.create_connection((candidate, port), timeout=1.0):
-                      return True
-              except OSError:
-                  return False
-
-          if can_connect("127.0.0.1"):
-              print("127.0.0.1")
-              raise SystemExit(0)
-
+          candidates = ["127.0.0.1"]
           try:
               with open("/proc/net/route", encoding="utf-8") as routes:
                   route_lines = routes.readlines()[1:]
@@ -1389,18 +1404,50 @@ jobs:
               fields = line.split()
               if len(fields) >= 3 and fields[1] == "00000000":
                   gateway_hex = fields[2]
-                  gateway = ".".join(
-                      str(int(gateway_hex[i : i + 2], 16)) for i in (6, 4, 2, 0)
+                  candidates.append(
+                      ".".join(str(int(gateway_hex[i : i + 2], 16)) for i in (6, 4, 2, 0))
                   )
-                  if can_connect(gateway):
-                      print(gateway)
-                      raise SystemExit(0)
 
+          failures: dict[str, str] = {}
+          started = time.monotonic()
+          deadline = started + window
+          rounds = 0
+          while True:
+              rounds += 1
+              round_started = time.monotonic()
+              for candidate in candidates:
+                  try:
+                      with socket.create_connection((candidate, port), timeout=attempt):
+                          pass
+                  except OSError as exc:
+                      failures[f"{candidate}:{port}"] = str(exc)
+                      continue
+                  if failures:
+                      print(
+                          f"reached {candidate}:{port} in round {rounds}; earlier failures: {failures}",
+                          file=sys.stderr,
+                      )
+                  print(candidate)
+                  raise SystemExit(0)
+              now = time.monotonic()
+              if now >= deadline:
+                  break
+              time.sleep(max(0.0, min(round_started + attempt, deadline) - now))
+
+          tried = "; ".join(f"{address} ({reason})" for address, reason in failures.items())
           raise SystemExit(
-              f"could not reach the Postgres service on localhost or the default gateway, port {port}"
+              f"could not reach the Postgres service on localhost or the default gateway, port {port}: "
+              f"tried {tried} over {rounds} round(s) in {time.monotonic() - started:.1f} s"
           )
           PY
-          )"
+          )"; then
+            echo "::error::Postgres service unreachable; state of its container ${POSTGRES_CONTAINER_ID} follows" >&2
+            docker inspect --format 'status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{end}} exit={{.State.ExitCode}} ports={{json .NetworkSettings.Ports}} addresses={{range $name, $net := .NetworkSettings.Networks}}{{$name}}={{$net.IPAddress}} {{end}}' "${POSTGRES_CONTAINER_ID}" >&2 ||
+              echo "container state unreadable: docker inspect failed" >&2
+            docker logs --tail 20 "${POSTGRES_CONTAINER_ID}" >&2 ||
+              echo "container log unreadable: docker logs failed" >&2
+            exit 1
+          fi
           {
             echo "INTEGRATION_POSTGRES_HOST=${host}"
             echo "INTEGRATION_POSTGRES_PORT=${POSTGRES_PORT}"
