@@ -49,7 +49,7 @@ CI = ".github/workflows/ci.yml"
 REPO = "omnibase_infra"
 # The route count on the day the check was added. Lower it when a route ends; it
 # may never rise.
-ROUTE_CEILING = 59
+ROUTE_CEILING = 58
 SEAM = "${{ fromJSON(vars.OMNI_TRUSTED_CI_RUNS_ON_JSON || '[\"ubuntu-latest\"]') }}"
 FORK_BRANCH = (
     "${{ (github.event_name == 'pull_request' && "
@@ -236,6 +236,22 @@ def test_the_packaged_routes_load_and_the_count_never_rises() -> None:
     routes = load_packaged_routes()
     assert len(routes.routes) <= ROUTE_CEILING
     assert "omnibase_core" not in {route.repository for route in routes.routes}
+
+
+def test_a_retired_scheduled_lab_job_keeps_no_route() -> None:
+    """OMN-28142: the job a route named was retired, so the route ends with it.
+
+    omniclaude's ten-minute dev-head job asked a public repository for an internal runner
+    and queued 126 runs from 2026-12-20 with none started. OMN-28141 retired the job; a
+    route that names it is stale (rule route_stale) and the list only shrinks.
+    """
+    route_keys = load_packaged_routes().keys()
+    retired = (
+        "omniclaude",
+        ".github/workflows/auto-merge-stale-poller.yml",
+        "dev-head-red-alert",
+    )
+    assert retired not in route_keys
 
 
 @pytest.mark.parametrize(
