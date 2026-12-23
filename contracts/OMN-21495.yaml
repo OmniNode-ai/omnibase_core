@@ -10,7 +10,8 @@ summary: The node-home ratchet (OMN-20702) refused every new node directory in o
   the categories and the remediation text are rule data in node_home_rules.yaml. The baseline file is
   unchanged and no per-entry exemption exists.
 delivers:
-  - AC5
+  - AC1
+  - AC3
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -262,12 +263,11 @@ dod_evidence:
           tests/unit/validation/test_validator_precommit_pin_parity.py::test_runtime_converged_and_unrelated_files
           -q --no-cov -o addopts=''
         cwd: ${OMNI_HOME}/omnibase_core
-  - id: dod-omn21495-ac5-canary-commit-pre-commit
-    description: pre-commit run --files admits a converged config and refuses a canary commit that lowers
+  - id: dod-omn21495-canary-commit-pre-commit
+    description: Ticket criteria AC1 and AC3. pre-commit run --files admits a converged config and refuses a canary commit that lowers
       one pin, using the hook block of this repository's config.
     source: manual
     execution_scope: hosted_and_local
-    binds_ac: [AC5]
     checks:
       - check_type: test_passes
         check_value: env PYTHONDONTWRITEBYTECODE=1 uv run --frozen pytest tests/unit/validation/test_validator_precommit_pin_parity.py::test_canary_commit_lowering_one_pin_is_refused_by_pre_commit
