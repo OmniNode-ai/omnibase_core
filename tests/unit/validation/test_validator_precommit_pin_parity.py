@@ -8,7 +8,9 @@ No Redpanda overlay pair exists for this validator runtime yet.
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -496,3 +498,65 @@ def test_canary_lowered_pin_refused_with_rule_id_converged_admitted(
         (CANARY_DIR / "converged_pins.yaml").read_text().replace(FIXTURE_NEW, new)
     )
     assert _hook_run([target, *base]) == 0
+
+
+def test_canary_commit_lowering_one_pin_is_refused_by_pre_commit(
+    tmp_path: Path, history: tuple[Path, str, str]
+) -> None:
+    """AC3 through pre-commit itself: ``run --files`` on a commit lowering one pin.
+
+    The hook block is the one in this repository's config, so a changed
+    ``files`` filter or stage fails here. Only the launcher is swapped for this
+    interpreter, plus the fixture's history checkout.
+    """
+    history_repo, old, new = history
+    config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
+    [hook] = [
+        h
+        for r in config["repos"]
+        for h in r["hooks"]
+        if h["id"] == "check-precommit-pin-parity"
+    ]
+    module = hook["entry"].split(" -m ")[1]
+    hook["entry"] = shlex.join(
+        [sys.executable, "-m", module, "--history-repo", str(history_repo)]
+    )
+    consumer = tmp_path / "consumer"
+    consumer.mkdir()
+    (consumer / "runner.yaml").write_text(
+        yaml.safe_dump({"repos": [{"repo": "local", "hooks": [hook]}]})
+    )
+    target = consumer / ".pre-commit-config.yaml"
+    converged = (CANARY_DIR / "converged_pins.yaml").read_text()
+    converged = converged.replace(FIXTURE_NEW, new)
+
+    def commit(source: str, message: str) -> None:
+        target.write_text(source)
+        _git(consumer, "add", "-A")
+        settings = [
+            "user.name=t",
+            "user.email=t@example.invalid",
+            "commit.gpgsign=false",
+        ]
+        flags = [part for setting in settings for part in ("-c", setting)]
+        _git(consumer, *flags, "commit", "-q", "-m", message)
+
+    def pre_commit() -> subprocess.CompletedProcess[str]:
+        env = scrub_git_location_env()
+        env["PRE_COMMIT_HOME"] = str(tmp_path / "pre-commit-home")
+        args = [sys.executable, "-m", "pre_commit", "run", "-c", "runner.yaml"]
+        args += ["--color", "never", "--files", target.name]
+        return subprocess.run(
+            args, cwd=consumer, env=env, capture_output=True, text=True, check=False
+        )
+
+    _git(consumer, "init", "-q")
+    commit(converged, "converged")
+    admitted = pre_commit()
+    assert admitted.returncode == 0, admitted.stdout + admitted.stderr
+    assert "Passed" in admitted.stdout
+
+    commit(converged.replace(new, old, 1), "canary: lower one pin")
+    refused = pre_commit()
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert f"rev {old} for hooks canonical-file-shape is older than" in refused.stdout
