@@ -67,6 +67,7 @@ validation:
           - "Doc-Content Scan"
           - "Duplicate Registry Ids"
           - "Enum Governance Check"
+          - "Hardcoded Model Config Ratchet (OMN-19252)"
           - "Hardcoded Topic Validator"
           - "Mypy Validation Scripts"
           - "Naming Conventions"

@@ -355,6 +355,8 @@ def test_report_exit_code_zero_on_clean_repo(tmp_path: Path, spec_data: dict) ->
         # OMN-20298: shape-gate independence guard, same two-entry shape.
         "check-shape-gate-independence",
         "shape-gate-independence",
+        # OMN-21147: hardcoded-model guard; its id satisfies both matchers.
+        "check-hardcoded-model-config-compute",
     ]
     _write_precommit(tmp_path, pre_commit_ids)
 

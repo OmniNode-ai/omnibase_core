@@ -7,6 +7,7 @@ summary: omnibase_core's hardcoded-model-config policy drops the VENDOR_DEFAULT 
   facts (lab host names and lab ports, family D, read from the private vocabulary; the shipped policy
   names none), and lets the shrink-only baseline take only lines that already stood at the base. The baseline
   is regenerated from today's findings.
+delivers: [AC8]
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -56,6 +57,14 @@ requirements:
           and the private lab denylist vocabulary as GUARD, while a note beside the ledger stays DOC --
           falsifier: uv run pytest tests/unit/validation/hardcoded_model_config/test_hardcoded_model_config.py
           -q -k classify_path in omnibase_core"
+  - id: req-omn21147-spec-requires-guard
+    statement: The validator-requirements spec requires the hardcoded-model guard, so a repository without
+      it is reported as a gap.
+    acceptance:
+      - id: AC8
+        statement: "AC8: the spec requires the hardcoded-model-config pre-commit hook and CI workflow
+          for the repositories in known_repos -- falsifier: uv run pytest tests/validation/test_validator_requirements_hardcoded_model_omn21147.py
+          -q in omnibase_core"
 evidence_requirements:
   - kind: tests
     description: Corpus, policy-shape, family D, ratchet and gate-registration tests of the guard.
@@ -142,6 +151,17 @@ dod_evidence:
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac:
       - AC7
+  - id: dod-omn21147-spec-lists-guard
+    description: The validator-requirements spec requires the guard and reports a repository that lacks
+      it. Required contexts are not read by the spec consumer.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/validation/test_validator_requirements_hardcoded_model_omn21147.py
+          -q
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac:
+      - AC8
 emergency_bypass:
   enabled: false
   justification: ''

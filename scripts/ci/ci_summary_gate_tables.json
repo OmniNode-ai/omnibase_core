@@ -31,6 +31,7 @@
     "Hardcoded Topic Validator",
     "Runtime Identity Validator",
     "Canonical File Shape (OMN-20304)",
-    "Shape-Gate Independence (OMN-20298)"
+    "Shape-Gate Independence (OMN-20298)",
+    "Hardcoded Model Config Ratchet (OMN-19252)"
   ]
 }
