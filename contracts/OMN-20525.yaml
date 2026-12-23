@@ -5,7 +5,8 @@ title: "pin_bump.py banner rewrite adds 8 leading spaces on every bump and break
   line-length"
 summary: "The pin bump banner rewrite kept the original indent in front of a replacement that carried
   its own indent, so the banner grew on every bump until downstream yamllint line-length refused it. The
-  fix reuses the indent of the line it replaces."
+  fix reuses the indent of the line it replaces. This contract declares only AC1 and AC2; the ticket's
+  AC3 (the list of open downstream bump PRs) is not proven by a repository check and is left unbound."
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -20,6 +21,12 @@ context:
         proposed_by: lane=dod-closeout-bind-2026-12-08T1745Z-c0
         accepted_by: lane=dod-closeout-accept-2026-12-08T1745Z-c0
         accepted_at: '2026-12-08T18:21:00Z'
+    dod-omn20525-ac1-exact-file:
+      - label: AC1
+        criterion_hash: sha256:1b2e1189115f4c01c051d274c6fc599031d9cab3a72abfc42e2500e7c5a4a6a1
+        proposed_by: lane=q-sprint-omn-20525
+        accepted_by: "landing-L69738"
+        accepted_at: '2026-12-23T21:28:29Z'
 requirements:
   - id: req-omn20525-banner-indent
     statement: "A pin bump keeps the banner comment's indent, so the banner does not grow between bumps."
@@ -29,8 +36,6 @@ requirements:
           only the pin sha and the sha12 in the banner text"
       - id: AC2
         statement: "AC2: two consecutive bumps leave the banner line length unchanged"
-      - id: AC3
-        statement: "AC3: the open downstream bump PRs are listed with the banner line length each carries"
 evidence_requirements:
   - kind: tests
     description: "The banner-length idempotence test passes at the checkout."
@@ -61,12 +66,6 @@ dod_evidence:
     execution_scope: hosted_and_local
     binds_ac:
       - AC1
-    ac_bindings:
-      - label: AC1
-        criterion_hash: sha256:1b2e1189115f4c01c051d274c6fc599031d9cab3a72abfc42e2500e7c5a4a6a1
-        proposed_by: lane=q-sprint-omn-20525
-        accepted_by: "landing-L69738"
-        accepted_at: '2026-12-23T21:28:29Z'
     checks:
       - check_type: test_passes
         check_value: "uv run pytest tests/unit/scripts/test_pin_bump.py -k indent -q --no-cov"
