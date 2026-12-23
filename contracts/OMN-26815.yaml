@@ -48,11 +48,6 @@ dod_evidence:
       not depend on it."
     source: manual
     binds_ac: [AC11]
-    ac_bindings:
-      - label: AC11
-        criterion_hash: "sha256:4e7bc44c46b3dc8fc7759224e999d5160f37a1a39fed29c0a117f372519a9ab1"
-        accepted_by: "lane q-5wevidenceonce-0535"
-        accepted_at: "2026-12-23T08:59:33Z"
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_receipt_gate_dod_input_omn26815.py -q --no-cov
