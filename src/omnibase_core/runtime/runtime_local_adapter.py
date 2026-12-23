@@ -69,6 +69,7 @@ class LocalRuntimeBusAdapter:
         on_result: Callable[[object], None] | None = None,
         published_events: Mapping[str, str] | None = None,
         expected_correlation_id: UUID | None = None,
+        producer_node: str | None = None,
     ) -> None:
         self.handler = handler
         self.handler_name = handler_name
@@ -94,6 +95,9 @@ class LocalRuntimeBusAdapter:
         # so a run-scoped group still sees every other run's records; the
         # refusal is the actual isolation boundary.
         self.expected_correlation_id = expected_correlation_id
+        # OMN-18717: the emitting node's identity (contract name), stamped on
+        # every envelope this adapter builds. None leaves the producer absent.
+        self.producer_node = producer_node
 
     def _correlation_matches(self, correlation_id: str | None) -> bool:
         """Whether a handler input belongs to THIS invocation (OMN-15660 AC2).
@@ -320,13 +324,10 @@ class LocalRuntimeBusAdapter:
     ) -> ModelEventEnvelope[BaseModel]:
         """Wrap a fan-out payload in an event envelope carrying ``event_type``.
 
-        Mirrors the Kafka applier's envelope shape
-        (``service_dispatch_result_applier.apply``): a deterministic
-        ``uuid5(correlation_id, "type:index")`` envelope_id so a redelivery
-        dedupes, and the topic-derived ``event_type`` routing key so a
-        type-scoped dispatcher matches (OMN-14743). When no correlation_id is
-        available the envelope_id falls back to ``uuid4`` (dedup is best-effort,
-        matching the applier).
+        Mirrors the Kafka applier's envelope shape (``service_dispatch_result_applier``):
+        a deterministic ``uuid5(correlation_id, "type:index")`` envelope_id so a
+        redelivery dedupes, and the topic-derived ``event_type`` routing key (OMN-14743).
+        With no correlation_id the id falls back to ``uuid4`` (dedup is best-effort).
         """
         envelope_id = (
             uuid5(correlation_uuid, f"{type(payload).__name__}:{idx}")
@@ -336,14 +337,14 @@ class LocalRuntimeBusAdapter:
         # Construct WITHOUT the ``[BaseModel]`` runtime subscript: subscripting the
         # generic at runtime coerces the payload to the bare ``BaseModel`` schema and
         # drops the concrete model's fields on ``model_dump_json`` (payload -> {}).
-        # The applier constructs the same way (annotate the var, not the call).
-        envelope: ModelEventEnvelope[BaseModel] = ModelEventEnvelope(
+        # The applier constructs the same way (typed by the return, not the call).
+        return ModelEventEnvelope(
             envelope_id=envelope_id,
             payload=payload,
             correlation_id=correlation_uuid,
             event_type=event_type,
+            producer=self.producer_node,
         )
-        return envelope
 
 
 def _coerce_correlation_uuid(correlation_id: str | None) -> UUID | None:
