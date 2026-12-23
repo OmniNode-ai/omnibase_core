@@ -36,4 +36,3 @@ dod_evidence:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_receipt_gate_untrusted_test_omn18205.py -q --no-cov
         cwd: "."
-dod_receipts: []
