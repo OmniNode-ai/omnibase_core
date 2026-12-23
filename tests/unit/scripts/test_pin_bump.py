@@ -457,17 +457,17 @@ def test_bump_banner_keeps_indent_and_changes_only_sha12(
     f = _make_same_indent_handshake(tmp_repo, banner)
     before = f.read_text()
     bump_file(tmp_repo, _PIN_SITE, INDENT_NEW_SHA)
-    after = f.read_text()
-    (line,) = _banner_lines(after)
-    assert line.startswith(" " * 10 + "# Auto-bumped")
-    assert line == " " * 10 + (
-        "# Auto-bumped by omnibase_core publish-downstream-pin-bump.yml "
-        f"to {INDENT_NEW_SHA[:12]}."
-    )
-    # nothing but the pin and the banner changed
-    assert after.replace(INDENT_NEW_SHA, INDENT_OLD_SHA).count("\n") == (
-        before.count("\n") - (1 if banner is _BANNER_TWO_LINE else 0)
-    )
+    if banner is _BANNER_TWO_LINE:
+        expected = before.replace(
+            _BANNER_TWO_LINE,
+            "# Auto-bumped by omnibase_core publish-downstream-pin-bump.yml "
+            f"to {INDENT_NEW_SHA[:12]}.\n",
+        ).replace(INDENT_OLD_SHA, INDENT_NEW_SHA)
+    else:
+        expected = before.replace(INDENT_OLD_SHA, INDENT_NEW_SHA).replace(
+            INDENT_OLD_SHA[:12], INDENT_NEW_SHA[:12]
+        )
+    assert f.read_text() == expected
 
 
 @pytest.mark.parametrize(
@@ -494,6 +494,33 @@ def test_bump_two_line_banner_indent_follows_first_line(tmp_repo: Path) -> None:
     bump_file(tmp_repo, _PIN_SITE, INDENT_NEW_SHA)
     (line,) = _banner_lines(f.read_text())
     assert line.startswith(" " * 14 + "# Auto-bumped")
+
+
+def test_bump_banner_indent_env_var_shape_changes_only_pin_and_sha12(
+    tmp_repo: Path,
+) -> None:
+    f = _make_env_var_indirection_handshake(tmp_repo, INDENT_OLD_SHA)
+    old_banner = (
+        "  # Pinned to omnibase_core main as of 2026-02-09.\n"
+        "  # Update by running: gh api repos/OmniNode-ai/omnibase_core/commits/main --jq '.sha'\n"
+    )
+    new_banner = (
+        "  # Auto-bumped by omnibase_core publish-downstream-pin-bump.yml "
+        f"to {INDENT_OLD_SHA[:12]}.\n"
+    )
+    f.write_text(f.read_text().replace(old_banner, new_banner))
+    before = f.read_text()
+    bump_file(
+        tmp_repo,
+        PinSite(
+            path=_PIN_SITE.path,
+            pattern=r"OMNIBASE_CORE_COMMIT:\s*([0-9a-f]{40})",
+        ),
+        INDENT_NEW_SHA,
+    )
+    assert f.read_text() == before.replace(INDENT_OLD_SHA, INDENT_NEW_SHA).replace(
+        INDENT_OLD_SHA[:12], INDENT_NEW_SHA[:12]
+    )
 
 
 def test_shipped_manifest_bumps_only_the_active_handshake_and_declared_pin_key(
