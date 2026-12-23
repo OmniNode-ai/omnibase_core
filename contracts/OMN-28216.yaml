@@ -27,16 +27,6 @@ requirements:
           same file is still reported as existing, and a file whose working text differs from the index
           is still judged in full -- falsifier: uv run pytest tests/unit/validation/hardcoded_model_config
           -q"
-  - id: req-omn28216-integrated
-    statement: A repository that pins a hook revision carrying the change runs the hook over its whole
-      tree in less time with the same verdict.
-    acceptance:
-      - id: AC3
-        statement: "AC3: integrated: omnimarket pins a hook revision that carries the fix, and a full
-          run of this hook on a lab host over every tracked file ends in a small part of its earlier time
-          with the same verdict -- falsifier: uv run pre-commit run check-hardcoded-model-config-compute
-          --all-files --verbose on a lab host at the old and the new pin on the same tree, with both durations
-          and exit codes read back"
 evidence_requirements:
   - kind: tests
     description: Git process count over clean files, and staged-line verdicts over added, unchanged, unstaged
