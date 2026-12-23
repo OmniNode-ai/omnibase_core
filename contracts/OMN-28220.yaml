@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-28220
+title: omnibase_core's Repo Evidence Gate caller moves both pins so a change is judged on the criteria
+  it delivers
+summary: 'The caller moves the receipt-gate reusable and the verifier tag together. The newer verifier
+  reads a contract delivers list, and needs the start budget that only the newer reusable declares. AC2
+  is the hosted reading on a partial-delivery pull request and is not delivered by this contract.'
+delivers:
+  - AC1
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28220-pins
+    statement: The caller names a reusable that declares the start budget and a verifier that reads delivers.
+    acceptance:
+      - id: AC1
+        statement: 'AC1: the caller names a reusable workflow tag that declares the verifier start budget
+          (dev-20261201095312 or later) and a verifier tag that reads a delivers list (dev-20261207182058
+          or later), with every other input of the job unchanged -- falsifier: uv run pytest tests/ci
+          -q -k caller_pins_read_delivers, failing at the merge base'
+evidence_requirements:
+  - kind: tests
+    description: The caller's two pins are at or past the two floors and its other inputs are unchanged.
+    command: uv run pytest tests/ci/test_repo_evidence_caller_pins_omn28220.py -q -n 0 --no-cov -p no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn28220-ac1
+    description: 'AC1: both caller pins are at or past their floors and the other inputs are unchanged.'
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_repo_evidence_caller_pins_omn28220.py -q -n 0 --no-cov
+          -p no:cacheprovider -k caller_pins_read_delivers
+        cwd: .

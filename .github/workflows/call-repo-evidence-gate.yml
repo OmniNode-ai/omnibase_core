@@ -73,8 +73,8 @@ permissions:
 
 jobs:
   repo-evidence:
-    uses: OmniNode-ai/omnibase_core/.github/workflows/receipt-gate.yml@dev-20261101005012-ac2f26e3e5bf # omnibase_core dev-merge tag (OMN-21859).
+    uses: OmniNode-ai/omnibase_core/.github/workflows/receipt-gate.yml@dev-20261222152851-d4d06ca2bb3f # omnibase_core dev-merge tag (OMN-21859); moves with verifier-tag, which needs its start budget (OMN-28220).
     with:
       evidence-source: caller
-      verifier-tag: dev-20261101000200-949993edf3b7
+      verifier-tag: dev-20261215034248-3b0045affbf0
       compare-with-occ: "false"
