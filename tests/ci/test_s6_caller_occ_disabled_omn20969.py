@@ -95,8 +95,11 @@ jobs:
 """
 
 
+# OMN-28220: the reusable and the verifier tag move together so a contract's
+# delivers list is read; the newer verifier needs the reusable's start budget.
 DEV_MERGE_TAG_USES_TAIL = (
-    "@dev-20261101005012-ac2f26e3e5bf # omnibase_core dev-merge tag (OMN-21859)."
+    "@dev-20261222152851-d4d06ca2bb3f # omnibase_core dev-merge tag (OMN-21859); "
+    "moves with verifier-tag, which needs its start budget (OMN-28220)."
 )
 
 # OMN-25659 changes the caller's event and the header that describes it.
@@ -110,7 +113,7 @@ PULL_REQUEST_HEADER = """# This caller runs on pull_request. The pinned reusable
 # (verifier-tag) and passes no verifier-version; the header comments that
 # described verifier-version as the pin say so. Restore the merge base's lines
 # so every other byte compares.
-VERIFIER_TAG_LINE = "verifier-tag: dev-20261101000200-949993edf3b7"
+VERIFIER_TAG_LINE = "verifier-tag: dev-20261215034248-3b0045affbf0"
 BASE_VERIFIER_VERSION_LINE = "verifier-version: 0.4.305"
 VERIFIER_PIN_COMMENT_RESTORES = (
     (
