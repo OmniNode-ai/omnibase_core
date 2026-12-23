@@ -44,6 +44,7 @@ CALLER_INPUTS = {
     "dod-verify-overlay",
     "postgres-connect-window-seconds",
     "postgres-connect-attempt-seconds",
+    "run-dod-verify",
 }
 
 CLI_MODULES = (

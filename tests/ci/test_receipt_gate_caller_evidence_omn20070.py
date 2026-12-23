@@ -66,14 +66,17 @@ def test_inputs_preserve_existing_defaults_and_expose_caller_verifier() -> None:
         "postgres-connect-window-seconds": "15",
         "postgres-connect-attempt-seconds": "3",
     }
-    assert set(inputs) == set(expected)
+    # OMN-26815: the one boolean input, on by default.
+    assert set(inputs) == {*expected, "run-dod-verify"}
+    assert inputs["run-dod-verify"]["type"] == "boolean"
+    assert inputs["run-dod-verify"]["default"] is True
     for name, default in expected.items():
         assert inputs[name]["default"] == default
         assert inputs[name]["type"] == "string"
         assert inputs[name]["required"] is False
 
 
-def test_jobs_run_without_conditions_and_preserve_caller_verification() -> None:
+def test_jobs_run_unless_switched_off_and_preserve_caller_verification() -> None:
     verify = _workflow()["jobs"]["verify"]
     # OMN-20074: verify runs in every mode; caller mode makes it a no-op.
     assert "if" not in verify
@@ -82,7 +85,8 @@ def test_jobs_run_without_conditions_and_preserve_caller_verification() -> None:
     ]
     caller = _job()
     assert caller["name"] == "dod-verify"
-    assert "if" not in caller
+    # OMN-26815: the only condition on the job is the caller's switch.
+    assert caller["if"] == "${{ inputs.run-dod-verify }}"
     # Same routing as verify, with pull_request_target counted as a pull request.
     assert (
         caller["runs-on"].replace(

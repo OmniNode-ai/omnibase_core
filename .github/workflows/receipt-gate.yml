@@ -59,6 +59,10 @@
 #                   number of seconds from 1 to 900 (OMN-21166). Empty, the
 #                   default, keeps the verifier's own 30 s. Browser checks
 #                   need more than that.
+#   run-dod-verify: whether the dod-verify job runs (default: true). False skips
+#                   that job and leaves verify unchanged, so it is only for a
+#                   caller whose evidence verdict comes from another call of
+#                   this workflow on the same head (OMN-26815).
 #
 # Secrets:
 #   (none — contracts are in the caller's repository; hosted CI holds no Linear
@@ -109,6 +113,11 @@ on:
         type: string
         required: false
         default: ""
+      run-dod-verify:
+        description: "Run the dod-verify job (OMN-26815); false skips it, for a caller that takes the evidence verdict from another call on the same head."
+        type: boolean
+        required: false
+        default: true
 
       postgres-connect-window-seconds:
         # OMN-20543: container start to "healthy" took 5.9 s and 7.3 s in the two
@@ -153,6 +162,9 @@ jobs:
 
   dod-verify:
     name: dod-verify
+    # OMN-26815: a caller that calls this workflow twice on one head runs the
+    # evidence job once.
+    if: ${{ inputs.run-dod-verify }}
     # Same runner routing expression as verify (OMN-18205).
     runs-on: ${{ github.event.repository.private && ( github.event_name == 'merge_group' && fromJSON(vars.PRIVATE_CI_MQ_RUNS_ON || vars.OMNI_TRUSTED_CI_RUNS_ON_JSON) || fromJSON(vars.OMNI_TRUSTED_CI_RUNS_ON_JSON) ) || 'ubuntu-latest' }}
     # OMN-17427: 60 minutes. A caller contract that has grown to hundreds of

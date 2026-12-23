@@ -5,11 +5,12 @@ title: "CI cost reductions from the 30 November review"
 summary: >-
   The receipt gate's two jobs took the general runner variable on every event, so a queued commit of a
   private caller waited behind pull request jobs. A private caller's merge group now takes PRIVATE_CI_MQ_RUNS_ON
-  when it is set.
+  when it is set. A second change gives the gate a boolean input that switches its dod-verify job off
+  for a caller that takes the evidence verdict from another call on the same head.
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
-delivers: [AC10]
+delivers: [AC11]
 requirements:
   - id: req-omn26815-group-gate-runners
     statement: "A private caller's merge group runs the reusable gate jobs on the runners it keeps for
@@ -18,6 +19,12 @@ requirements:
       - id: "AC10"
         statement: |-
           AC10: in a merge group of a private repository, the reusable receipt, skip-token and doc gates run on the merge queue runners and not on the general runners; a pull request run and a public caller are unchanged -- falsifier: the runner name in the job log of a merge_group gate job of a private caller is one of the general runners
+  - id: req-omn26815-dod-verify-input
+    statement: "A caller of the receipt gate can skip its dod-verify job without changing verify."
+    acceptance:
+      - id: "AC11"
+        statement: |-
+          AC11: the reusable receipt gate takes a boolean input, default true, that runs its dod-verify job, false skips that job and leaves the verify job unchanged -- falsifier: uv run pytest tests/ci/test_receipt_gate_dod_input_omn26815.py -q fails at the merge base and passes on the change
 evidence_requirements:
   - kind: tests
     description: "The runner selection test passes on the branch and fails at the merge base."
@@ -35,4 +42,13 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_receipt_gate_untrusted_test_omn18205.py -q --no-cov
+        cwd: "."
+  - id: dod-omn26815-dod-verify-input
+    description: "The input is a boolean defaulting to true, it alone gates dod-verify, and verify does
+      not depend on it."
+    source: manual
+    binds_ac: [AC11]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_dod_input_omn26815.py -q --no-cov
         cwd: "."
