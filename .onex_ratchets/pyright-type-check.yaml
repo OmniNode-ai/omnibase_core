@@ -67,6 +67,3 @@ entries:
   - path: src/omnibase_core/validation/hardcoded_model_config/handler.py
     rule: reportArgumentType
     text: sha256:c11fe1ea1cc27278ac71e76d9659eaa4c45474d3f81bb88150275b26766e0ad9
-  - path: src/omnibase_core/validation/scripts/validate_string_versions.py
-    rule: reportArgumentType
-    text: sha256:d588b25a6a775f0406e694aacb518f2527dc15c57e2a8b3ff37a8a98567e8ac6

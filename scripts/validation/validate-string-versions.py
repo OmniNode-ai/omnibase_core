@@ -28,7 +28,7 @@ import re
 import sys
 import tokenize
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 import yaml
 
@@ -121,19 +121,6 @@ def should_exclude_file(file_path: Path, verbose: bool = False) -> bool:
 
 # Add src to Python path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-
-# Try to import Pydantic models if available (may not exist in empty package structure)
-try:
-    from omnibase_core.core.model_generic_yaml import ModelGenericYaml
-
-    from omnibase_core.utils.util_safe_yaml_loader import load_yaml_content_as_model
-
-    PYDANTIC_MODELS_AVAILABLE = True
-except ImportError:
-    # Empty package structure - models are archived
-    ModelGenericYaml = None
-    load_yaml_content_as_model = None
-    PYDANTIC_MODELS_AVAILABLE = False
 
 
 class PythonASTValidator(ast.NodeVisitor):
@@ -922,17 +909,6 @@ class StringVersionValidator:
         if not content.strip():
             return True
 
-        # Parse YAML using Pydantic model validation if available
-        yaml_data = None
-        if PYDANTIC_MODELS_AVAILABLE:
-            try:
-                yaml_model = load_yaml_content_as_model(content, ModelGenericYaml)
-                yaml_data = yaml_model.model_dump()
-            except Exception as e:
-                # If we can't parse with Pydantic, log it but continue with AST validation
-                # This is not a fatal error since we have fallback validation
-                pass
-
         # Basic YAML syntax validation
         try:
             yaml.safe_load(content)
@@ -961,16 +937,6 @@ class StringVersionValidator:
         except Exception as e:
             self.errors.append(f"{yaml_path}: Error during AST validation - {e}")
             return False
-
-        # Also validate the parsed structure if we have it
-        if yaml_data:
-            try:
-                self._validate_parsed_yaml(yaml_data, file_errors)
-            except Exception as e:
-                self.errors.append(
-                    f"{yaml_path}: Error during parsed YAML validation - {e}"
-                )
-                return False
 
         if file_errors:
             self.errors.extend([f"{yaml_path}: {error}" for error in file_errors])
@@ -1018,61 +984,6 @@ class StringVersionValidator:
                                 f"Line {line_num}: Field '{field_name}' uses string version '{clean_value}' - "
                                 f"should use ModelSemVer format {{major: X, minor: Y, patch: Z}}",
                             )
-
-    def _validate_parsed_yaml(
-        self,
-        yaml_data: dict[str, Any],
-        errors: list[str],
-    ) -> None:
-        """Validate the parsed YAML structure for string versions."""
-        version_fields = [
-            "version",
-            "contract_version",
-            "node_version",
-            "onex_compliance_version",
-            "protocol_version",
-        ]
-
-        # Check top-level fields
-        for field in version_fields:
-            if field in yaml_data:
-                value = yaml_data[field]
-                if isinstance(value, str) and self._is_semantic_version_ast(value):
-                    errors.append(
-                        f"Field '{field}' uses string version '{value}' - "
-                        f"should use ModelSemVer format {{major: X, minor: Y, patch: Z}}",
-                    )
-
-        # Check nested version fields
-        self._check_nested_versions(yaml_data, errors, [])
-
-    def _check_nested_versions(
-        self,
-        data: Any,
-        errors: list[str],
-        path: list[str],
-    ) -> None:
-        """Recursively check for version strings in nested structures."""
-        if isinstance(data, dict):
-            for key, value in data.items():
-                current_path = path + [key]
-
-                # If the key suggests it's a version field
-                if any(version_word in key.lower() for version_word in ["version"]):
-                    if isinstance(value, str) and self._is_semantic_version_ast(value):
-                        path_str = ".".join(current_path)
-                        errors.append(
-                            f"Field '{path_str}' uses string version '{value}' - "
-                            f"should use ModelSemVer format {{major: X, minor: Y, patch: Z}}",
-                        )
-
-                # Recurse into nested structures
-                self._check_nested_versions(value, errors, current_path)
-
-        elif isinstance(data, list):
-            for i, item in enumerate(data):
-                current_path = path + [f"[{i}]"]
-                self._check_nested_versions(item, errors, current_path)
 
     def _is_semantic_version_ast(self, value: str) -> bool:
         """

@@ -1,7 +1,0 @@
-# K5 protocol_binding baseline. Shrink-only, target zero.
-# Each line is a source file that constructs a default implementation outside a binding site and the
-# number of constructions it holds. Burn-down: bind the implementation in the container or an overlay,
-# resolve it with get_service, and delete the line in the same change. A file may not hold more than its
-# entry and an entry must equal what the file holds. The container's own registration is a binding site
-# (a rule parameter), not a baseline entry.
-# Do not add a line; do not raise a count.

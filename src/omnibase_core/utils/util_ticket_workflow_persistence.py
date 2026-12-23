@@ -137,14 +137,14 @@ def persist_workflow_state_locally(
 ) -> None:
     """Persist a workflow state to ``$ONEX_STATE_DIR/tickets/<ticket_id>/contract.yaml``.
 
-    Writes atomically via a ``.tmp`` sibling followed by ``os.replace``.
+    Writes atomically via a uniquely named sibling followed by ``os.replace``.
     """
     _validate_ticket_id(ticket_id)
     target_dir = _tickets_dir() / ticket_id
     target_dir.mkdir(parents=True, exist_ok=True)
 
     contract_path = target_dir / "contract.yaml"
-    tmp_path = contract_path.with_suffix(".yaml.tmp")
+    tmp_path = contract_path.with_suffix(f".{os.urandom(8).hex()}.tmp")
     tmp_path.write_text(workflow_state_to_yaml(state))
     tmp_path.replace(contract_path)
 

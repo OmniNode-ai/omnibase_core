@@ -59,7 +59,6 @@ _CONTRACT = (
     / "src/omnibase_core/validation/contracts/fixed_tmp_atomic_write.validation.yaml"
 )
 _FIXTURES = _ROOT / "tests/fixtures/validation/fixed_tmp_atomic_write"
-_BASELINE = _ROOT / ".onex_ratchets/fixed_tmp_atomic_write_baseline.yaml"
 _NODE = Path(handler_validator_runtime_overlay.__file__).resolve().parent
 _INMEMORY = _NODE / "overlays/validator_runtime.inmemory.overlay.yaml"
 _HANDLER = HandlerValidatorRuntimeOverlay()
@@ -358,23 +357,7 @@ def test_fixed_tmp_atomic_write_files_under_tests_are_not_judged(
     assert _validator(tmp_path, {}).validate([target]).is_valid
 
 
-def test_fixed_tmp_atomic_write_baseline_header_names_the_burn_down_ticket_and_a_zero_target() -> (
-    None
-):
-    header = [
-        line
-        for line in _BASELINE.read_text(encoding="utf-8").splitlines()
-        if line.startswith("#")
-    ]
-    text = "\n".join(header)
-    assert "Burn-down ticket: OMN-23188" in text
-    assert "Zero target: 2026-11-22" in text
-
-
-def test_fixed_tmp_atomic_write_the_checked_in_baseline_equals_the_findings_of_the_tree() -> (
-    None
-):
-    held = parse_baseline(_BASELINE.read_text(encoding="utf-8"))
+def test_fixed_tmp_atomic_write_the_tree_holds_no_finding() -> None:
     rules = _rules()
     found: dict[str, int] = {}
     for path in sorted((_ROOT / "src").rglob("*.py")):
@@ -392,7 +375,7 @@ def test_fixed_tmp_atomic_write_the_checked_in_baseline_equals_the_findings_of_t
         )
         if issues:
             found[relative] = len(issues)
-    assert found == held
+    assert found == {}
     assert (
         ValidatorFixedTmpAtomicWrite(baseline={}).validator_id
         == "fixed_tmp_atomic_write"

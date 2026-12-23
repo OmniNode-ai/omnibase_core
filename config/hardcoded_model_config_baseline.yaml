@@ -1667,9 +1667,6 @@ entries:
   - path: src/omnibase_core/models/connections/model_performance_properties.py
     family: O
     content_sha1: b58d1bfe1b9c535a49a328aeb9dcabae9f4e37ed
-  - path: src/omnibase_core/models/container/model_onex_container.py
-    family: O
-    content_sha1: 81b4938c2fc0e8051d13fb62c3030cffd670d414
   - path: src/omnibase_core/models/container/model_registry_config.py
     family: O
     content_sha1: 00333ba809dd934144ff2c46267320a85644770f

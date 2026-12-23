@@ -279,9 +279,6 @@ entries:
     text: sha256:60dc67ee5ba90aeea4dfed84ab602b78197c81513cb81fec0de672a80ec35510
   - path: src/omnibase_core/validation/scripts/validate_string_versions.py
     rule: substrate-silent-except-pass
-    text: sha256:48344fafcd2b16560124b409ac3898b229bac253c5e209f2ecbbca68d486c13a
-  - path: src/omnibase_core/validation/scripts/validate_string_versions.py
-    rule: substrate-silent-except-pass
     text: sha256:e60cdbf9f08ea27ec39bc87dec52098b38e9d3a67969311d7cf3f04779e90437
   - path: src/omnibase_core/validation/validator_architecture.py
     rule: substrate-silent-except-pass

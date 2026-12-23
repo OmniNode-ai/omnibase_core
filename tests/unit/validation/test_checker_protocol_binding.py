@@ -42,7 +42,6 @@ from omnibase_core.validation.checker_protocol_binding import (
     check_protocol_binding,
     check_setting_two_homes,
     contract_setting_keys,
-    parse_baseline,
 )
 from omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config import (
     main as hardcoded_model_config_main,
@@ -60,7 +59,6 @@ _CONTRACT = (
     _ROOT / "src/omnibase_core/validation/contracts/protocol_binding.validation.yaml"
 )
 _FIXTURES = _ROOT / "tests/fixtures/validation/protocol_binding"
-_BASELINE = _ROOT / ".onex_ratchets/protocol_binding_baseline.txt"
 _MARK = "zzz-marker"
 _NEVER = r"\bnever-matches-zzz\b"
 _SOURCE = Path("src/pkg/module.py")
@@ -311,13 +309,6 @@ def test_a_baselined_file_passes_at_its_entry_fails_above_and_is_stale_below() -
     assert "lower the entry" in stale[0].message
 
 
-def test_baseline_is_empty_and_the_container_registration_is_not_in_it() -> None:
-    """Every file the ticket names resolves the in-memory bus from the container."""
-    entries = parse_baseline(_BASELINE.read_text(encoding="utf-8"))
-    assert dict(entries) == {}
-    assert _CONTAINER_FILE not in entries
-
-
 def test_baseline_shrinks_only_when_the_file_holds_fewer_findings() -> None:
     """An entry above what the file holds is stale; a file above its entry fails."""
     rules = _contract().rules
@@ -331,12 +322,12 @@ def test_baseline_shrinks_only_when_the_file_holds_fewer_findings() -> None:
     assert check_protocol_binding(_SOURCE, text, rules, {key: found + 1}) != ()
 
 
-def test_this_repositorys_source_is_clean_against_the_baseline(
+def test_this_repositorys_source_is_clean_with_no_baseline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The shipped contract, scan set and baseline leave ``src`` clean."""
+    """The shipped contract and scan set leave ``src`` clean."""
     monkeypatch.chdir(_ROOT)
-    validator = ValidatorProtocolBinding.with_baseline_file(_BASELINE)
+    validator = ValidatorProtocolBinding()
     result = validator.validate([_ROOT / "src"])
     assert [str(i.file_path) for i in result.issues] == []
 
