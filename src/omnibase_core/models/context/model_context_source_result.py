@@ -37,18 +37,21 @@ class ModelContextSourceResult(BaseModel):
     ``DENIED`` and ``UNAVAILABLE`` carry none. A response that fails
     validation becomes ``UNAVAILABLE`` with an ``error_code`` (see
     ``from_raw_response``), never an empty ``RESOLVED``.
+
+    ``has_more``, ``entry_counts`` and ``leg_timings_ms`` have no default: a
+    source states each one, so a result that omits one fails validation.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True)
 
     status: EnumContextSourceStatus
     entries: tuple[ModelContextSourceEntry, ...] = ()
-    has_more: bool = False
+    has_more: bool
     entry_counts: Mapping[str, int] = Field(
-        default_factory=dict, description="Entries returned, keyed by source name"
+        description="Entries returned, keyed by source name"
     )
     leg_timings_ms: Mapping[str, int] = Field(
-        default_factory=dict, description="Wall time per read leg, in milliseconds"
+        description="Wall time per read leg, in milliseconds"
     )
     error_code: EnumContextSourceErrorCode | None = None
     error_message: str | None = None
@@ -76,6 +79,9 @@ class ModelContextSourceResult(BaseModel):
         """Typed error result: UNAVAILABLE, no entries, the code and the cause."""
         return cls(
             status=EnumContextSourceStatus.UNAVAILABLE,
+            has_more=False,
+            entry_counts={},
+            leg_timings_ms={},
             error_code=code,
             error_message=message,
         )

@@ -225,6 +225,17 @@ class TestAccessAndRequest:
             self._request(revision="")
 
 
+TYPED: dict[str, object] = {
+    "has_more": False,
+    "entry_counts": {},
+    "leg_timings_ms": {},
+}
+
+
+def _result(**overrides: object) -> ModelContextSourceResult:
+    return ModelContextSourceResult.model_validate({**TYPED, **overrides})
+
+
 @pytest.mark.unit
 class TestResult:
     def test_carries_paging_counts_and_timings(self) -> None:
@@ -239,16 +250,20 @@ class TestResult:
         assert result.entry_counts == {"git": 1}
         assert result.leg_timings_ms == {"read": 12, "verify": 3}
 
-    def test_defaults_for_the_typed_fields(self) -> None:
-        result = ModelContextSourceResult(status=EnumContextSourceStatus.UNRESOLVED)
-        assert result.has_more is False
-        assert result.entry_counts == {}
-        assert result.leg_timings_ms == {}
-        assert result.error_code is None
+    @pytest.mark.parametrize("field", ["has_more", "entry_counts", "leg_timings_ms"])
+    def test_result_without_a_typed_field_fails(self, field: str) -> None:
+        payload: dict[str, object] = {**TYPED, "status": "unresolved"}
+        ModelContextSourceResult.model_validate(payload)
+        del payload[field]
+        with pytest.raises(ValidationError, match=field):
+            ModelContextSourceResult.model_validate(payload)
+        answer = ModelContextSourceResult.from_raw_response(payload)
+        assert answer.status is EnumContextSourceStatus.UNAVAILABLE
+        assert answer.error_code is EnumContextSourceErrorCode.INVALID_RESPONSE
 
     def test_resolved_with_no_entries_fails(self) -> None:
         with pytest.raises(ValidationError, match="at least one entry"):
-            ModelContextSourceResult(status=EnumContextSourceStatus.RESOLVED)
+            _result(status=EnumContextSourceStatus.RESOLVED)
 
     @pytest.mark.parametrize(
         "status",
@@ -262,7 +277,7 @@ class TestResult:
         self, status: EnumContextSourceStatus
     ) -> None:
         with pytest.raises(ValidationError, match="must not carry entries"):
-            ModelContextSourceResult(status=status, entries=(_entry(),))
+            _result(status=status, entries=(_entry(),))
 
     @pytest.mark.parametrize(
         "status", [EnumContextSourceStatus.STALE, EnumContextSourceStatus.AMBIGUOUS]
@@ -270,31 +285,27 @@ class TestResult:
     def test_stale_and_ambiguous_may_carry_entries(
         self, status: EnumContextSourceStatus
     ) -> None:
-        assert ModelContextSourceResult(status=status, entries=(_entry(),)).entries
+        assert _result(status=status, entries=(_entry(),)).entries
 
     def test_error_code_only_on_unavailable(self) -> None:
         with pytest.raises(ValidationError, match="UNAVAILABLE"):
-            ModelContextSourceResult(
+            _result(
                 status=EnumContextSourceStatus.UNRESOLVED,
                 error_code=EnumContextSourceErrorCode.INVALID_RESPONSE,
             )
 
     def test_error_message_requires_error_code(self) -> None:
         with pytest.raises(ValidationError, match="error_code"):
-            ModelContextSourceResult(
-                status=EnumContextSourceStatus.UNAVAILABLE, error_message="boom"
-            )
+            _result(status=EnumContextSourceStatus.UNAVAILABLE, error_message="boom")
 
     def test_raw_valid_response_round_trips(self) -> None:
-        good = ModelContextSourceResult(
-            status=EnumContextSourceStatus.RESOLVED, entries=(_entry(),)
-        )
+        good = _result(status=EnumContextSourceStatus.RESOLVED, entries=(_entry(),))
         assert ModelContextSourceResult.from_raw_response(good.model_dump()) == good
 
     def test_invalid_response_yields_typed_error_not_empty_resolved(self) -> None:
         bad_entry = _entry().model_dump() | {"text_sha256": _sha("tampered")}
         result = ModelContextSourceResult.from_raw_response(
-            {"status": "resolved", "entries": [bad_entry]}
+            {**TYPED, "status": "resolved", "entries": [bad_entry]}
         )
         assert result.status is EnumContextSourceStatus.UNAVAILABLE
         assert result.error_code is EnumContextSourceErrorCode.INVALID_RESPONSE
@@ -302,7 +313,7 @@ class TestResult:
         assert result.entries == ()
 
     def test_response_missing_status_yields_typed_error(self) -> None:
-        result = ModelContextSourceResult.from_raw_response({"entries": []})
+        result = ModelContextSourceResult.from_raw_response({**TYPED, "entries": []})
         assert result.status is EnumContextSourceStatus.UNAVAILABLE
         assert result.error_code is EnumContextSourceErrorCode.INVALID_RESPONSE
 
