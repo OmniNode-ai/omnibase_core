@@ -15,7 +15,9 @@ base.
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -964,3 +966,101 @@ def test_tn_findings_equal_the_committed_golden_report(
         ]
     assert actual == golden
     assert set(golden) >= set(_TN_VIOLATIONS)
+
+
+# --------------------------------------------------------------------------
+# OMN-28216: the changed-files scan runs git only for a file with a finding.
+# --------------------------------------------------------------------------
+
+
+def _log_git_processes(bin_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Put a logging ``git`` first on PATH; each git process appends one line."""
+    real_git = shutil.which("git")
+    assert real_git is not None
+    log = bin_dir / "git.log"
+    log.touch()
+    shim = bin_dir / "git"
+    shim.write_text(
+        f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> "{log}"\nexec "{real_git}" "$@"\n',
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir), prepend=os.pathsep)
+    return log
+
+
+def _stage(*paths: str) -> None:
+    subprocess.run(["git", "add", *paths], env=scrub_git_location_env(), check=True)
+
+
+@pytest.mark.unit
+def test_scan_git_calls_none_for_clean_files(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _compose_index(tmp_path, monkeypatch)
+    staged, untracked, unstaged = "staged.yaml", "untracked.yaml", "unstaged.yaml"
+    for path in (staged, untracked, unstaged):
+        _write(tmp_path, path, "name: fixture\n")
+    _stage(staged, unstaged)
+    _write(tmp_path, unstaged, "name: fixture-edited\n")
+    log = _log_git_processes(tmp_path_factory.mktemp("bin"), monkeypatch)
+
+    assert runtime.main([staged, untracked, unstaged]) == 0
+
+    assert log.read_text(encoding="utf-8").splitlines() == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("state", "existing_count", "new_lines"),
+    [
+        # Index equals the working text: only the added line is new.
+        ("staged_added", 2, [7]),
+        # Index equals the working text and nothing was added: both lines exist.
+        ("staged_unchanged", 2, []),
+        # Working text differs from the index: judged in full.
+        ("differs_from_index", 0, [5, 6]),
+        # Untracked file: judged in full.
+        ("untracked", 0, [5, 6]),
+    ],
+)
+def test_scan_git_calls_only_for_finding_file_with_same_verdict(
+    tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    state: str,
+    existing_count: int,
+    new_lines: list[int],
+) -> None:
+    path, after = _compose_index(tmp_path, monkeypatch)
+    clean = "clean.yaml"
+    _write(tmp_path, clean, "name: fixture\n")
+    _stage(clean)
+    if state == "staged_added":
+        _write(tmp_path, path, after + f'      NEW_HOST: "{LAB_HOST}"\n')
+        _stage(path)
+    elif state == "staged_unchanged":
+        _write(tmp_path, path, after)
+        _stage(path)
+    elif state == "differs_from_index":
+        _write(tmp_path, path, after)
+        _stage(path)
+        _write(tmp_path, path, after + "# unstaged note\n")
+    else:
+        path = "untracked-config.yaml"
+        _write(tmp_path, path, after)
+    log = _log_git_processes(tmp_path_factory.mktemp("bin"), monkeypatch)
+
+    assert runtime.main([clean, path]) == int(bool(new_lines))
+
+    lines = capsys.readouterr().out.splitlines()
+    existing = [line for line in lines if line.startswith(f"existing: {path}:")]
+    new = [int(line.split(":")[1]) for line in lines if line.startswith(f"{path}:")]
+    assert len(existing) == existing_count
+    assert new == new_lines
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert calls, "a file with a finding must still be compared with the index"
+    assert all(path in call for call in calls), calls

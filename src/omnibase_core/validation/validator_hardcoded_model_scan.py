@@ -203,6 +203,8 @@ def scan_files(
         result = handler.handle(
             ModelHardcodedModelConfigScanInput(path=path, content=text)
         )
+        if not result.findings:
+            continue
         findings.extend(result.findings)
         added = staged_added_lines(path, text) if changed_only else None
         for finding in result.findings:
