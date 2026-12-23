@@ -47,6 +47,8 @@ NON_TRUST_CLAUSES = (
 
 SELECTOR = (
     "${{ github.event.repository.private && ( "
+    "github.event_name == 'merge_group' && "
+    "fromJSON(vars.PRIVATE_CI_MQ_RUNS_ON || vars.OMNI_TRUSTED_CI_RUNS_ON_JSON) || "
     "fromJSON(vars.OMNI_TRUSTED_CI_RUNS_ON_JSON) ) || 'ubuntu-latest' }}"
 )
 
@@ -102,4 +104,25 @@ def test_a_private_caller_never_reaches_a_hosted_arm(job: str) -> None:
         "trusted variable with no literal default (an unset variable fails "
         "the job rather than choosing a placement), and a public caller "
         "ubuntu-latest"
+    )
+
+
+@pytest.mark.parametrize("job", ["verify", "dod-verify"])
+def test_the_queue_runners_are_taken_only_by_a_private_merge_group(job: str) -> None:
+    """OMN-26815: the queue arm sits inside the private-caller test.
+
+    A public caller never reads the queue variable, and every event but
+    merge_group keeps the trusted variable.
+    """
+    selector = _selector(job)
+    private_arm = selector.split("private && (", 1)[1].split(") || 'ubuntu-latest'")[0]
+    queue_arm, fallback = private_arm.rsplit(" || ", 1)
+    assert queue_arm.strip().startswith("github.event_name == 'merge_group' && ")
+    assert (
+        "fromJSON(vars.PRIVATE_CI_MQ_RUNS_ON || vars.OMNI_TRUSTED_CI_RUNS_ON_JSON)"
+        in queue_arm
+    )
+    assert fallback.strip() == "fromJSON(vars.OMNI_TRUSTED_CI_RUNS_ON_JSON)"
+    assert selector.count("PRIVATE_CI_MQ_RUNS_ON") == private_arm.count(
+        "PRIVATE_CI_MQ_RUNS_ON"
     )

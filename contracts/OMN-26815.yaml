@@ -1,0 +1,38 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-26815
+title: "CI cost reductions from the 30 November review"
+summary: >-
+  The receipt gate's two jobs took the general runner variable on every event, so a queued commit of a
+  private caller waited behind pull request jobs. A private caller's merge group now takes PRIVATE_CI_MQ_RUNS_ON
+  when it is set.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers: [AC10]
+requirements:
+  - id: req-omn26815-group-gate-runners
+    statement: "A private caller's merge group runs the reusable gate jobs on the runners it keeps for
+      its merge queue."
+    acceptance:
+      - id: "AC10"
+        statement: |-
+          AC10: in a merge group of a private repository, the reusable receipt, skip-token and doc gates run on the merge queue runners and not on the general runners; a pull request run and a public caller are unchanged -- falsifier: the runner name in the job log of a merge_group gate job of a private caller is one of the general runners
+evidence_requirements:
+  - kind: tests
+    description: "The runner selection test passes on the branch and fails at the merge base."
+    command: uv run pytest tests/ci/test_receipt_gate_untrusted_test_omn18205.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn26815-group-gate-runners
+    description: "A private merge group takes the queue variable; a pull request, a public caller and
+      an unset queue variable keep the trusted variable."
+    source: manual
+    binds_ac: [AC10]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_untrusted_test_omn18205.py -q --no-cov
+        cwd: "."
