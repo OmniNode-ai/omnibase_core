@@ -71,6 +71,7 @@ _STRICT = [
     "Typed Bootstrap Environment Boundary (OMN-17744)",
     "SPDX Headers",
     "Duplicate Registry Ids",
+    "Hardcoded Model Config Ratchet (OMN-19252)",
     "Hardcoded Topic Validator",
     "Runtime Identity Validator",
     "Canonical File Shape (OMN-20304)",
