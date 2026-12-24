@@ -312,11 +312,18 @@ jobs:
           echo "exempt=${exempt}" >> "$GITHUB_OUTPUT"
           echo "writer_app=${writer_app}" >> "$GITHUB_OUTPUT"
 
+      # OMN-28276: a merge_group event carries no pull_request payload, so the
+      # head repository, title and commits of the pull request its queue head
+      # ref names are read here and written as outputs, only after the fork
+      # refusal. Each later step takes the payload value first and the output
+      # second.
       - name: Refuse anything but a same-repository pull request
         id: same_repo
         continue-on-error: ${{ inputs.shadow == 'true' }}
         if: steps.bot_exempt.outputs.exempt != 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           CALLER_REPOSITORY: ${{ github.repository }}
@@ -335,8 +342,27 @@ jobs:
           fi
           case "$EVENT_NAME" in
             pull_request|pull_request_target) ;;
+            merge_group)
+              number="$(printf '%s' "${MERGE_GROUP_HEAD_REF:-}" | sed -nE 's@^.*/pr-([0-9]+)-[^/]*$@\1@p')"
+              if [ -z "$number" ]; then
+                echo "::error::merge_group head ref '${MERGE_GROUP_HEAD_REF:-}' names no pull request; there is no evidence to grade (OMN-28276)"
+                exit 1
+              fi
+              pull="$(gh api "repos/$CALLER_REPOSITORY/pulls/$number")" || {
+                echo "::error::merge_group pull request #$number cannot be read; there is no evidence to grade (OMN-28276)"
+                exit 1
+              }
+              HEAD_REPOSITORY="$(jq -r '.head.repo.full_name // ""' <<< "$pull")"
+              head_sha="$(jq -r '.head.sha // ""' <<< "$pull")"
+              base_sha="$(jq -r '.base.sha // ""' <<< "$pull")"
+              title="$(jq -r '.title // "" | gsub("[\r\n]"; " ")' <<< "$pull")"
+              if [[ ! "$head_sha" =~ ^[0-9a-f]{40}$ || ! "$base_sha" =~ ^[0-9a-f]{40}$ ]]; then
+                echo "::error::merge_group pull request #$number has no head or base commit (OMN-28276)"
+                exit 1
+              fi
+              ;;
             *)
-              echo "::error::caller evidence requires a pull_request or pull_request_target event"
+              echo "::error::caller evidence requires a pull_request, pull_request_target or merge_group event"
               exit 1
               ;;
           esac
@@ -344,13 +370,16 @@ jobs:
             echo "::error::caller evidence requires a same-repository pull request; fork heads are refused"
             exit 1
           fi
+          if [ "$EVENT_NAME" = merge_group ]; then
+            printf 'head_sha=%s\nbase_sha=%s\ntitle=%s\n' "$head_sha" "$base_sha" "$title" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Resolve the cited tickets
         id: tickets
         continue-on-error: ${{ inputs.shadow == 'true' }}
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure'
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_TITLE: ${{ github.event.pull_request.title || steps.same_repo.outputs.title }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dod"
@@ -411,7 +440,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ${{ github.repository }}
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
           fetch-depth: 0
           persist-credentials: false
           path: .dod-verify/head_home/${{ github.event.repository.name }}
@@ -592,9 +621,9 @@ jobs:
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.bot_exempt.outputs.writer_app == 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || steps.same_repo.outputs.base_sha }}
+          PR_TITLE: ${{ github.event.pull_request.title || steps.same_repo.outputs.title }}
           FACTORY_TASK_TICKETS: ${{ inputs.factory-task-tickets }}
         run: |
           set -euo pipefail
@@ -1161,9 +1190,9 @@ jobs:
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || steps.same_repo.outputs.base_sha }}
+          PR_TITLE: ${{ github.event.pull_request.title || steps.same_repo.outputs.title }}
           FACTORY_TASK_TICKETS: ${{ inputs.factory-task-tickets }}
         run: |
           set -euo pipefail
@@ -1720,8 +1749,8 @@ jobs:
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || steps.same_repo.outputs.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
         run: |
           set -euo pipefail
           head_tree="$GITHUB_WORKSPACE/.dod-verify/head_home/$REPO_SHORT"
@@ -2024,8 +2053,8 @@ jobs:
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || steps.same_repo.outputs.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
         run: |
           set -euo pipefail
           head_tree="$GITHUB_WORKSPACE/.dod-verify/head_home/$REPO_SHORT"
@@ -2502,7 +2531,7 @@ jobs:
         if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
         env:
           REPO_SHORT: ${{ github.event.repository.name }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
           GH_TOKEN: ${{ github.token }}
           # CI checks the exact subject commit, detached from a moving upstream.
           DOD_VERIFY_ALLOW_STALE_PRODUCT_CLONE: "1"
@@ -2745,7 +2774,7 @@ jobs:
         env:
           VERIFIER_VERSION: ${{ inputs.verifier-version }}
           VERIFIER_TAG: ${{ inputs.verifier-tag }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}
           SHADOW: ${{ inputs.shadow }}
           STEPS_JSON: ${{ toJSON(steps) }}
         run: |

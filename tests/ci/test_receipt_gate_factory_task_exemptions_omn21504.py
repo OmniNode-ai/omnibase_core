@@ -270,4 +270,8 @@ def test_the_factory_input_is_declared_and_passed_to_both_exemption_steps() -> N
     for step_id in ("bot_exempt", "writer_pin_only", "version_only"):
         env = _step(step_id)["env"]
         assert env["FACTORY_TASK_TICKETS"] == "${{ inputs.factory-task-tickets }}"
-        assert env["PR_TITLE"] == "${{ github.event.pull_request.title }}"
+        assert env["PR_TITLE"] == (
+            "${{ github.event.pull_request.title }}"
+            if step_id == "bot_exempt"
+            else "${{ github.event.pull_request.title || steps.same_repo.outputs.title }}"
+        )

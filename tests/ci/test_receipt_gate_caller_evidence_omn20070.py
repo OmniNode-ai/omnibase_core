@@ -137,7 +137,9 @@ def test_caller_steps_run_in_order_without_an_occ_checkout() -> None:
     assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
     assert checkout["with"] == {
         "repository": "${{ github.repository }}",
-        "ref": "${{ github.event.pull_request.head.sha }}",
+        "ref": (
+            "${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}"
+        ),
         "fetch-depth": 0,
         "persist-credentials": False,
         "path": ".dod-verify/head_home/${{ github.event.repository.name }}",
@@ -157,7 +159,7 @@ def test_caller_scripts_use_env_for_expression_values() -> None:
         ):
             assert expression not in script, step.get("name")
     refusal = _step("Refuse anything but a same-repository pull request")
-    assert "pull_request|pull_request_target" in refusal["run"]
+    assert "pull_request|pull_request_target) ;;" in refusal["run"]
     assert '[ "$HEAD_REPOSITORY" != "$CALLER_REPOSITORY" ]' in refusal["run"]
     assert refusal["env"]["COMPARE_WITH_OCC"] == "${{ inputs.compare-with-occ }}"
     assert refusal["env"]["EVIDENCE_SOURCE"] == "${{ inputs.evidence-source }}"
@@ -169,7 +171,9 @@ def test_caller_scripts_use_env_for_expression_values() -> None:
     assert "::error::compare-with-occ must be false" in refusal["run"]
     assert "::error::evidence-source must be caller" in refusal["run"]
     tickets = _step("Resolve the cited tickets")
-    assert tickets["env"]["PR_TITLE"] == "${{ github.event.pull_request.title }}"
+    assert tickets["env"]["PR_TITLE"] == (
+        "${{ github.event.pull_request.title || steps.same_repo.outputs.title }}"
+    )
     assert "grep -oE 'OMN-[0-9]+'" in tickets["run"]
     assert "^OMN-[0-9]+$" in tickets["run"]
 
@@ -267,9 +271,9 @@ def test_control_refuses_always_pass_non_failed_and_missing_bound_checks() -> No
         (
             "caller",
             "false",
-            "merge_group",
+            "push",
             "o/r",
-            "requires a pull_request or pull_request_target event",
+            "requires a pull_request, pull_request_target or merge_group event",
         ),
         (
             "caller",

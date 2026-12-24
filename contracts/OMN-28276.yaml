@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: OMN-28276
+title: "The evidence gate grades merge queue runs instead of refusing the merge_group event"
+summary: The reusable receipt gate refused every merge_group run because its guard accepted only pull_request
+  events and read the head repository and title from a payload a merge_group event lacks. For merge_group
+  it now reads them from the pull request the queue head ref names, applies the same fork refusal, and
+  hands head sha, base sha and title to the grading steps. AC3 is read on a merge queue commit after a
+  caller takes the new tag and is not delivered by this contract.
+delivers:
+  - AC1
+  - AC2
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28276-merge-group
+    statement: A merge_group run grades the evidence of its pull request and refuses an unresolved or
+      fork head.
+    acceptance:
+      - id: AC1
+        statement: "AC1: on a merge_group event the gate reads the head repository and title of the resolved
+          pull request and grades its evidence instead of refusing the event -- falsifier: uv run pytest
+          tests/ci/test_receipt_gate_merge_group_event.py -q fails at the merge base"
+      - id: AC2
+        statement: "AC2: a merge_group event whose pull request cannot be resolved, or whose head is a
+          fork, still fails with a named reason -- falsifier: uv run pytest tests/ci/test_receipt_gate_merge_group_event.py
+          -q -k refused fails at the merge base"
+evidence_requirements:
+  - kind: tests
+    description: The guard and grading steps run as the runner's bash on merge_group inputs.
+    command: uv run pytest tests/ci/test_receipt_gate_merge_group_event.py -q -n 0 --no-cov -p no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28276-ac1-graded
+    description: A merge_group run reads the pull request's head repository, title and commits, and every
+      grading step takes them.
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_merge_group_event.py -q -n 0 --no-cov -p
+          no:cacheprovider
+        cwd: .
+  - id: dod-omn28276-ac2-refused
+    description: An unresolved pull request or a fork head still fails with a named reason.
+    source: manual
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_merge_group_event.py -q -n 0 --no-cov -p
+          no:cacheprovider -k refused
+        cwd: .

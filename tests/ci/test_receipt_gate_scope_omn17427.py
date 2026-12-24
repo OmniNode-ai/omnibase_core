@@ -274,8 +274,12 @@ def test_scope_step_sits_between_the_sibling_checkouts_and_the_head_run() -> Non
     assert step["continue-on-error"] == "${{ inputs.shadow == 'true' }}"
     assert step["env"] == {
         "REPO_SHORT": "${{ github.event.repository.name }}",
-        "BASE_SHA": "${{ github.event.pull_request.base.sha }}",
-        "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
+        "BASE_SHA": (
+            "${{ github.event.pull_request.base.sha || steps.same_repo.outputs.base_sha }}"
+        ),
+        "HEAD_SHA": (
+            "${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}"
+        ),
     }
     assert '--contract-path "$scoped"' in _step("head_verify")["run"]
     assert '--contract-path "$scoped"' in _step("base_control")["run"]
