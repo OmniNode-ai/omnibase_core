@@ -134,5 +134,17 @@ class EnumDelegationTerminalFailureCause(str, Enum):
     ``QUALITY_GATE_REFUSED``, because no single rung decided it.
     """
 
+    SETTINGS_STORE_UNAVAILABLE = "settings_store_unavailable"
+    """The settings store did not answer, so the run could not be configured.
+
+    A reader that needs a setting from the store fails before any backend is
+    routed (OMN-21370). Measured on 2026-12-24: 15 of 20 ``provider_error``
+    worker runs in 24 hours had no backend routed, with the message
+    ``the settings store did not answer (ConnectionError)``. Distinct from
+    every provider member, because no provider was asked anything, and from
+    ``REFUSED_BEFORE_DISPATCH``, because the request was not declined on its
+    own terms. Why the store did not answer is not named here.
+    """
+
 
 __all__: list[str] = ["EnumDelegationTerminalFailureCause"]
