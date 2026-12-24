@@ -258,9 +258,15 @@ def test_writer_pin_only_step_is_gated_and_gates_every_evidence_step() -> None:
     assert step["continue-on-error"] == "${{ inputs.shadow == 'true' }}"
     assert step["env"] == {
         "REPO_SHORT": "${{ github.event.repository.name }}",
-        "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
-        "BASE_SHA": "${{ github.event.pull_request.base.sha }}",
-        "PR_TITLE": "${{ github.event.pull_request.title }}",
+        "HEAD_SHA": (
+            "${{ github.event.pull_request.head.sha || steps.same_repo.outputs.head_sha }}"
+        ),
+        "BASE_SHA": (
+            "${{ github.event.pull_request.base.sha || steps.same_repo.outputs.base_sha }}"
+        ),
+        "PR_TITLE": (
+            "${{ github.event.pull_request.title || steps.same_repo.outputs.title }}"
+        ),
         "FACTORY_TASK_TICKETS": "${{ inputs.factory-task-tickets }}",
     }
     assert 'cd "$RUNNER_TEMP" && "$DOD_VERIFY_PY" -I - ' in step["run"]
