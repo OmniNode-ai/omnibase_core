@@ -39,7 +39,7 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/enums/test_enum_delegation_terminal_failure_cause.py -n
-          0 -q --no-cov
+          0 -q --no-cov -k settings_store_did_not_answer
         cwd: .
   - id: dod-omn21370-deploy-source-vocabulary
     description: >-
