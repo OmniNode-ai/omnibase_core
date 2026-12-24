@@ -48,3 +48,5 @@ An agent connected to Latchkey's MCP server rather than a shell has tools that m
 ## Self-heal
 
 Self-heal is off for the pilot's workspace. With it on, Latchkey can run a failed step again; the skill's section "Self-heal in the log stream" says what a log then holds. An owner or admin turns it on or off in the dashboard under Settings, Self-healing.
+
+While it is off, `latchkey watch` and the MCP tool `list_failed_runs` report no new failures, because they list only what self-heal recorded. Read a failed run with `latchkey wait` and `latchkey logs`.
