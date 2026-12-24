@@ -33,16 +33,24 @@ jobs:
     runs-on: ubuntu-latest
     # Harvest only from PR-triggered CI runs (the shadow record only exists there);
     # workflow_dispatch is allowed for manual backfill.
-    if: >-
-      github.event_name == 'workflow_dispatch'
-      || github.event.workflow_run.event == 'pull_request'
+    # OMN-20354: the condition is on each step, never on the job. A workflow_run
+    # run's check lands on the default branch head, and a skipped row there fails
+    # the CI Summary external sweep of that head: dev went red this way on
+    # 2026-12-24, when the push CI run of main finished first on the same commit.
+    env:
+      HARVEST: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request' }}
     steps:
+      - name: Nothing to harvest
+        if: env.HARVEST != 'true'
+        run: echo "The triggering CI run was not from a pull request, so there is nothing to harvest."
+
       # OMN-18273: this job used to clone and push the metrics branch with the
       # default workflow token, committing as an invented harvester identity that
       # resolves to no GitHub account. Mint the onexbot-occ-writer installation
       # token instead. No `|| secrets.GITHUB_TOKEN` fallback: a fallback silently
       # restores the mis-attributed push while the job still reports success.
       - name: Mint onexbot-occ-writer app token
+        if: env.HARVEST == 'true'
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
@@ -53,6 +61,7 @@ jobs:
           permission-contents: write
 
       - name: Checkout product branch (for the append script)
+        if: env.HARVEST == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 1
@@ -62,7 +71,7 @@ jobs:
           persist-credentials: false
 
       - name: Download shadow record(s) from the triggering run
-        if: github.event_name == 'workflow_run'
+        if: env.HARVEST == 'true' && github.event_name == 'workflow_run'
         continue-on-error: true # a run with no shadow record (docs-only PR) is normal
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -72,6 +81,7 @@ jobs:
           path: records
 
       - name: Append records to ci-shadow-metrics NDJSON
+        if: env.HARVEST == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_TOKEN: ${{ steps.app-token.outputs.token }}

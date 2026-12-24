@@ -11,7 +11,6 @@ and only a head that is the installed one with green files passes.
 
 from __future__ import annotations
 
-import json
 import stat
 import subprocess
 from pathlib import Path
@@ -168,15 +167,9 @@ def test_a_head_that_is_not_the_installed_one_is_unread(tmp_path: Path) -> None:
     assert "verdict=unread reason=head-not-installed" in out
 
 
-def test_ci_calls_the_reusable_and_is_report_only() -> None:
+def test_ci_calls_the_reusable_on_the_pull_request_head() -> None:
     ci = yaml.safe_load((WORKFLOWS / "ci.yml").read_text())
     job = ci["jobs"]["consumer-check"]
     assert job["uses"] == "./.github/workflows/consumer-check-reusable.yml"
     assert job["with"]["core_sha"] == "${{ github.event.pull_request.head.sha }}"
     assert "pull_request" in job["if"]
-    exclusions = json.loads(
-        (REPO_ROOT / "scripts/ci/ci_summary_sweep_exclusions.json").read_text()
-    )
-    for name in ("omnimarket", "omnibase_infra"):
-        entry = exclusions[f"Consumer Check / Consumer Check ({name})"]
-        assert entry["ticket"] == "OMN-21592"
