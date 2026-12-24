@@ -70,9 +70,11 @@ jobs:
           # credential and push as the workflow token instead.
           persist-credentials: false
 
+      # OMN-20354: no continue-on-error here. A run with no shadow record (a
+      # docs-only PR) needs none: a `pattern` that matches nothing downloads 0
+      # artifacts and the step succeeds. A download that fails fails this job.
       - name: Download shadow record(s) from the triggering run
         if: env.HARVEST == 'true' && github.event_name == 'workflow_run'
-        continue-on-error: true # a run with no shadow record (docs-only PR) is normal
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           run-id: ${{ github.event.workflow_run.id }}
