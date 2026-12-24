@@ -11,13 +11,14 @@
 - A full run is the 50 jobs of `ci.yml`. Once this repository is connected to a Latchkey workspace, every merge queue group, every push to `dev` and every push of a branch that has the file is a full run.
 - During the pilot the checks are advisory. Core's CI Summary lists them by the App's name, `latchkey-app`, and does not count them. A failed Latchkey run shows on GitHub as a neutral check titled `Advisory: failed`, which blocks no merge.
 - When a run ends, its checks appear on the commit: `Latchkey`, `Latchkey / plan`, `Latchkey / tests` (always skipped), and `Latchkey / ci.yml / <job>` for the first 20 jobs. The Runs page of the Latchkey dashboard lists all 50.
+- A commit without the file runs nothing and still gets three Latchkey checks.
 - Core's GitHub Actions workflows, required checks and branch protection stay as they are.
 
 ## For an agent
 
 Read `.claude/skills/latchkey-cli/SKILL.md` before the first command. The short form:
 
-1. **Set up once.** `npm install -g @latchkeydev/cli` (Node 20.18.1 or newer; the scope matters). Give the agent its key in `LATCHKEY_TOKEN`. An owner or admin makes keys in the dashboard under Settings, API keys and agents. A key with only "Allow reading CLI job status and logs" can read. The CLI runner access can also run commands on Latchkey runners, on the workspace's minutes.
+1. **Set up once.** `npm install -g @latchkeydev/cli` (Node 20.18.1 or newer; the scope matters). Give the agent its key in `LATCHKEY_TOKEN`, never in a file of this repository. An owner or admin makes keys in the dashboard under Settings, API keys and agents. A key with only "Allow reading CLI job status and logs" can read. The CLI runner access can also run commands on Latchkey runners, on the workspace's minutes.
 2. **After a push, read the run.**
 
    ```bash
@@ -27,14 +28,14 @@ Read `.claude/skills/latchkey-cli/SKILL.md` before the first command. The short 
    latchkey status <job id>
    ```
 
-3. **When a job fails, read its log first.** An empty `failure_reason` means the command itself failed: fix the change. A reason Latchkey wrote, such as a runner that never came, is not the change's fault; the skill's section "When a job fails" says which ones can be tried again.
+3. **When a job fails, read its log first.** An empty `failure_reason` means the command itself failed, and its log says why. A reason Latchkey wrote, such as a runner that never came, is not the change's fault; the skill's section "When a job fails" says which ones can be tried again.
 4. **Run again only what did not pass.**
 
    ```bash
    latchkey workflows rerun lkrun-... --repository OmniNode-ai/omnibase_core
    ```
 
-   It needs a key that may control runs, and the run's current attempt must have finished.
+   It needs a key made with "Allow re-running and cancelling Latchkey CI runs", and the run's current attempt must have finished.
 5. **Check something on a clean Linux runner before a push,** when that is cheaper than a full run: `latchkey run '<the command ci.yml runs for that check>'`. The command runs at the root of the packed working tree and the exit code is the verdict.
 6. **After editing the workflow file,** `latchkey validate .latchkey/workflows/ci.yml` compiles it as Latchkey would and starts nothing. `latchkey preflight --workflow .latchkey/workflows/ci.yml --repository OmniNode-ai/omnibase_core --batch <name> --batch-budget <dollars>` runs its jobs on the working tree before a commit. A preflight is handed no secret and no clone credential, so a job that needs one is reported not run. Do not run a preflight before every pull request: the pull request's own run checks the change.
 7. **A limit is not a fault to work around.** When Latchkey refuses or stops a job at a limit (the workspace's minutes, a spend limit, its plan, a batch budget), stop starting work, tell a person which limit it is, and do not retry. The workspace runs 80 jobs at once and the rest wait. It starts at most 500 workflow jobs in a clock hour, ten full runs of this file.
