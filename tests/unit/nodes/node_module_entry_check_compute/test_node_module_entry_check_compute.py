@@ -15,6 +15,7 @@ import pytest
 from omnibase_core.nodes.node_module_entry_check_compute.runtime_module_entry_check import (
     main,
 )
+from tests.unit.conftest import isolated_sys_modules
 
 pytestmark = pytest.mark.unit
 
@@ -41,9 +42,8 @@ def _workflow(root: Path, *commands: str) -> None:
     _write(root, WORKFLOW, f"jobs:\n  check:\n    steps:\n{steps}")
 
 
-def _forget_planted() -> None:
-    for name in [n for n in sys.modules if n.split(".")[0] == PACKAGE]:
-        del sys.modules[name]
+def _is_planted(name: str) -> bool:
+    return name.split(".", maxsplit=1)[0] == PACKAGE
 
 
 @pytest.fixture
@@ -62,12 +62,14 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     _write(installed, f"{PACKAGE}/runnable/__init__.py", "")
     _write(installed, f"{PACKAGE}/runnable/__main__.py", "print('ran')\n")
     _write(installed, f"{PACKAGE}/bare/__init__.py", "")
-    _forget_planted()
     monkeypatch.syspath_prepend(str(installed))
     root = tmp_path / "repo"
     root.mkdir()
-    yield root
-    _forget_planted()
+    with isolated_sys_modules(_is_planted):
+        yield root
+        # The planted modules go; the context then puts back the real ones.
+        for name in [n for n in sys.modules if _is_planted(n)]:
+            sys.modules.pop(name)
 
 
 def _run(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
