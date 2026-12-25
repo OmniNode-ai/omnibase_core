@@ -89,7 +89,8 @@ def coverage_agrees(canary: str, guide: str) -> tuple[bool, str]:
     """AC3: an Intel macOS leg in the canary, or a guide that says it is not supported."""
     legs = intel_legs(yaml.safe_load(canary) or {})
     rows = intel_rows(guide)
-    assert rows, "the Supported Platforms guide has no Intel macOS row"
+    if not rows:
+        return False, "the Supported Platforms guide has no Intel macOS row"
     if legs:
         return True, f"the canary has an Intel macOS leg: {', '.join(legs)}"
     if all("not supported" in row.lower() for row in rows):
@@ -122,6 +123,7 @@ NOT_SUPPORTED = (
     + "| macOS on Intel | **Not supported yet**: run the Linux install inside a "
     "container | No |\n"
 )
+NO_INTEL_ROW = GUIDE_HEAD + "| Linux on x86_64 | Prebuilt packages | Yes |\n"
 
 
 def _canary(*labels: str) -> str:
@@ -140,11 +142,13 @@ def _canary(*labels: str) -> str:
         ),
         (_canary("ubuntu-latest", "macos-latest"), BUILT_FROM_SOURCE, False),
         (_canary("ubuntu-latest", "macos-latest"), NOT_SUPPORTED, True),
+        (_canary("ubuntu-latest", "macos-latest"), NO_INTEL_ROW, False),
     ],
     ids=[
         "intel-leg",
         "arm64-only-with-from-source-row",
         "arm64-only-with-not-supported-row",
+        "arm64-only-with-no-intel-row",
     ],
 )
 def test_coverage_verdict_on_known_cases(canary: str, guide: str, agrees: bool) -> None:
