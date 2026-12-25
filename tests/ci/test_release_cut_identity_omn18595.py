@@ -767,3 +767,15 @@ def test_release_changelog_retains_version_0_47_99_in_root_readme() -> None:
     assert "### Included Since v0.47.98" in readme
     assert "- fix: skip git calls for files with no scan finding (#2471)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_100_in_root_readme() -> None:
+    """Keep the 0.47.100 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.100 (2026-12-25)" in readme
+    assert "### Included Since v0.47.99" in readme
+    assert (
+        "- refactor: empty three ratchet baselines and record a reason per remaining file (#2475)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
