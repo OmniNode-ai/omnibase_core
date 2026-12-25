@@ -78,7 +78,6 @@ if TYPE_CHECKING:
     )
 
 import os
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -103,17 +102,6 @@ from omnibase_core.models.common.model_schema_value import ModelSchemaValue
 from omnibase_core.models.configuration.model_compute_cache_config import (
     ModelComputeCacheConfig,
 )
-
-# Optional performance enhancements
-try:
-    from omnibase_core.cache.memory_mapped_tool_cache import MemoryMappedToolCache
-except ImportError:
-    MemoryMappedToolCache = None  # fallback-ok: optional performance enhancement; container operates without caching
-
-try:
-    from omnibase_core.monitoring.performance_monitor import PerformanceMonitor
-except ImportError:
-    PerformanceMonitor = None  # fallback-ok: optional monitoring feature; container operates without performance metrics
 
 # Infrastructure protocol imports for database and service discovery
 from omnibase_core.protocols.infrastructure import (
@@ -273,26 +261,6 @@ class ModelONEXContainer:
                     f"Failed to initialize ServiceRegistry: {e}",
                 )
                 self._enable_service_registry = False
-
-        if enable_performance_cache and MemoryMappedToolCache is not None:
-            # Initialize memory-mapped cache
-            cache_directory = (
-                cache_dir or Path(tempfile.gettempdir()) / "onex_production_cache"
-            )
-            self.tool_cache = MemoryMappedToolCache(
-                cache_dir=cache_directory,
-                max_cache_size_mb=200,  # Production cache size
-                enable_lazy_loading=True,
-            )
-
-            # Initialize performance monitoring if available
-            if PerformanceMonitor is not None:
-                self.performance_monitor = PerformanceMonitor(cache=self.tool_cache)
-
-            emit_log_event(
-                LogLevel.INFO,
-                f"ModelONEXContainer initialized with performance cache at {cache_directory}",
-            )
 
     @property
     def base_container(self) -> _BaseModelONEXContainer:

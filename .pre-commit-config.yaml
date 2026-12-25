@@ -1240,16 +1240,14 @@ repos:
 
       # OMN-10819, enforced by OMN-22005 (plan task T2.4): Rejects `except ImportError: Symbol = None` patterns.
       # Annotation: add  # import-fallback-ok: <reason>  on the assignment line.
-      # The findings that sat in the tree before the refusal are the shrink-only
-      # .onex_ratchets/import_none_fallback_baseline.yaml (burn-down ticket and zero-target date in its
-      # header); handing the baseline file to the hook checks it did not grow against HEAD.
+      # The tree holds no finding, so the hook runs without a baseline (OMN-20559); a repository that
+      # adopts it with older findings hands the hook its own shrink-only baseline file (--baseline).
       - id: no-import-none-fallback
         name: No ImportError-assigned-to-None fallback (OMN-10819)
         entry: env -u PYTHONPATH uv run python -m omnibase_core.nodes.node_validation_report_write_effect.runtime_validator_run
           omnibase_core.validation.validator_import_none_fallback:ValidatorImportNoneFallback
         language: system
-        args: [--baseline, .onex_ratchets/import_none_fallback_baseline.yaml]
-        files: ^(.*\.py|\.onex_ratchets/import_none_fallback_baseline\.yaml)$
+        files: \.py$
         pass_filenames: true
         require_serial: true
         stages: [pre-commit]
@@ -1298,16 +1296,14 @@ repos:
       # OMN-23188: Rejects a write-then-rename whose temporary path is the target path plus a fixed suffix
       # (target.tmp), the same file for every writer. Create it with tempfile.mkstemp in the target directory.
       # Annotation: the fixed-tmp-ok marker and a reason in a comment on the rename line.
-      # The findings that sat in the tree before the refusal are the shrink-only
-      # .onex_ratchets/fixed_tmp_atomic_write_baseline.yaml (burn-down ticket and zero-target date in its
-      # header); handing the baseline file to the hook checks it did not grow against HEAD.
+      # The tree holds no finding, so the hook runs without a baseline (OMN-20559); a repository that
+      # adopts it with older findings hands the hook its own shrink-only baseline file (--baseline).
       - id: no-fixed-tmp-atomic-write
         name: No fixed temporary file in a write-then-rename (OMN-23188)
         entry: env -u PYTHONPATH uv run python -m omnibase_core.nodes.node_validation_report_write_effect.runtime_validator_run
           omnibase_core.validation.validator_fixed_tmp_atomic_write:ValidatorFixedTmpAtomicWrite
         language: system
-        args: [--baseline, .onex_ratchets/fixed_tmp_atomic_write_baseline.yaml]
-        files: ^(.*\.py|\.onex_ratchets/fixed_tmp_atomic_write_baseline\.yaml)$
+        files: \.py$
         pass_filenames: true
         require_serial: true
         stages: [pre-commit]
@@ -2230,9 +2226,9 @@ repos:
 
       # Protocol binding (OMN-21533, K5): no default implementation constructed, no branch on an
       # implementation class, no module-level binding table and no broker client built outside a
-      # binding site, and no setting with a literal value in two node contracts. Binding sites, class
-      # lists and the shrink-only baseline (.onex_ratchets/protocol_binding_baseline.txt) are rule
-      # data of protocol_binding.validation.yaml. Runs in CI through the precommit-suite job.
+      # binding site, and no setting with a literal value in two node contracts. Binding sites and class
+      # lists are rule data of protocol_binding.validation.yaml; this repository passes no baseline
+      # (OMN-20559). Runs in CI through the precommit-suite job.
       # OMN-19998: section 4 table validation uses the existing report/event node.
       # The existing precommit-suite CI job runs the same hook; no gate is widened.
       - id: check-error-rule-table
@@ -2248,7 +2244,7 @@ repos:
       - id: check-protocol-binding
         name: No protocol bound to its implementation in code (OMN-21533, K5)
         entry: env -u PYTHONPATH uv run python -m omnibase_core.nodes.node_validation_report_write_effect.runtime_validator_run
-          omnibase_core.validation.validator_protocol_binding:ValidatorProtocolBinding --baseline .onex_ratchets/protocol_binding_baseline.txt
+          omnibase_core.validation.validator_protocol_binding:ValidatorProtocolBinding
         language: system
         files: ^src/.*(\.py|/contract\.yaml)$
         pass_filenames: true

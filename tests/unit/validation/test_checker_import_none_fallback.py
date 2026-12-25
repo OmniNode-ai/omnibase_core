@@ -42,7 +42,6 @@ from omnibase_core.nodes.node_validation_report_write_effect.runtime_validator_r
     main,
 )
 from omnibase_core.topics import TopicBase
-from omnibase_core.validation.checker_detector_common import parse_baseline
 from omnibase_core.validation.checker_import_none_fallback import (
     RULE_IMPORT_NONE_FALLBACK,
     check_import_none_fallback,
@@ -60,7 +59,6 @@ _CONTRACT = (
     / "src/omnibase_core/validation/contracts/import_none_fallback.validation.yaml"
 )
 _FIXTURES = _ROOT / "tests/fixtures/validation/import_none_fallback"
-_BASELINE = _ROOT / ".onex_ratchets/import_none_fallback_baseline.yaml"
 _NODE = Path(handler_validator_runtime_overlay.__file__).resolve().parent
 _INMEMORY = _NODE / "overlays/validator_runtime.inmemory.overlay.yaml"
 _HANDLER = HandlerValidatorRuntimeOverlay()
@@ -271,36 +269,6 @@ def test_import_none_fallback_files_under_tests_are_not_judged(tmp_path: Path) -
     target.parent.mkdir(parents=True)
     target.write_text(_source(_PRIMARY), encoding="utf-8")
     assert _validator(tmp_path, {}).validate([target]).is_valid
-
-
-def test_import_none_fallback_baseline_header_names_the_burn_down_ticket_and_a_zero_target() -> (
-    None
-):
-    header = [
-        line
-        for line in _BASELINE.read_text(encoding="utf-8").splitlines()
-        if line.startswith("#")
-    ]
-    text = "\n".join(header)
-    assert "Burn-down ticket: OMN-22005" in text
-    assert "Zero target: 2026-11-16" in text
-
-
-def test_import_none_fallback_the_checked_in_baseline_equals_the_findings_of_the_tree() -> (
-    None
-):
-    held = parse_baseline(_BASELINE.read_text(encoding="utf-8"))
-    validator = ValidatorImportNoneFallback(baseline={})
-    found: dict[str, int] = {}
-    for path in held:
-        count = len(
-            import_none_fallback_lines(
-                (_ROOT / path).read_text(encoding="utf-8"), _marker()
-            )
-        )
-        found[path] = count
-    assert found == held
-    assert validator.validator_id == "import_none_fallback"
 
 
 def test_import_none_fallback_parity_with_the_removed_script_on_the_source_tree() -> (

@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+# Why each remaining ratchet baseline still exists (OMN-20559). A reason covers every entry
+# in its file. tests/ci/test_ratchet_inventory_omn20559.py fails when a baseline file has no
+# reason here, when a row names a file that is gone, or when a retired baseline comes back.
+baselines:
+  - path: .onex_ratchets/canonical_file_shape_baseline.txt
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/checker_rule_data_baseline.txt
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/ci_inheritance_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/declared_timeout_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/dependency_direction_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/except_swallow_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/handler_di_baseline.txt
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/merge_queue_parity_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/node_home_baseline.txt
+    reason: Each entry is a node that lives in this repository; removing it means moving the node to omnimarket,
+      which needs a change in another repository.
+  - path: .onex_ratchets/node_no_caller_ratchet.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/none_guard_publish_baseline.yaml
+    reason: Each entry skips a publish when no event bus is present; removing the guard changes behaviour,
+      so whether a missing bus should raise needs a decision.
+  - path: .onex_ratchets/pyright-type-check.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/substrate-env-silent-fallback.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/substrate-identity-field-optionality.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/substrate-loose-typing-internal.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/substrate-protocol-kwargs-object.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/substrate-silent-except-pass.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/validate-model-dump-json-mode.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/validate-stubbed-functionality.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .onex_ratchets/validate-union-usage.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: .secrets.baseline
+    reason: 'Not a list of tolerated findings: it records reviewed detect-secrets results.'
+  - path: .yaml-validation-allowlist.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a file that parses YAML directly
+      and states its own reason in the file.'
+  - path: architecture-handshakes/gitignore-baseline.yaml
+    reason: 'Not a list of tolerated findings: it is the specification of required .gitignore patterns.'
+  - path: architecture-handshakes/validator-requirements-baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a required validator that is
+      not wired yet.'
+  - path: config/effect_node_bypass_ratchet.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: config/hardcoded_model_config_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: config/ledger_file_census_ratchet.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
+      per-site change and characterization test.'
+  - path: config/skip_count_baseline.yaml
+    reason: Each entry records how many tests a suite may leave unrun, measured on a runner; it can only
+      be lowered from a new measurement.
+  - path: src/omnibase_core/validation/baselines/canonical_inference_baseline.json
+    reason: Holds entries for more than one repository, or for demo code; entries for another repository
+      need that repository's change.
+  - path: src/omnibase_core/validation/baselines/no_lane_literal_branching_baseline.json
+    reason: 'Not burned down in the OMN-20559 second pass: the two lane-name collections are replaced
+      only when their readers check roles instead.'
+  - path: src/omnibase_core/validation/baselines/url_authority_baseline.json
+    reason: Holds entries for more than one repository, or for demo code; entries for another repository
+      need that repository's change.
+  - path: src/omnibase_core/validation/baselines/widening_url_authority_baseline.json
+    reason: Holds entries for more than one repository, or for demo code; entries for another repository
+      need that repository's change.
+  - path: src/omnibase_core/validators/extra_forbid_baseline.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: adding extra=forbid changes what each model
+      accepts and needs per-model characterization.'
+  - path: src/omnibase_core/validators/extra_forbid_waivers.yaml
+    reason: 'Not a list of tolerated findings: it holds expiring waivers and its list is empty; the reader
+      requires the file.'
+  - path: src/omnibase_core/validators/noncanonical_class_allowlist.yaml
+    reason: 'Not burned down in the OMN-20559 second pass: each entry is a class rename or removal, which
+      changes import paths.'

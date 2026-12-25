@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: OMN-20559
+title: "omnibase_core ratchet baselines shrink to empty and each emptied ratchet becomes a plain blocking
+  check"
+summary: The second burn-down pass empties three baselines (protocol_binding, fixed_tmp_atomic_write and
+  import_none_fallback), deletes them, runs their hooks with no baseline, and records a reason for every
+  baseline file that remains. AC1 is not delivered here and stays unbound on the ticket, because its characterization
+  tests also pass at the merge base and the hosted must-fail control cannot prove it.
+delivers:
+  - AC2
+  - AC3
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn20559-burn-down
+    statement: Emptied baselines are deleted, their checks are plain blocking checks, and every remaining
+      baseline has a recorded reason.
+    acceptance:
+      - id: AC2
+        statement: "AC2: every baseline file the PR empties is deleted and its check fails on a planted
+          violation with no baseline argument -- falsifier: `uv run pytest` on the tests covering each
+          emptied ratchet, each with a planted violation, passes with the violation present."
+      - id: AC3
+        statement: "AC3: no baseline in the PR grows, and a committed ratchet inventory file in omnibase_core
+          records a reason for each remaining baseline entry -- falsifier: `git diff origin/dev` on any
+          baseline file shows an added entry, or the test that reads the inventory file finds a remaining
+          baseline entry with no recorded reason (the inventory path and test id are to be named on this
+          ticket when built)."
+evidence_requirements:
+  - kind: tests
+    description: Characterization, planted-violation and inventory tests.
+    command: uv run pytest tests/ci/test_ratchet_inventory_omn20559.py tests/unit/scripts/ci/test_ratchet_burn_down_second_pass_characterization.py
+      -q -n 0 --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn20559-ac1-characterization
+    description: "The characterization tests committed before the refactor pass at the head. They pin
+      unchanged behaviour, so they also pass at the merge base and the hosted must-fail control cannot
+      prove them. This item therefore binds no criterion and AC1 is not in delivers."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/scripts/ci/test_ratchet_burn_down_second_pass_characterization.py
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn20559-ac2-planted-violations
+    description: Each retired ratchet has no baseline file, its hook passes no baseline, and a planted
+      violation fails its validator.
+    source: manual
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_ratchet_inventory_omn20559.py -q -n 0 --no-cov -p no:cacheprovider
+          -k "retired or planted"
+        cwd: .
+  - id: dod-omn20559-ac3-inventory
+    description: Every baseline file present in the tree has a reason in config/ratchet_inventory.yaml.
+    source: manual
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_ratchet_inventory_omn20559.py -q -n 0 --no-cov -p no:cacheprovider
+          -k recorded_reason
+        cwd: .
+  - id: dod-omn20559-integration-proof
+    description: "Run the characterization, ratchet inventory and workflow persistence tests on a lab
+      host at the pushed head. Hosted CI cannot reach the lab, so only the local Done gate runs this unbound
+      check."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: env PYTHONDONTWRITEBYTECODE=1 onex lab-work run --repo OmniNode-ai/omnibase_core
+          --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-omn-20559 --kind test -- env PYTHONDONTWRITEBYTECODE=1
+          uv run pytest tests/ci/test_ratchet_inventory_omn20559.py tests/unit/scripts/ci/test_ratchet_burn_down_second_pass_characterization.py
+          tests/unit/utils/test_util_ticket_workflow_persistence.py -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .

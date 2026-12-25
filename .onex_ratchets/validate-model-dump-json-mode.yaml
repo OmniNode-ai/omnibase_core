@@ -934,6 +934,3 @@ entries:
   - path: src/omnibase_core/validation/antipattern_registry_loader.py
     rule: bare_model_dump
     text: sha256:494ade1e8f6e83d31aa9a1db8ce743da3376b031488eda2036d83f3a070999cb
-  - path: src/omnibase_core/validation/scripts/validate_string_versions.py
-    rule: bare_model_dump
-    text: sha256:5d5296cd0e42dcdb6761c69d6e8173c071ef8e182ac0af70d5fe4c8c1fad5a6a
