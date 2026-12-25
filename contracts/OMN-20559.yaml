@@ -9,7 +9,6 @@ summary: The second burn-down pass empties three baselines (protocol_binding, fi
   import_none_fallback), deletes them, runs their hooks with no baseline, and records a reason for every
   baseline file that remains.
 delivers:
-  - AC1
   - AC2
   - AC3
 is_seam_ticket: false
@@ -45,10 +44,10 @@ emergency_bypass:
   follow_up_ticket_id: ""
 dod_evidence:
   - id: dod-omn20559-ac1-characterization
-    description: The characterization tests committed before the refactor pass at the head.
+    description: "The characterization tests committed before the refactor pass at the head. They pin
+      unchanged behaviour, so they also pass at the merge base and the hosted must-fail control cannot
+      prove them. This item therefore binds no criterion and AC1 is not in delivers."
     source: manual
-    binds_ac:
-      - AC1
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/scripts/ci/test_ratchet_burn_down_second_pass_characterization.py
