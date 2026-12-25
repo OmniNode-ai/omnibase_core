@@ -3,6 +3,21 @@
 omnibase_core provides the contracts, models, validation and execution primitives for the ONEX framework.
 Documentation: [knowledge_base](https://github.com/OmniNode-ai/knowledge_base).
 
+## v0.47.100 (2026-12-25)
+
+### Release
+- Cut omnibase-core from dev at 0.47.100 by the scheduled release train.
+- 6 release-relevant commit(s) merged since v0.47.99.
+- Opened by the release train, which cuts only when the repo's declared lab-evidence premise holds for the exact candidate commit.
+
+### Included Since v0.47.99
+- refactor: empty three ratchet baselines and record a reason per remaining file (#2475)
+- feat: the runtime emit paths stamp the emitting node on the envelope (#2476)
+- feat: report subprocess calls and clock reads in compute and reducer nodes (#2483)
+- fix: fetch a missing ref with no depth limit (#2482)
+- feat: the terminal cause enum gains settings_store_unavailable (#2481)
+- fix: stop the skipped harvest row that turned dev red and warn before an exclusion expires (#2480)
+
 ## v0.47.99 (2026-12-24)
 
 ### Release
