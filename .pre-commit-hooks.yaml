@@ -1137,6 +1137,21 @@
   require_serial: true
   stages: [pre-commit]
 
+- id: module-entry-check
+  name: Refuse python -m targets that run nothing
+  description: >
+    Reject a python -m target in a workflow, composite action or pre-commit file whose module has no entry
+    point, so a step cannot pass while checking nothing. Fails when it judged no target. Targets are judged
+    against the packages installed in the environment that runs the hook; a module it cannot find is counted
+    as not judged. Accepted refusals live in .onex_ratchets/module_entry_baseline.txt, which only shrinks
+    (node_module_entry_check_compute, OMN-28348).
+  language: python
+  entry: python -m omnibase_core.nodes.node_module_entry_check_compute.runtime_module_entry_check
+  pass_filenames: false
+  always_run: true
+  require_serial: true
+  stages: [pre-commit]
+
 - id: validate-markdown-links
   name: Validate markdown links
   description: >
