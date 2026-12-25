@@ -1,0 +1,63 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-20120
+title: "omnibase-core cannot install on Intel macOS: the cryptography floor has no x86_64 wheels, and
+  no public surface states which platforms are supported"
+summary: The comment beside the cryptography pin now records that the floor stays and that Intel Macs
+  (macOS x86_64) are not supported yet. The contract checks that comment, and checks the install canary's
+  coverage against the public Supported Platforms guide; AC1 and AC2 are settled in other repositories
+  and are not declared here.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn20120-canary-platforms
+    statement: The install canary's coverage agrees with the public supported-platforms statement.
+    acceptance:
+      - id: AC3
+        statement: "AC3: The install canary's workflow states which platforms it covers, and Intel macOS
+          is either in its matrix or named as uncovered in the AC1 statement -- falsifier: a canary matrix
+          with only arm64 macOS legs alongside a supported-platforms statement that lists Intel macOS
+          as supported"
+  - id: req-omn20120-pin-decision
+    statement: The cryptography floor's platform consequence is recorded beside the pin.
+    acceptance:
+      - id: AC4
+        statement: "AC4: The decision on the cryptography floor is recorded beside the pin: keep the CVE
+          floor and document the Intel path, or lower it with the CVE consequence stated -- falsifier:
+          `pyproject.toml` in omnibase_core carrying the `cryptography>=50` pin with no comment naming
+          the platform consequence"
+evidence_requirements:
+  - kind: tests
+    description: The pin-comment check, on a hosted runner.
+    command: uv run pytest tests/ci/test_intel_macos_statements_omn20120.py -q --no-cov -k pin_comment
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn20120-ac4-pin-comment
+    description: The comment directly above the cryptography pin names macOS x86_64 and says it is not
+      supported. On dev's earlier comment, which called Intel macOS a supported from-source platform,
+      the check fails.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_intel_macos_statements_omn20120.py -q --no-cov -k pin_comment
+        cwd: .
+  - id: dod-omn20120-ac3-canary-and-guide
+    description: The install canary on omnimarket dev has an Intel macOS leg, or the Supported Platforms
+      guide on knowledge_base main says Intel macOS is not supported. Both files live in other public
+      repositories, so only the local Done gate runs it, and a read that fails exits 2, meaning not run.
+    source: manual
+    execution_scope: local_done_gate
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_intel_macos_statements_omn20120.py -q --no-cov -n0 --reruns
+          0 -k 'coverage_verdict or live'
+        cwd: .
