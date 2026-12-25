@@ -66,7 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         if violations:
             sys.stdout.write(
                 f"\n{len(violations)} node-purity violation(s). Nodes must be "
-                f"pure (no network/DB clients, no env reads, no file I/O). Move "
+                f"pure (no network/DB clients, no env reads, no file I/O; in compute "
+                f"and reducer nodes no subprocess calls or clock reads). Move "
                 f"I/O to an EFFECT node, inject via DI, or add "
                 f"`# {_SUPPRESSION_MARKER}: <reason>` to suppress a boundary line.\n"
             )

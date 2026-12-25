@@ -9,7 +9,8 @@ contract_version: {major: 1, minor: 0, patch: 0}
 tags: [validator_node]
 description: >
   Check explicit (path, source) pairs for node-purity violations (network/DB client imports, environment
-  access, file I/O) in files under a nodes directory, and return the findings (OMN-21520).
+  access, file I/O, and in compute and reducer nodes subprocess calls and clock reads) in files under
+  a nodes directory, and return the findings (OMN-21520).
 input_model: omnibase_core.models.nodes.node_purity_check.model_node_purity_check_input.ModelNodePurityCheckInput
 output_model: omnibase_core.models.nodes.node_purity_check.model_node_purity_check_output.ModelNodePurityCheckOutput
 handler_routing:

@@ -799,8 +799,9 @@
   description: >
     AST-based gate enforcing the pure-compute / no-I/O invariant in ONEX node code. Flags net-client imports,
     env-access (os.getenv / os.environ[...]), and file-io (open(), Path.read_text(), logging FileHandler)
-    inside files under a 'nodes' directory. Canonical fleet-wide replacement for the per-repo io_audit
-    packages. Suppression: # node-purity-ok: <reason>
+    inside files under a 'nodes' directory, and in compute and reducer nodes (kind read from the nearest
+    contract.yaml) subprocess calls and clock reads. Canonical fleet-wide replacement for the per-repo
+    io_audit packages. Suppression: # node-purity-ok: <reason>
   language: python
   entry: python -m omnibase_core.nodes.node_node_purity_check_compute.runtime_node_purity_check
   types: [python]
