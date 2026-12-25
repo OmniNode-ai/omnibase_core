@@ -2492,6 +2492,18 @@ repos:
         require_serial: true
         stages: [pre-commit]
 
+      # Refuses a python -m target in a workflow, action or hook whose module has no entry
+      # point (OMN-28348): such a step exits 0 and checks nothing. always_run because moving
+      # a main() out of a module under src/ is what breaks a step that names it.
+      - id: module-entry-check
+        name: python -m targets have an entry point (OMN-28348)
+        entry: env -u PYTHONPATH uv run python -m omnibase_core.nodes.node_module_entry_check_compute.runtime_module_entry_check
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+
       # Enum Governance Validation (OMN-1313)
       # Enforces enum governance rules to prevent enum/status duplication:
       # - E001: Enum members must use UPPER_SNAKE_CASE

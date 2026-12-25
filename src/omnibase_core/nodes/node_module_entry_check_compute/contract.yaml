@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+name: node_module_entry_check_compute
+node_id: node_module_entry_check_compute
+node_type: compute
+node_version: {major: 1, minor: 0, patch: 0}
+contract_version: {major: 1, minor: 0, patch: 0}
+tags: [validator_node]
+description: >
+  Refuse a "python -m" target in a workflow, composite action or pre-commit file whose module has no entry
+  point (no top-level __main__ guard, and for a package no __main__.py), so a step cannot pass while checking
+  nothing. A run that judged no target fails. The targets are judged against the packages installed where
+  the check runs: a module it cannot find is counted as not judged, not refused, since that command fails
+  by itself and a step may install another version. Accepted refusals live in the checked repository's
+  .onex_ratchets/module_entry_baseline.txt, one <file><TAB><module> line each; a listed line that no longer
+  refuses fails. The check reads module source and never imports or runs the target (finding a module
+  does import its parent packages). OMN-28348.
+input_model: omnibase_core.models.nodes.module_entry_check.model_module_entry_check_input.ModelModuleEntryCheckInput
+output_model: omnibase_core.models.nodes.module_entry_check.model_module_entry_check_report.ModelModuleEntryCheckReport
+handler_routing:
+  version: {major: 1, minor: 0, patch: 0}
+  default_handler: handler:NodeModuleEntryCheckCompute
+descriptor:
+  node_archetype: compute
+  purity: pure
+  idempotent: true
+# Rule rows: a python -m target is judged only when its top package is listed here.
+scanned_packages:
+  - omnibase_core
+  - omnibase_infra
+  - omnibase_spi
+  - omniclaude
+  - omniintelligence
+  - omnimarket
+  - omnimemory
