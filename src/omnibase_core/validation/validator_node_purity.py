@@ -6,11 +6,20 @@ ValidatorNodePurity — enforce the "pure compute / no I/O" node invariant.
 
 AST-based static analysis that flags forbidden I/O patterns inside ONEX node
 code. This is the canonical, fleet-wide replacement for the per-repo
-``io_audit`` packages (OMN-13283 consolidation). It enforces three rules:
+``io_audit`` packages (OMN-13283 consolidation). It enforces five rules:
 
 - ``net-client``  — importing network/DB client libraries (httpx, asyncpg, ...)
 - ``env-access``  — reading/mutating environment variables (os.getenv, os.environ[...])
 - ``file-io``     — file system operations (open(), Path.read_text(), FileHandler)
+- ``subprocess-call`` — spawning a process (subprocess.run(), os.system())
+- ``clock-read``  — reading a clock (time.time(), datetime.now())
+
+The last two apply only to code whose node is declared COMPUTE or REDUCER: an
+EFFECT node may spawn a process and read a clock. The kind comes from the nearest
+``contract.yaml`` above the file; with no contract, or one that names no single
+kind, they report nothing; a contract that is there and cannot be read raises
+``ModelOnexError`` naming it. Their callee patterns are the ``subprocess_execution``
+and ``clock`` rows of ``contracts/no_io_outside_effects.validation.yaml``.
 
 Only files whose path contains a ``nodes`` directory segment are scanned: node
 purity is a node-scoped invariant. Imports inside ``TYPE_CHECKING`` blocks are
@@ -37,12 +46,23 @@ Schema Version:
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from enum import Enum
+from functools import cache
 from pathlib import Path
 from typing import Final
 
+import yaml
 from pydantic import BaseModel, ConfigDict
+
+from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
+from omnibase_core.enums.enum_node_kind import EnumNodeKind
+from omnibase_core.errors.model_onex_error import ModelOnexError
+from omnibase_core.models.contracts.subcontracts.model_validator_rule import (
+    ModelValidatorRule,
+)
+from omnibase_core.utils.util_safe_yaml_loader import load_yaml_mapping_no_duplicates
 
 # ---------------------------------------------------------------------------
 # Rule taxonomy
@@ -55,6 +75,8 @@ class EnumNodePurityRule(Enum):
     NET_CLIENT = "net-client"
     ENV_ACCESS = "env-access"
     FILE_IO = "file-io"
+    SUBPROCESS_CALL = "subprocess-call"
+    CLOCK_READ = "clock-read"
 
 
 _REMEDIATION: Final[dict[EnumNodePurityRule, str]] = {
@@ -66,6 +88,12 @@ _REMEDIATION: Final[dict[EnumNodePurityRule, str]] = {
     ),
     EnumNodePurityRule.FILE_IO: (
         "Move file I/O to an EFFECT node or pass file content as an input parameter."
+    ),
+    EnumNodePurityRule.SUBPROCESS_CALL: (
+        "Move the process call to an EFFECT node and pass its outcome in as input."
+    ),
+    EnumNodePurityRule.CLOCK_READ: (
+        "Take the time as an input field supplied by the caller or an EFFECT node."
     ),
 }
 
@@ -141,6 +169,79 @@ _SKIP_DIRS: Final[frozenset[str]] = frozenset(
 )
 
 # ---------------------------------------------------------------------------
+# Rows shared with the no-I/O-outside-effects check
+# ---------------------------------------------------------------------------
+
+
+@cache
+def _shared_rows() -> dict[str, ModelValidatorRule]:
+    """The rule rows of the no-I/O check, loaded once on first use."""
+    # Imported here: the validator package imports this module while it loads.
+    from omnibase_core.validation.validator_no_io_outside_effects import (
+        ValidatorNoIoOutsideEffects,
+    )
+
+    return {row.rule_id: row for row in ValidatorNoIoOutsideEffects().contract.rules}
+
+
+@cache
+def _callee_patterns(rule_id: str) -> tuple[re.Pattern[str], ...]:
+    from omnibase_core.validation.checker_rule_parameters import rule_strings
+
+    return tuple(
+        re.compile(pattern)
+        for pattern in rule_strings(_shared_rows()[rule_id], "callee_patterns")
+    )
+
+
+def _unreadable_contract(path: str, error: Exception) -> ModelOnexError:
+    return ModelOnexError(
+        message=f"{path}: cannot read the node contract: {error}",
+        error_code=EnumCoreErrorCode.CONFIGURATION_PARSE_ERROR,
+    )
+
+
+def declared_kind_from_contract(source: str, path: str) -> EnumNodeKind | None:
+    """The one node kind a ``contract.yaml`` text declares, else None.
+
+    Raises:
+        ModelOnexError: the text is not a readable YAML mapping.
+    """
+    from omnibase_core.validation.checker_no_io_outside_effects import (
+        RULE_SCOPE,
+        _archetype,
+    )
+
+    try:
+        data = load_yaml_mapping_no_duplicates(source, source=path)
+    except (yaml.YAMLError, ValueError) as error:
+        raise _unreadable_contract(path, error) from error
+    word = _archetype(data, _shared_rows()[RULE_SCOPE])
+    return None if word is None else EnumNodeKind(word)
+
+
+def _nearest_declared_kind(path: Path) -> EnumNodeKind | None:
+    """The kind declared by the nearest contract above ``path``, else None.
+
+    Raises:
+        ModelOnexError: that contract is there and cannot be read.
+    """
+    from omnibase_core.validation.checker_no_io_outside_effects import RULE_SCOPE
+    from omnibase_core.validation.checker_rule_parameters import rule_string
+
+    name = rule_string(_shared_rows()[RULE_SCOPE], "contract_filename")
+    for parent in path.resolve().parents:
+        candidate = parent / name
+        if candidate.is_file():
+            try:
+                source = candidate.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as error:
+                raise _unreadable_contract(str(candidate), error) from error
+            return declared_kind_from_contract(source, str(candidate))
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Data model
 # ---------------------------------------------------------------------------
 
@@ -168,8 +269,18 @@ class ModelNodePurityViolation(BaseModel):
 class _NodePurityVisitor(ast.NodeVisitor):
     """AST visitor detecting I/O violations in node code."""
 
-    def __init__(self, file_path: Path, source_lines: list[str]) -> None:
+    def __init__(
+        self,
+        file_path: Path,
+        source_lines: list[str],
+        declared_kind: EnumNodeKind | None,
+    ) -> None:
         self.file_path = file_path
+        self._is_pure_kind = declared_kind in (
+            EnumNodeKind.COMPUTE,
+            EnumNodeKind.REDUCER,
+        )
+        self._relative_names: set[str] = set()
         self.source_lines = source_lines
         self.violations: list[ModelNodePurityViolation] = []
         self._imported_names: dict[str, str] = {}
@@ -246,6 +357,8 @@ class _NodePurityVisitor(ast.NodeVisitor):
         module = node.module or ""
         for alias in node.names:
             self._imported_names[alias.asname or alias.name] = f"{module}.{alias.name}"
+            if node.level:
+                self._relative_names.add(alias.asname or alias.name)
             if alias.name == "TYPE_CHECKING" and alias.asname:
                 self._type_checking_constant_aliases.add(alias.asname)
         if self._in_type_checking_block:
@@ -275,7 +388,32 @@ class _NodePurityVisitor(ast.NodeVisitor):
         self._check_env_access(node)
         self._check_pathlib_io(node)
         self._check_logging_handler(node)
+        if self._is_pure_kind:
+            self._check_subprocess_and_clock(node)
         self.generic_visit(node)
+
+    def _resolved_callee(self, func: ast.expr) -> str | None:
+        """The callee's full dotted name, with its imported alias resolved."""
+        parts: list[str] = []
+        while isinstance(func, ast.Attribute):
+            parts.append(func.attr)
+            func = func.value
+        if not isinstance(func, ast.Name) or func.id in self._relative_names:
+            return None
+        parts.append(self._imported_names.get(func.id, func.id))
+        return ".".join(reversed(parts))
+
+    def _check_subprocess_and_clock(self, node: ast.Call) -> None:
+        callee = self._resolved_callee(node.func)
+        if callee is None:
+            return
+        for rule_id, rule in (
+            ("subprocess_execution", EnumNodePurityRule.SUBPROCESS_CALL),
+            ("clock", EnumNodePurityRule.CLOCK_READ),
+        ):
+            if any(p.fullmatch(callee) for p in _callee_patterns(rule_id)):
+                self._add(node, rule, f"Forbidden call: {callee}()")
+                return
 
     def _check_open(self, node: ast.Call) -> None:
         func = node.func
@@ -377,7 +515,7 @@ def _is_node_scoped(path: Path) -> bool:
 
 
 class ValidatorNodePurity(BaseModel):
-    """Enforce node purity (no net-client / env-access / file-io in nodes).
+    """Enforce node purity (no I/O, process spawn or clock read in nodes).
 
     Stateless and thread-safe: no mutable instance state.
     """
@@ -392,14 +530,23 @@ class ValidatorNodePurity(BaseModel):
             source = path.read_text(encoding="utf-8")
         except (OSError, PermissionError, UnicodeDecodeError):
             return []
-        return self.check_source(path, source)
+        return self.check_source(
+            path, source, declared_kind=_nearest_declared_kind(path)
+        )
 
-    def check_source(self, path: Path, source: str) -> list[ModelNodePurityViolation]:
+    def check_source(
+        self,
+        path: Path,
+        source: str,
+        *,
+        declared_kind: EnumNodeKind | None = None,
+    ) -> list[ModelNodePurityViolation]:
         """Check already-read Python source text. Pure: no filesystem access.
 
         Applies the same scoping as ``check_file``: a non-``.py`` path, a path
         outside a ``nodes`` directory, an empty source and unparseable source
-        all yield no violations.
+        all yield no violations. ``declared_kind`` is the node's kind; the
+        subprocess and clock rules report only for COMPUTE and REDUCER.
         """
         if path.suffix != ".py" or not _is_node_scoped(path):
             return []
@@ -409,7 +556,7 @@ class ValidatorNodePurity(BaseModel):
             tree = ast.parse(source, filename=str(path))
         except SyntaxError:
             return []
-        visitor = _NodePurityVisitor(path, source.splitlines())
+        visitor = _NodePurityVisitor(path, source.splitlines(), declared_kind)
         visitor.visit(tree)
         return visitor.violations
 

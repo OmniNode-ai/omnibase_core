@@ -65,3 +65,27 @@ def test_main_exit_codes(tmp_path: Path) -> None:
     bad.write_text("import asyncpg\n", encoding="utf-8")
     assert main([str(clean), "--quiet"]) == 0
     assert main([str(bad), "--quiet"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("node_type", "expected"),
+    [("compute", ["clock-read"]), ("effect", [])],
+)
+def test_handle_subprocess_and_clock_takes_kind_from_request_contract(
+    node_type: str, expected: list[str]
+) -> None:
+    output = NodeNodePurityCheckCompute().handle(
+        ModelNodePurityCheckInput(
+            files=[
+                ModelSourceFile(
+                    path="src/pkg/nodes/node_x/contract.yaml",
+                    source=f"node_type: {node_type}\n",
+                ),
+                ModelSourceFile(
+                    path="src/pkg/nodes/node_x/handlers/handler_x.py",
+                    source="import time\n\ntime.time()\n",
+                ),
+            ]
+        )
+    )
+    assert [v.rule for v in output.violations] == expected
