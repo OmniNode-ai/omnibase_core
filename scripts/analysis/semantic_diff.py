@@ -53,7 +53,7 @@ def _ensure_ref_available(ref: str, repo_root: Path) -> bool:
             [
                 "git",
                 "fetch",
-                "--depth=1",
+                # No depth limit: it marks a whole shared repository shallow (OMN-18984).
                 "origin",
                 f"refs/heads/{branch}:refs/remotes/origin/{branch}",
             ],
