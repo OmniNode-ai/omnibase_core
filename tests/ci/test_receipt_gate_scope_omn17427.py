@@ -9,6 +9,8 @@ writes the contract the verifier runs: the evidence items the pull request adds
 or changes, the items whose checks name a path its diff touches, and the items
 binding a criterion it adds or changes. The merge-base control runs the same
 set without the diff-named items. A carried item passed on its earlier receipt.
+An item whose checks only read a file at a full commit id names no changed path:
+nothing the pull request does can change what it reads.
 
 These tests run the workflow's own step scripts against a real git history and
 a stand-in verifier that records the contract it was handed.
@@ -483,3 +485,84 @@ def test_a_missing_contract_is_left_to_the_head_step_to_name(tmp_path: Path) -> 
         f"::error::pull request cites {TICKET} but carries no contracts/{TICKET}.yaml"
         in head.stdout
     )
+
+
+FIXED_SHA = "a1" * 20
+CHANGED_SCRIPT = "scripts/check.py"
+FIXED_READ = (
+    f"gh api repos/OmniNode-ai/omnimarket/contents/{CHANGED_SCRIPT}?ref={FIXED_SHA}"
+    " --jq '.content' | base64 -d | grep -c 'class GateError'"
+)
+
+
+def _command_item(*commands: str) -> dict[str, Any]:
+    return {
+        "id": "dod-delivered",
+        "description": "an earlier pull request added the script",
+        "source": "generated",
+        "checks": [
+            {"check_type": "command", "check_value": command} for command in commands
+        ],
+    }
+
+
+def _scope_after_changing_the_script(tmp_path: Path, item: dict[str, Any]) -> _Gate:
+    carried = _contract(range(1, 3), [item])
+    gate = _Gate(
+        tmp_path,
+        carried,
+        _with_new_criterion(carried, 3),
+        head_files={"tests/test_new.py": "# new\n", CHANGED_SCRIPT: "# changed\n"},
+    )
+    scope = gate.run("scope")
+    assert scope.returncode == 0, scope.stdout + scope.stderr
+    return gate
+
+
+@pytest.mark.skipif(TOOLS_MISSING, reason="bash, git and jq are required")
+def test_fixed_commit_read_of_a_changed_path_is_not_run_again(tmp_path: Path) -> None:
+    gate = _scope_after_changing_the_script(tmp_path, _command_item(FIXED_READ))
+    for side in ("head", "base"):
+        assert _ids(gate.scoped(side)) == ["dod-3"]
+
+
+@pytest.mark.skipif(TOOLS_MISSING, reason="bash, git and jq are required")
+@pytest.mark.parametrize(
+    "commands",
+    [
+        pytest.param([FIXED_READ.replace(FIXED_SHA, "dev")], id="branch-ref"),
+        pytest.param([FIXED_READ.replace(FIXED_SHA, FIXED_SHA[:12])], id="short-ref"),
+        pytest.param([FIXED_READ.replace(f"?ref={FIXED_SHA}", "")], id="no-ref"),
+        pytest.param([f"uv run python {CHANGED_SCRIPT}"], id="runs-the-script"),
+        pytest.param(
+            [f"{FIXED_READ} && uv run pytest tests/test_carried.py"], id="then-runs"
+        ),
+        pytest.param([f"{FIXED_READ} {CHANGED_SCRIPT}"], id="greps-the-working-file"),
+        pytest.param(
+            [FIXED_READ.replace("grep -c", "grep -r")], id="grep-reads-the-tree"
+        ),
+        pytest.param(
+            [FIXED_READ.replace("'class GateError'", f'"$(cat {CHANGED_SCRIPT})"')],
+            id="pattern-from-the-working-file",
+        ),
+        pytest.param(
+            [FIXED_READ, "uv run pytest tests/test_carried.py"], id="second-check-runs"
+        ),
+    ],
+)
+def test_anything_more_than_a_fixed_commit_read_is_run_again(
+    tmp_path: Path, commands: list[str]
+) -> None:
+    gate = _scope_after_changing_the_script(tmp_path, _command_item(*commands))
+    assert _ids(gate.scoped("head")) == ["dod-delivered", "dod-3"]
+    assert _ids(gate.scoped("base")) == ["dod-3"]
+
+
+@pytest.mark.skipif(TOOLS_MISSING, reason="bash, git and jq are required")
+def test_a_fixed_commit_read_the_pull_request_changes_is_run(tmp_path: Path) -> None:
+    head = _with_new_criterion(_contract(range(1, 3)), 3)
+    head["dod_evidence"].append(_command_item(FIXED_READ))
+    gate = _Gate(tmp_path, _contract(range(1, 3)), head)
+    assert gate.run("scope").returncode == 0
+    for side in ("head", "base"):
+        assert _ids(gate.scoped(side)) == ["dod-3", "dod-delivered"]

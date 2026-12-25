@@ -8,8 +8,9 @@
 # (omnimarket node_dod_verify) runs the dod_evidence checks the PR adds or
 # changes at the head and a must-fail control of them at the merge base.
 # Evidence carried unchanged from the merge base's contract passed on the
-# receipt of the PR that added it and is not re-run (OMN-17427). The
-# `dod-verify` job carries the verdict.
+# receipt of the PR that added it and is not re-run (OMN-17427), unless its
+# checks name a path this PR changes. A read of a file at a full commit id names
+# no changed path. The `dod-verify` job carries the verdict.
 #
 # OMN-20074: caller evidence is the only mode. The change-control evidence
 # mode (a checkout of the retired change-control repository at a stamped SHA),
@@ -1844,6 +1845,30 @@ jobs:
               return labels
 
 
+          # OMN-17427: a read of one file at a full commit id returns the same bytes
+          # at every head, so the path it spells is not one this pull request can
+          # change. Only an item whose every check is exactly this read is left out
+          # of the diff-named set; a check that runs, compares or searches anything
+          # else keeps naming its paths, and a changed item still runs.
+          fixed_commit_read = re.compile(
+              r"gh api repos/[\w.-]+/[\w.-]+/contents/[\w./-]+\?ref=[0-9a-f]{40}"
+              r" --jq '\.content' \| base64 (?:-d|--decode)"
+              r" \| grep(?: -[cEFiqwxnv]+)* '[^'-][^']*'"
+          )
+
+
+          def reads_only_a_fixed_commit(item):
+              checks = item.get("checks")
+              return isinstance(checks, list) and bool(checks) and all(
+                  isinstance(check, dict)
+                  and set(check) <= {"check_type", "check_value", "cwd"}
+                  and check.get("check_type") == "command"
+                  and isinstance(check.get("check_value"), str)
+                  and fixed_commit_read.fullmatch(check["check_value"].strip()) is not None
+                  for check in checks
+              )
+
+
           def scope(head, base):
               items = items_of(head)
               base_items = {
@@ -1860,7 +1885,7 @@ jobs:
               }
               named = {
                   index for index, item in enumerate(items)
-                  if isinstance(item, dict) and any(
+                  if isinstance(item, dict) and not reads_only_a_fixed_commit(item) and any(
                       path in text for text in strings(item.get("checks")) for path in diff_paths
                   )
               }

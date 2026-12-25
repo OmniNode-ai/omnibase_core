@@ -8,6 +8,8 @@ summary: The caller-evidence job derives the OCC writer app dependency-pin-only 
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+delivers:
+  - AC59
 requirements:
   # OMN-20074: req-omn17427-dep-scope-push and AC1-AC3 retired with contract-compliance.
   - id: req-omn17427-writer-pin-only-in-job
@@ -486,6 +488,16 @@ requirements:
           skip=true and enrolls nothing. The tests fail at merge base 98995a40a, whose pre-check has no
           draft read. -- falsifier: uv run pytest tests/unit/validation/test_auto_merge_workflow_shape.py
           -q -o addopts='' -k 'test_draft_pr_is_a_successful_no_enrollment or test_check_suite_for_draft_pr_is_a_safe_noop'"
+  - id: req-omn17427-fixed-commit-read-not-rerun
+    statement: A carried evidence item that only reads a file at a full commit id is not run again because
+      a pull request changes that path, since no change can alter what it reads.
+    acceptance:
+      - id: AC59
+        statement: "AC59: The scope step leaves a carried item out of the run when every check of it is
+          a read of a file at a full commit id, although the pull request changes that path; an item that
+          runs, compares or searches anything else, reads a branch or a short id, or is itself changed
+          still runs. The test fails at merge base fedbfe880, whose scope step runs the item again. --
+          falsifier: uv run pytest tests/ci/test_receipt_gate_scope_omn17427.py -q -o addopts='' -k fixed_commit_read"
 evidence_requirements:
   - kind: tests
     description: "The caller-evidence job exempts an OCC writer app version bump using the pinned producer
@@ -621,6 +633,10 @@ evidence_requirements:
       arming auto-merge on a draft cannot redden the default branch.
     command: uv run pytest tests/unit/validation/test_auto_merge_workflow_shape.py -q -o addopts='' -k
       'test_draft_pr_is_a_successful_no_enrollment or test_check_suite_for_draft_pr_is_a_safe_noop'
+  - kind: tests
+    description: A carried item that only reads a file at a full commit id is not run again when a pull
+      request changes that path, while every other item naming it still runs.
+    command: uv run pytest tests/ci/test_receipt_gate_scope_omn17427.py -q -o addopts='' -k fixed_commit_read
 emergency_bypass:
   enabled: false
   justification: ''
@@ -1286,3 +1302,14 @@ dod_evidence:
           -k 'test_draft_pr_is_a_successful_no_enrollment or test_check_suite_for_draft_pr_is_a_safe_noop'
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac: [AC58]
+  - id: dod-omn17427-fixed-commit-read-not-rerun
+    description: The scope step does not run a carried fixed-commit read again for a changed path, and
+      still runs every item that reads anything a pull request can change. The test fails at merge base
+      fedbfe880, whose scope step runs the read again.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_scope_omn17427.py -q -o addopts='' -k fixed_commit_read
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac: [AC59]
