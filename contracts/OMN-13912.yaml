@@ -12,7 +12,7 @@ summary: The post-release dev version bump moves project.version and the lock's 
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
-delivers: [AC1]
+delivers: [AC4]
 requirements:
   - id: req-omn13912-version-only-needs-no-evidence
     statement: A pull request whose diff changes only version lines is not asked for evidence of its own,
@@ -24,9 +24,22 @@ requirements:
           that adds one source line, changes a dependency, or moves another package's lock version --
           falsifier: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py fails
           at the merge base, where the step does not exist"
+  - id: req-omn13912-runner-image-bump-needs-no-evidence
+    statement: A version bump that also moves the runner image identity is not asked for evidence of its
+      own, and no other change to the runner image files is exempted.
+    acceptance:
+      - id: AC4
+        statement: "AC4: the receipt gate's version_only step also exempts a version bump that moves only
+          identity_digest and shared_env_digest in docker/runners/runner-image.lock.json and sets the
+          ephemeral compose image tag to the new identity digest, and refuses any other change to those
+          two files -- falsifier: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py
+          is red at the merge base and green on the change"
 evidence_requirements:
   - kind: tests
     description: "AC1: the version-only receipt-gate step."
+    command: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py -q --no-cov
+  - kind: tests
+    description: "AC4: the version-only step on a bump that moves the runner image identity."
     command: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py -q --no-cov
 emergency_bypass:
   enabled: false
@@ -39,6 +52,15 @@ dod_evidence:
       not exist.
     source: manual
     binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn13912-ac4-runner-image-bump-exempt
+    description: A bump that moves the two runner lock digests and the compose tag is exempt, and every
+      other change to those two files is refused. The bound test is red at the merge base.
+    source: manual
+    binds_ac: [AC4]
     checks:
       - check_type: test_passes
         check_value: uv run --frozen pytest tests/ci/test_receipt_gate_version_only_omn13912.py -q --no-cov
