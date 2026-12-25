@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: OMN-28360
+title: "omnibase_core checks every pure node of its source tree for outside calls and clock reads in a
+  required job"
+summary: A step of the no-io-outside-effects job judges every compute and reducer node of the source tree
+  with the file and clock checker and the node purity check, against a committed list of known breaks
+  that only shrinks. The integrated criterion is read after the merge and is not delivered by this contract.
+delivers:
+  - AC1
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28360-whole-tree-purity
+    statement: The required run refuses outside work in a compute or reducer node unless the main line
+      already lists it.
+    acceptance:
+      - id: AC1
+        statement: "AC1: a job of omnibase_core that the required summary follows judges every compute
+          and reducer node of the whole source tree with the shared purity check against a committed list
+          of known breaks; it refuses an impure handler in an unchanged file, a list entry that the main
+          line does not hold and an entry that no longer applies -- falsifier: uv run pytest tests/ci/test_node_purity_ratchet_omn27106.py
+          -q fails at the merge base"
+evidence_requirements:
+  - kind: tests
+    description: Planted nodes in a temporary repository, the real tree against its list, and the wiring
+      of the job.
+    command: uv run pytest tests/ci/test_node_purity_ratchet_omn27106.py -q -n 0 --no-cov -p no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28360-ac1-whole-tree-ratchet
+    description: Planted breaks are refused, the tree is within its list, and the job runs the file against
+      the main line.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_node_purity_ratchet_omn27106.py -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn28360-integration-proof
+    description: Run the ratchet on a lab host at the pushed head. Hosted CI cannot reach the lab, so
+      only the local Done gate runs this unbound check.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: env PYTHONDONTWRITEBYTECODE=1 onex lab-work run --repo OmniNode-ai/omnibase_core
+          --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-omn-28360 --kind test -- env PYTHONDONTWRITEBYTECODE=1
+          uv run pytest tests/ci/test_node_purity_ratchet_omn27106.py -q -n 0 --no-cov -p no:cacheprovider

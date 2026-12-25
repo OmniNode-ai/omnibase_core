@@ -35,6 +35,9 @@ baselines:
   - path: .onex_ratchets/node_no_caller_ratchet.yaml
     reason: 'Not burned down in the OMN-20559 second pass: each entry is a finding that needs its own
       per-site change and characterization test.'
+  - path: .onex_ratchets/no_io_outside_effects_baseline.yaml
+    reason: 'File and clock reads that compute and reducer nodes held when the whole tree was first judged
+      (OMN-28360): each needs its read moved to an effect or passed in.'
   - path: .onex_ratchets/none_guard_publish_baseline.yaml
     reason: Each entry skips a publish when no event bus is present; removing the guard changes behaviour,
       so whether a missing bus should raise needs a decision.

@@ -1,0 +1,115 @@
+# Shrink-only baseline for the check-no-io-outside-effects hook (OMN-21501).
+# One entry per tolerated finding: file path, rule id and the normalized offending
+# source text (never a line number). Entries are counted: two identical findings in
+# one file need two identical entries.
+#
+# RULE: entries only leave. A finding not listed here fails. An entry whose finding
+# is gone fails until it is removed. --write-baseline creates this file when absent
+# and afterwards only shrinks it; it refuses, with a nonzero exit, any write that
+# would add an entry.
+---
+schema_version: 1
+hook: check-no-io-outside-effects
+entries:
+  - path: src/omnibase_core/nodes/node_backend_secret_discipline_compute/runtime_backend_secret_discipline.py
+    rule: file_read
+    text: path.read_text(...)
+  - path: src/omnibase_core/nodes/node_backward_compat_check_compute/runtime_backward_compat_check.py
+    rule: file_read
+    text: raw.read_text(...)
+  - path: src/omnibase_core/nodes/node_boundary_import_check_compute/runtime_node_boundary_import_check.py
+    rule: file_read
+    text: contract.read_text(...)
+  - path: src/omnibase_core/nodes/node_canonical_file_shape_check_compute/runtime_canonical_file_shape_check.py
+    rule: file_read
+    text: args.commit_message_file.read_text(...)
+  - path: src/omnibase_core/nodes/node_canonical_file_shape_check_compute/runtime_canonical_file_shape_check.py
+    rule: file_read
+    text: baseline_file.read_text(...)
+  - path: src/omnibase_core/nodes/node_canonical_file_shape_check_compute/runtime_canonical_file_shape_check.py
+    rule: file_read
+    text: file.read_text(...)
+  - path: src/omnibase_core/nodes/node_canonical_file_shape_check_compute/runtime_canonical_file_shape_check.py
+    rule: file_read
+    text: file.read_text(...)
+  - path: src/omnibase_core/nodes/node_canonical_inference_check_compute/runtime_canonical_inference_check.py
+    rule: file_read
+    text: baseline_path.read_text(...)
+  - path: src/omnibase_core/nodes/node_canonical_inference_check_compute/runtime_canonical_inference_check.py
+    rule: file_read
+    text: p.read_text(...)
+  - path: src/omnibase_core/nodes/node_ci_inheritance_check_compute/runtime_ci_inheritance_check.py
+    rule: file_read
+    text: raw.read_text(...)
+  - path: src/omnibase_core/nodes/node_compliance_scan_compute/handler.py
+    rule: file_read
+    text: contract_path.read_text(...)
+  - path: src/omnibase_core/nodes/node_compliance_scan_compute/handler.py
+    rule: file_read
+    text: py_file.read_text(...)
+  - path: src/omnibase_core/nodes/node_contract_resolve_compute/handler.py
+    rule: clock
+    text: time.perf_counter_ns(...)
+  - path: src/omnibase_core/nodes/node_contract_resolve_compute/handler.py
+    rule: clock
+    text: time.perf_counter_ns(...)
+  - path: src/omnibase_core/nodes/node_contract_verify_replay_compute/handler.py
+    rule: clock
+    text: datetime.now(...)
+  - path: src/omnibase_core/nodes/node_contract_verify_replay_compute/handler.py
+    rule: file_read
+    text: key_path.read_bytes(...)
+  - path: src/omnibase_core/nodes/node_contract_verify_replay_compute/handler.py
+    rule: file_read
+    text: p.read_bytes(...)
+  - path: src/omnibase_core/nodes/node_cosmetic_lint_check_compute/runtime_cosmetic_lint_check.py
+    rule: file_read
+    text: ref.read_text(...)
+  - path: src/omnibase_core/nodes/node_cosmetic_lint_check_compute/runtime_cosmetic_lint_check.py
+    rule: file_read
+    text: ref.read_text(...)
+  - path: src/omnibase_core/nodes/node_dict_any_check_compute/runtime_dict_any_check.py
+    rule: file_read
+    text: raw.read_text(...)
+  - path: src/omnibase_core/nodes/node_evidence_shape_check_compute/runtime_evidence_shape_check.py
+    rule: file_read
+    text: read_text(...)
+  - path: src/omnibase_core/nodes/node_occ_merge_eligibility_check_compute/runtime_occ_merge_eligibility_check.py
+    rule: file_read
+    text: read_text(...)
+  - path: src/omnibase_core/nodes/node_receipt_diff_consistency_check_compute/runtime_receipt_diff_consistency_check.py
+    rule: file_read
+    text: diff_path.read_text(...)
+  - path: src/omnibase_core/nodes/node_release_consistency_check_compute/runtime_release_consistency_check.py
+    rule: file-io
+    text: 'Forbidden call: Path.open()'
+  - path: src/omnibase_core/nodes/node_test_selector_compute/closure_selector.py
+    rule: clock
+    text: time.monotonic(...)
+  - path: src/omnibase_core/nodes/node_test_selector_compute/closure_selector.py
+    rule: clock
+    text: time.monotonic(...)
+  - path: src/omnibase_core/nodes/node_test_selector_compute/closure_selector.py
+    rule: file_read
+    text: file_path.read_text(...)
+  - path: src/omnibase_core/nodes/node_test_selector_compute/closure_selector.py
+    rule: file_read
+    text: py_file.read_text(...)
+  - path: src/omnibase_core/nodes/node_test_selector_compute/runtime_test_selector.py
+    rule: file_read
+    text: args.changed_files_from.read_text(...)
+  - path: src/omnibase_core/nodes/node_test_selector_compute/runtime_test_selector.py
+    rule: file_read
+    text: path.read_text(...)
+  - path: src/omnibase_core/nodes/node_url_authority_check_compute/runtime_url_authority_check.py
+    rule: file_read
+    text: baseline_path.read_text(...)
+  - path: src/omnibase_core/nodes/node_url_authority_check_compute/runtime_url_authority_check.py
+    rule: file_read
+    text: p.read_text(...)
+  - path: src/omnibase_core/nodes/node_work_ledger_state_compute/runtime_work_ledger.py
+    rule: clock
+    text: datetime.now(...)
+  - path: src/omnibase_core/nodes/node_work_ledger_state_compute/runtime_work_ledger.py
+    rule: file_read
+    text: path.read_bytes(...)

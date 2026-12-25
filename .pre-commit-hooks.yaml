@@ -1969,3 +1969,18 @@
   pass_filenames: false
   require_serial: true
   stages: [pre-commit]
+
+# OMN-28360: the gate-list declaration of canonical-file-shape reads a local hook only
+# when this manifest publishes the same id with the same module. The module lives in
+# omnibase_core's tests, so the hook runs in omnibase_core only.
+- id: no-io-outside-effects-ratchet
+  name: No outside work in compute and reducer nodes (omnibase_core only)
+  description: >
+    omnibase_core's own shrink-only ratchet over its compute and reducer nodes. Its module is not part
+    of the installed package, so do not reference this id from another repository.
+  language: system
+  entry: env -u PYTHONPATH uv run python -m tests.ci.test_node_purity_ratchet_omn27106
+  files: ^src/.*/nodes/.*\.py$
+  pass_filenames: true
+  require_serial: true
+  stages: [pre-commit]
