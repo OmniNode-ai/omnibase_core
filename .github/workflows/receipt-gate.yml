@@ -1183,6 +1183,10 @@ jobs:
       # exemption declares: the root pyproject.toml and uv.lock, each a plain
       # modification, where the two parsed documents are equal once project.version
       # (and, in the lock, the version of the project's own package) is set equal.
+      # A repository whose re-lock moves its runner image identity (omnibase_infra)
+      # also changes two files beside a version bump, admitted only byte for byte:
+      # identity_digest and shared_env_digest in docker/runners/runner-image.lock.json,
+      # and the ephemeral pool's compose image tag set to that new identity_digest.
       # Any other file, or any other changed line, keeps the rule. Every failure is
       # not-exempt; the pull request's title and body never supply this verdict.
       - name: Derive the version-only diff verdict at the head (OMN-13912)
@@ -1229,14 +1233,16 @@ jobs:
             git -C "$head_tree" diff --name-status --no-renames -z "$MB" "$HEAD_SHA" > "$probe_dir/status" || return 1
             reason="the diff changes nothing"
             [ -s "$probe_dir/status" ] || return 1
-            # Only plain modifications of the two root files qualify; any other
-            # path, an add, a delete or a mode change names itself and refuses.
+            # Only plain modifications of these files qualify; any other path,
+            # an add or a delete names itself and refuses.
+            runner_lock=docker/runners/runner-image.lock.json
+            compose=docker/docker-compose.runners-hp051-omnibase-ci-runner-ephemeral.yml
             reason="could not read the changed paths"
             while IFS= read -r -d '' status && IFS= read -r -d '' path; do
               case "$status:$path" in
-                M:pyproject.toml | M:uv.lock) ;;
+                M:pyproject.toml | M:uv.lock | "M:$runner_lock" | "M:$compose") ;;
                 *)
-                  reason="$path is not a plain modification of the root pyproject.toml or uv.lock (status $status)"
+                  reason="$path is not a plain modification of the root pyproject.toml, uv.lock or the runner image files (status $status)"
                   return 1
                   ;;
               esac
@@ -1246,19 +1252,26 @@ jobs:
               if [ "$side" = base ]; then
                 sha="$MB"
               fi
-              for path in pyproject.toml uv.lock; do
+              for path in pyproject.toml uv.lock "$runner_lock" "$compose"; do
                 reason="could not read $path at the $side"
-                git -C "$head_tree" ls-tree -z "$sha" -- "$path" > "$probe_dir/$side-tree-$path" || return 1
+                tree="$probe_dir/$side-tree-${path//\//_}"
+                git -C "$head_tree" ls-tree -z "$sha" -- "$path" > "$tree" || return 1
                 # An absent side stays absent on disk.
-                if [ -s "$probe_dir/$side-tree-$path" ]; then
+                if [ -s "$tree" ]; then
+                  mkdir -p "$(dirname "$probe_dir/$side/$path")" || return 1
                   git -C "$head_tree" show "$sha:$path" > "$probe_dir/$side/$path" || return 1
                 fi
               done
+            done
+            for path in "$runner_lock" "$compose"; do
+              reason="$path changes its file mode"
+              [ "$(cut -d' ' -f1 "$probe_dir/base-tree-${path//\//_}")" = "$(cut -d' ' -f1 "$probe_dir/head-tree-${path//\//_}")" ] || return 1
             done
             reason="the version-only classifier failed"
             python3 -I - "$probe_dir/base" "$probe_dir/head" > "$probe_dir/verdict.json" <<'PY'
           import copy
           import json
+          import re
           import sys
           import tomllib
           from pathlib import Path
@@ -1269,6 +1282,49 @@ jobs:
           def load(side, name):
               path = Path(sys.argv[side]) / name
               return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+          RUNNER_LOCK = "docker/runners/runner-image.lock.json"
+          COMPOSE = "docker/docker-compose.runners-hp051-omnibase-ci-runner-ephemeral.yml"
+
+          def read(side, name):
+              path = Path(sys.argv[side]) / name
+              return path.read_bytes() if path.exists() else None
+
+          def runner_refusal(version_moved):
+              base_lock, head_lock = read(1, RUNNER_LOCK), read(2, RUNNER_LOCK)
+              base_compose, head_compose = read(1, COMPOSE), read(2, COMPOSE)
+              if base_lock == head_lock and base_compose == head_compose:
+                  return None
+              if not version_moved:
+                  return "the runner image files change without a project.version bump"
+              if base_lock is None or head_lock is None or base_lock == head_lock:
+                  return "the compose image tag changes without the runner image lock"
+              old, new = json.loads(base_lock), json.loads(head_lock)
+              expected = base_lock
+              for key in ("identity_digest", "shared_env_digest"):
+                  before, after = old.get(key), new.get(key)
+                  if not (isinstance(before, str) and isinstance(after, str)
+                          and len(before) == len(after) and re.fullmatch("[0-9a-f]+", after)):
+                      return f"{RUNNER_LOCK} has no comparable {key}"
+                  expected = expected.replace(
+                      f'"{key}": "{before}"'.encode(), f'"{key}": "{after}"'.encode(), 1)
+              if expected != head_lock:
+                  return f"{RUNNER_LOCK} changes more than identity_digest and shared_env_digest"
+              if base_compose == head_compose:
+                  return None
+              if base_compose is None or head_compose is None:
+                  return f"{COMPOSE} is present on one side only"
+              old_lines, new_lines = base_compose.split(b"\n"), head_compose.split(b"\n")
+              changed = [(a, b) for a, b in zip(old_lines, new_lines) if a != b]
+              if len(old_lines) != len(new_lines) or len(changed) != 1:
+                  return f"{COMPOSE} changes more than one image tag line"
+              before_line, after_line = changed[0]
+              prefix = (rb"(\s*image: omninode-runner-hp051-omnibase-ci-runner:v"
+                        + re.escape(str(new.get("image_version")).encode()) + rb"-)[0-9a-f]+")
+              match = re.fullmatch(prefix, before_line)
+              if not match or after_line != match.group(1) + new["identity_digest"].encode():
+                  return f"{COMPOSE} changes something other than the tag of the new identity_digest"
+              return None
 
           def classify():
               base_py, head_py = load(1, "pyproject.toml"), load(2, "pyproject.toml")
@@ -1295,7 +1351,10 @@ jobs:
                   own(stripped)["version"] = own(head_lock).get("version")
                   if stripped != head_lock:
                       return False, "uv.lock changes more than the own-package version"
-              return True, "only project.version and the lock's own-package version changed"
+              refusal = runner_refusal(base_py["project"]["version"] != head_py["project"]["version"])
+              if refusal:
+                  return False, refusal
+              return True, "only project.version, the lock's own-package version and the runner image digests changed"
 
           try:
               ok, why = classify()
