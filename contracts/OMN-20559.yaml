@@ -7,7 +7,8 @@ title: "omnibase_core ratchet baselines shrink to empty and each emptied ratchet
   check"
 summary: The second burn-down pass empties three baselines (protocol_binding, fixed_tmp_atomic_write and
   import_none_fallback), deletes them, runs their hooks with no baseline, and records a reason for every
-  baseline file that remains.
+  baseline file that remains. AC1 is not delivered here and stays unbound on the ticket, because its characterization
+  tests also pass at the merge base and the hosted must-fail control cannot prove it.
 delivers:
   - AC2
   - AC3
@@ -19,10 +20,6 @@ requirements:
     statement: Emptied baselines are deleted, their checks are plain blocking checks, and every remaining
       baseline has a recorded reason.
     acceptance:
-      - id: AC1
-        statement: "AC1: characterization tests pin current behaviour of every module the burn-down touches
-          and pass unchanged before and after the refactor -- falsifier: `uv run pytest` on the characterization
-          test files fails at the pre-refactor commit or at the PR head."
       - id: AC2
         statement: "AC2: every baseline file the PR empties is deleted and its check fails on a planted
           violation with no baseline argument -- falsifier: `uv run pytest` on the tests covering each
