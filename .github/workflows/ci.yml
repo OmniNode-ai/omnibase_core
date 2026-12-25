@@ -4993,6 +4993,16 @@ jobs:
           # The rows of the check-runs read that a listed App wrote ($listed true)
           # or that every other writer wrote ($listed false), judged before the
           # latest-wins collapse so a listed App cannot hide a same-named row.
+          # OMN-20354: a sweep exclusion that stops excluding within the window is
+          # a warning on this run, so the day it expires is not the first notice.
+          # It reads the same registry and no verdict reads its output.
+          EXPIRY_WARNING_DAYS: "14"
+          EXPIRING_EXCLUSIONS_JQ: |
+            to_entries[] | select(.key != "advisory_apps")
+            | ((((.value.expires + "T00:00:00Z") | fromdateiso8601)
+                - (($today + "T00:00:00Z") | fromdateiso8601)) / 86400 | floor) as $days
+            | select($days >= 1 and $days <= $window)
+            | "CI Summary sweep exclusion \(.key) (\(.value.ticket)) expires on \(.value.expires), in \($days) day(s). From that day the row is judged again: stop the job posting it before then."
           ADVISORY_ROWS_JQ: |
             def slug: (.app.slug? // "") | if type == "string" then ascii_downcase | gsub("^\\s+|\\s+$"; "") else "" end;
             def listed: slug as $s | $adv | any(. == $s);
@@ -5024,6 +5034,11 @@ jobs:
             echo "::error::CI Summary = FAILURE (fail-closed, OMN-27799): advisory_apps in scripts/ci/ci_summary_sweep_exclusions.json is unreadable or malformed"
             exit 1
           fi
+          # EXPIRY_WARNING_BEGIN
+          jq -r --arg today "$(date -u +%Y-%m-%d)" --argjson window "${EXPIRY_WARNING_DAYS}" \
+              "${EXPIRING_EXCLUSIONS_JQ}" scripts/ci/ci_summary_sweep_exclusions.json \
+            | while IFS= read -r line; do echo "::warning::${line}"; done
+          # EXPIRY_WARNING_END
           sleep_before_deadline() {
             local remaining sleep_seconds
             remaining=$(( deadline - $(date +%s) ))

@@ -1,0 +1,61 @@
+---
+schema_version: "1.0.0"
+ticket_id: OMN-20354
+title: A time-boxed CI Summary exclusion turns dev red with no warning and no code change
+summary: omnibase_core dev went red on 2026-12-24 on a skipped Harvest shadow records row. The harvest
+  job runs on workflow_run, so its check-runs land on the dev head, and its job-level condition skipped
+  it for every CI run not started by a pull request. The sweep exclusion admitting that row expired on
+  2026-12-20 with no warning. The condition moves to the job's steps, the five spent exclusions are removed,
+  and CI Summary warns before an exclusion expires.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC4
+  - AC5
+requirements:
+  - id: req-omn20354-no-skipped-head-row
+    statement: No job of a workflow whose runs land on the default branch head can leave a skipped row
+      there that CI Summary counts, and an exclusion close to expiry is announced.
+    acceptance:
+      - id: AC4
+        statement: "AC4: in omnibase_core a CI run not started by a pull request leaves no skipped Harvest
+          shadow records row on the dev head, and the five CI Summary sweep exclusions that expired on
+          2026-12-20 are removed with no entry added or re-dated -- falsifier: uv run pytest tests/unit/scripts/ci/test_ci_summary_skipped_head_rows_omn20354.py
+          -q -k no_skipped_row"
+      - id: AC5
+        statement: "AC5: in omnibase_core CI Summary prints a warning, never a red, from 14 days before
+          a sweep exclusion expires -- falsifier: uv run pytest tests/unit/scripts/ci/test_ci_summary_skipped_head_rows_omn20354.py
+          -q -k expiring"
+evidence_requirements:
+  - kind: tests
+    description: Reads every workflow for a job that can be skipped on the default branch head, pins the
+      harvest job's step conditions, and runs the summary step's warning lines over entries about to expire.
+    command: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_skipped_head_rows_omn20354.py
+      -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn20354-no-skipped-head-row
+    description: No workflow_run or check_suite job can leave a counted skipped row, and the harvest job
+      carries its condition on its steps. Fails at the merge base, whose harvest job has a job-level condition
+      and a spent exclusion.
+    source: manual
+    binds_ac: [AC4]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_skipped_head_rows_omn20354.py
+          -q --no-cov -k no_skipped_row
+        cwd: "."
+  - id: dod-omn20354-expiry-warning
+    description: An entry within 14 days of its expiry is printed as a warning annotation and the verdict
+      is unchanged. Fails at the merge base, which has no such warning.
+    source: manual
+    binds_ac: [AC5]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/scripts/ci/test_ci_summary_skipped_head_rows_omn20354.py
+          -q --no-cov -k expiring
+        cwd: "."
