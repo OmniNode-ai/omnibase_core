@@ -406,8 +406,9 @@ def _ensure_ref(repo_root: Path, base_ref: str) -> bool:
     ):
         return True
     # Shallow CI checkouts legitimately lack an older receipt base_ref; try once to
-    # fetch exactly it before failing closed.
-    _git(repo_root, "fetch", "--no-tags", "--depth=1", "origin", base_ref)
+    # fetch exactly it before failing closed. No depth limit: in a whole repository
+    # it would mark every worktree sharing it shallow (OMN-18984).
+    _git(repo_root, "fetch", "--no-tags", "origin", base_ref)
     return (
         _git(
             repo_root, "rev-parse", "--verify", "--quiet", f"{base_ref}^{{commit}}"

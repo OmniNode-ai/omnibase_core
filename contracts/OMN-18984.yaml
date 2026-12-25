@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: OMN-18984
+title: >-
+  A canonical clone carrying .git/shallow silently returns wrong ancestry, and every local git answer
+  read off it is wrong with no error (2nd occurrence)
+summary: >-
+  Both scripts fetched a missing ref with a depth limit into the caller's repository, which marks a whole
+  shared repository shallow. The fetch now carries no depth limit. Both read the ref from that repository
+  afterwards, so a throwaway clone would not hold it.
+delivers:
+  - AC8
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn18984-no-depth-limit
+    statement: >-
+      the parity replay and semantic diff scripts never mark a whole repository shallow, and still resolve
+      the ref in a checkout that is already shallow
+    acceptance:
+      - id: AC8
+        statement: >-
+          AC8: the parity replay and semantic diff scripts never mark a whole repository shallow, and
+          still resolve the ref in a checkout that is already shallow -- falsifier: omnibase_core tests/unit/scripts/ci/test_depth_fetch_whole_repo_omn18984.py,
+          failing at the merge base
+evidence_requirements:
+  - kind: tests
+    description: The cases fail at the merge base and pass with the change.
+    command: "uv run pytest tests/unit/scripts/ci/test_depth_fetch_whole_repo_omn18984.py -q -n 0 --no-cov
+      -p no:cacheprovider"
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn18984-no-depth-limit
+    description: The cases build real git repositories, fail at the merge base and pass with the change.
+    source: manual
+    binds_ac:
+      - AC8
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/scripts/ci/test_depth_fetch_whole_repo_omn18984.py -q -n
+          0 --no-cov -p no:cacheprovider"
+        cwd: .
