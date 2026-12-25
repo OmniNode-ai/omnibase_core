@@ -82,13 +82,15 @@ def _container() -> ModelONEXContainer:
 
 
 def _scanned_packages() -> list[str]:
-    """The rule rows of this node's contract."""
-    contract = resources.files(
-        "omnibase_core.nodes.node_module_entry_check_compute"
-    ).joinpath("contract.yaml")
-    rows = load_yaml_mapping_no_duplicates(
-        contract.read_text(encoding="utf-8"), source=str(contract)
-    )["scanned_packages"]
+    """The rule rows of this node's contract; none when it cannot be read, and then the run fails."""
+    package = resources.files("omnibase_core.nodes.node_module_entry_check_compute")
+    contract = Path(str(package.joinpath("contract.yaml")))
+    files, _ = _gather([contract], contract.parent)
+    if not files:
+        return []
+    rows = load_yaml_mapping_no_duplicates(files[0].source, source=files[0].path)[
+        "scanned_packages"
+    ]
     return [str(row) for row in rows] if isinstance(rows, list) else []
 
 
