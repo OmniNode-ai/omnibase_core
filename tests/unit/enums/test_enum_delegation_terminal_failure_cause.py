@@ -51,6 +51,10 @@ REFUSED_BEFORE_DISPATCH_WIRE_VALUE = "refused_before_dispatch"
 # as the values above.
 RETURNED_TO_CALLER_WIRE_VALUE = "returned_to_caller"
 
+# OMN-21370: the wire value for a run that ended because the settings store did
+# not answer, spelled as a literal for the same reason as the values above.
+SETTINGS_STORE_UNAVAILABLE_WIRE_VALUE = "settings_store_unavailable"
+
 # Every member and the exact wire string it serialises to. Adding a member here
 # is deliberate: this constant is what makes a silent vocabulary change fail.
 EXPECTED_MEMBERS: dict[EnumDelegationTerminalFailureCause, str] = {
@@ -70,6 +74,7 @@ EXPECTED_WIRE_VALUES: set[str] = {
     RUNTIME_SHUTDOWN_WIRE_VALUE,
     REFUSED_BEFORE_DISPATCH_WIRE_VALUE,
     RETURNED_TO_CALLER_WIRE_VALUE,
+    SETTINGS_STORE_UNAVAILABLE_WIRE_VALUE,
 }
 
 
@@ -270,6 +275,27 @@ class TestEnumDelegationTerminalFailureCause:
         assert returned not in provider_causes
         assert not returned.value.startswith("provider_")
         assert returned is not EnumDelegationTerminalFailureCause.QUALITY_GATE_REFUSED
+
+    def test_a_run_whose_settings_store_did_not_answer_has_a_member(self) -> None:
+        """OMN-21370: an unanswered settings store is not a provider failure.
+
+        The run ends before any backend is routed, so no provider was asked
+        anything. Without a member of its own the error text is unrecognised
+        and the run is recorded as ``provider_error``.
+        """
+        unanswered = EnumDelegationTerminalFailureCause(
+            SETTINGS_STORE_UNAVAILABLE_WIRE_VALUE
+        )
+        provider_causes = {
+            EnumDelegationTerminalFailureCause.PROVIDER_QUOTA_EXHAUSTED,
+            EnumDelegationTerminalFailureCause.AUTH_FAILED,
+            EnumDelegationTerminalFailureCause.PROVIDER_ERROR,
+        }
+        assert unanswered not in provider_causes
+        assert not unanswered.value.startswith("provider_")
+        assert (
+            unanswered is not EnumDelegationTerminalFailureCause.REFUSED_BEFORE_DISPATCH
+        )
 
     def test_enum_is_a_string_enum(self) -> None:
         """Members must be ``str`` so they serialise without a custom encoder."""
