@@ -1388,9 +1388,8 @@ class RuntimeLocal:
     async def _run_event_driven(self, bus: ProtocolLocalRuntimeBus) -> None:
         """Execute the workflow using event-driven handler routing.
 
-        Reads handler_routing.handlers from the contract, validates the
-        routing graph, wires LocalRuntimeBusAdapters to the in-memory event bus,
-        publishes the initial command, and awaits the terminal event.
+        Reads handler_routing.handlers from the contract, validates the routing graph,
+        wires bus adapters, publishes the initial command and awaits the terminal event.
         """
         from omnibase_core.protocols.runtime.protocol_local_runtime_callable_target import (
             ProtocolLocalRuntimeCallableTarget,
@@ -1629,6 +1628,7 @@ class RuntimeLocal:
                     on_result=_make_result_cb(entry.output_topic),
                     published_events=published_events,
                     expected_correlation_id=self._expected_correlation_id,
+                    producer_node=str(self._contract.get("name", "")).strip() or None,
                 )
 
                 if not entry.input_topic:

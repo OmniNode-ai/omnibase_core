@@ -12,6 +12,17 @@ is_seam_ticket: false
 interface_change: true
 interfaces_touched:
   - envelopes
+delivers: [AC1]
+context:
+  ac_binding_provenance:
+    dod-omn18717-ac1-emit-path:
+      - label: AC1
+        criterion_hash: "sha256:a3ef54f32e9013aa9418df75cf3feb57aba5877677840dade9e3314453e064a9"
+        proposed_by: lane=q-sprint-omn-18717
+  ac1_wording: >-
+    Proven against the AC1 wording appended to the ticket on 2026-12-15: the field is optional, an omitted
+    producer reads as None and a blank one is refused. The earlier line's clause that an envelope with
+    no producer is refused is not implemented.
 requirements:
   - id: req-omn18717-producer-field
     statement: An event envelope can record the producing node and a reader can read it back.
@@ -57,4 +68,15 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/models/events/test_model_event_envelope_producer.py -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn18717-ac1-emit-path
+    description: An event emitted by a fixture node through the dispatch loop and the local bus adapter
+      carries that node's identity in the producer field; the same tests fail without the stamp.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/runtime/test_runtime_emit_producer_identity.py tests/unit/models/events/test_model_event_envelope_producer.py
+          -q --no-cov
         cwd: ${OMNI_HOME}/omnibase_core

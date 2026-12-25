@@ -115,12 +115,12 @@ def wrap_outbound_envelope(
     idx: int,
     topic: str,
     clock: Callable[[], datetime] | None = None,
+    producer: str | None = None,
 ) -> ModelEventEnvelope[BaseModel]:
     """Wrap one emitted fan-out payload in a ``ModelEventEnvelope`` (the boundary out).
 
-    Builds the enveloped-outbound contract (plan I5, HOLE 3) that the runtime — the
-    only place with the correlation chain, since def-B handlers never see the envelope
-    — must stamp onto every emitted event:
+    Builds the enveloped-outbound contract (plan I5, HOLE 3) that the runtime must
+    stamp onto every emitted event (def-B handlers never see the envelope):
 
     * ``event_type`` DERIVED from the resolved publish ``topic`` and **FAIL-CLOSED**:
       a null/empty derivation raises (never emit a null-``event_type`` event — the
@@ -133,11 +133,10 @@ def wrap_outbound_envelope(
       rather than as a first-class ``ModelEventEnvelope`` field on purpose: adding a
       typed ``causation_id`` field to that central wire model would force an
       ``extra="forbid"`` migration (OMN-14515 ratchet) with broad blast radius, out of
-      scope for S4. Promoting it to a typed field is the tracked follow-up (plan OPEN
-      DECISION 2). The infra applier does not set causation at all today, so this is a
-      net add either way.
+      scope for S4; promoting it is the tracked follow-up (plan OPEN DECISION 2).
     * ``envelope_id = uuid5(correlation_id, "<PayloadType>:<idx>")`` — deterministic,
       so redeliveries mint identical ids and downstream can dedupe at-least-once.
+    * ``producer`` — the emitting node (OMN-18717); absent if none, never invented.
 
     Raises:
         ModelOnexError: if the derived ``event_type`` is null/empty for ``topic``, or
@@ -180,4 +179,5 @@ def wrap_outbound_envelope(
         event_type=event_type,
         payload_type=type(payload).__name__,
         envelope_timestamp=resolved_clock(),
+        producer=producer,
     )

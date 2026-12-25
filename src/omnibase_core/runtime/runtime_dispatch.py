@@ -25,16 +25,14 @@ What it owns (runtime = policy; transport = mechanism, plan I6):
    injective-at-boot), then the OUTBOUND envelope boundary (``wrap_outbound_envelope``):
    each emitted payload leaves as a ``ModelEventEnvelope`` with a DERIVED + STAMPED
    ``event_type`` (the OMN-14743 durable fix — fail-closed on a null derivation),
-   propagated ``correlation_id``, a causation tag
-   (``metadata.tags['causation_id'] = inbound.envelope_id``), and a deterministic
-   ``uuid5`` envelope id.
+   the route name as ``producer``, propagated ``correlation_id``, a causation tag
+   (``metadata.tags['causation_id'] = inbound.envelope_id``), a deterministic ``uuid5`` id.
 5. Error SURFACING (never swallow — replaces the infra swallow boundary): a handler /
    coercion / routing failure is redelivered (bounded retries) then dead-lettered.
 6. Delivery POLICY (plan HOLE 1): per ``(topic, partition)`` in a poll batch, process
    strictly in offset order and commit only the contiguous successfully-terminalized
-   prefix; the first ``REDELIVER`` stops that partition's prefix and nothing past it is
-   committed this round. ONE commit per partition per poll (throughput), correctness by
-   the same decision.
+   prefix; the first ``REDELIVER`` stops that partition's prefix, nothing past it commits.
+   ONE commit per partition per poll (throughput), correctness by the same decision.
 7. The RECEIPT boundary (OMN-15665): a canonical, immutable ``ModelDeliveryContext``
    (``envelope_id``/``topic``/``partition``/``offset``) is built fail-closed at this
    boundary for every record — never a fabricated identity — and, when an optional
@@ -449,6 +447,7 @@ class RuntimeDispatch:
                         idx=idx,
                         topic=topic,
                         clock=self._clock,
+                        producer=route.name,
                     ),
                 )
                 for idx, (topic, payload) in enumerate(pairs)
