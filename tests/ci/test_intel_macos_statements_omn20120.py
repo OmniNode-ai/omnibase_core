@@ -8,14 +8,16 @@ floor's platform consequence: it names macOS x86_64 and says it is not supported
 
 AC3: the install canary (omnimarket dev) has an Intel macOS leg, or the public
 Supported Platforms guide (knowledge_base main) says Intel macOS is not supported.
-Both files live in other public repositories, so the live read runs only when it is
-selected by name (-k live), as the local Done gate does; a read that fails exits 2,
-not run.
+Both files live in other public repositories, so the live read is not a pytest test:
+the local Done gate runs this file as a script, which exits 0 when the two agree,
+1 when they do not, and 2 (not run) when a file cannot be read. Under pytest, the
+verdict is checked on known cases without the network.
 """
 
 from __future__ import annotations
 
 import http.client
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -149,8 +151,12 @@ def test_coverage_verdict_on_known_cases(canary: str, guide: str, agrees: bool) 
     assert coverage_agrees(canary, guide)[0] is agrees
 
 
+class ReadError(Exception):
+    """A public file that could not be read, so the live check did not run."""
+
+
 def _read(path: str) -> str:
-    """One public file's text over HTTPS, or exit 2 (not run) when it cannot be read."""
+    """One public file's text over HTTPS; ReadError when it cannot be read."""
     where = f"https://{RAW_HOST}{path}"
     connection = http.client.HTTPSConnection(RAW_HOST, timeout=30)
     try:
@@ -158,21 +164,27 @@ def _read(path: str) -> str:
         reply = connection.getresponse()
         status, reason, body = reply.status, reply.reason, reply.read()
     except (OSError, http.client.HTTPException) as exc:
-        pytest.exit(f"NOT RUN: could not read {where}: {exc}", returncode=2)
+        msg = f"could not read {where}: {exc}"
+        raise ReadError(msg) from exc
     finally:
         connection.close()
     if status != 200:
-        pytest.exit(
-            f"NOT RUN: could not read {where}: HTTP {status} {reason}", returncode=2
-        )
+        msg = f"could not read {where}: HTTP {status} {reason}"
+        raise ReadError(msg)
     return body.decode("utf-8")
 
 
-def test_live_canary_and_guide_agree(request: pytest.FixtureRequest) -> None:
-    if "live" not in (request.config.getoption("keyword") or ""):
-        pytest.skip(
-            "reads two other public repositories; the local Done gate selects it "
-            "with -k live"
-        )
-    agrees, reason = coverage_agrees(_read(CANARY_PATH), _read(GUIDE_PATH))
-    assert agrees, reason
+def main() -> int:
+    """AC3's live read: 0 when the canary and the guide agree, 1 when not, 2 when not run."""
+    try:
+        canary, guide = _read(CANARY_PATH), _read(GUIDE_PATH)
+    except ReadError as exc:
+        sys.stderr.write(f"NOT RUN: {exc}\n")
+        return 2
+    agrees, reason = coverage_agrees(canary, guide)
+    (sys.stdout if agrees else sys.stderr).write(f"{reason}\n")
+    return 0 if agrees else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

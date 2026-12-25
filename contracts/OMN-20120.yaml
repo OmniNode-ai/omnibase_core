@@ -51,7 +51,9 @@ dod_evidence:
   - id: dod-omn20120-ac3-canary-and-guide
     description: The install canary on omnimarket dev has an Intel macOS leg, or the Supported Platforms
       guide on knowledge_base main says Intel macOS is not supported. Both files live in other public
-      repositories, so only the local Done gate runs it, and a read that fails exits 2, meaning not run.
+      repositories, so only the local Done gate runs it. It checks the verdict on known cases under pytest,
+      then runs the test file as a script for the live read, which exits 2, meaning not run, when a file
+      cannot be read.
     source: manual
     execution_scope: local_done_gate
     binds_ac:
@@ -59,5 +61,8 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/ci/test_intel_macos_statements_omn20120.py -q --no-cov -n0 --reruns
-          0 -k 'coverage_verdict or live'
+          0 -k coverage_verdict
+        cwd: .
+      - check_type: test_passes
+        check_value: uv run python tests/ci/test_intel_macos_statements_omn20120.py
         cwd: .
