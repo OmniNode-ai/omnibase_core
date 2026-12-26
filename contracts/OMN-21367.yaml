@@ -6,81 +6,15 @@ ticket_id: OMN-21367
 title: "The quality gate input can name the text that may support a state claim"
 summary: >-
   An optional field, state_claim_source, on the shared quality gate input. Left out, it is not written
-  into the message. This repository's change delivers AC9 only; the other criteria are settled elsewhere
-  and stay as they stand there. A consumer without the field refuses a message that carries it, so the
-  gate node is installed with this field before any producer sets it.
+  into the message. This contract lists AC9 only, the criterion this repository's change delivers; the
+  ticket's other criteria are not listed here and are not judged by this change. A consumer without the
+  field refuses a message that carries it, so the gate node is installed with this field before any producer
+  sets it.
 delivers: [AC9]
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
 requirements:
-  - id: "req-omn21367-red-is-failed"
-    statement: "A red source row grounds a failed claim about the same thing."
-    acceptance:
-      - id: "AC1"
-        statement: "AC1: a source row carrying ci=RED, a Red check line or state red grounds an answer
-          clause that says failed or failing about the same PR, run or head, and claims_grounded passes
-          it -- falsifier: uv run pytest tests/unit -q -k claim_grounding_red_is_failed"
-  - id: "req-omn21367-receipt-regression"
-    statement: "The recorded wrong veto is held by a regression test."
-    acceptance:
-      - id: "AC2"
-        statement: "AC2: a regression test built from the recorded prompt of run 2e88ae49-99f6-47b8-8dd1-02779b879392
-          and a clause quoted in its gate message fails on 88fae96eb and passes on the fix -- falsifier:
-          uv run pytest tests/unit -q -k receipt_2e88ae49"
-  - id: "req-omn21367-green-not-failed"
-    statement: "A green source row does not ground a failed claim."
-    acceptance:
-      - id: "AC3"
-        statement: "AC3: an answer saying failed about a PR whose only source row says ci=GREEN is still
-          refused UNGROUNDED -- falsifier: uv run pytest tests/unit -q -k claim_grounding_green_not_failed"
-  - id: "req-omn21367-fact-list"
-    statement: "The lines below the line that names a thing support a failed or blocked claim about it."
-    acceptance:
-      - id: "AC4"
-        statement: "AC4: a source that names one pull request or ticket on a line and writes its failure
-          or block on the lines below supports a failed or blocked claim about that thing or about the
-          commit on its line, and a claim that it is completed, a claim about a thing the line only mentions,
-          and a state after a blank line or on the row of another thing are still refused -- falsifier:
-          uv run pytest tests/unit/delegation/test_omn21367_claim_grounding_fact_list.py -q --no-cov fails,
-          or passes at the merge base"
-  - id: "req-omn21367-instruction-text"
-    statement: "Instruction text grounds no state claim."
-    acceptance:
-      - id: "AC5"
-        statement: "AC5: in a source that names one ticket, text that is an instruction and not a statement
-          about that ticket does not support a state claim about it: \"OMN-111 is merged\" over a source
-          that says OMN-111 is not started is refused UNGROUNDED also when the source ends with an output
-          rule that contains the words finished, complete or succeeds, and the true claims the whole-source
-          rule was made for still pass -- falsifier: uv run pytest tests/unit/delegation -q --no-cov -k
-          instruction_text_grounds_no_claim"
-  - id: "req-omn21367-integrated"
-    statement: "A real delegated run is judged by its facts."
-    acceptance:
-      - id: "AC6"
-        statement: "AC6: integrated: on a lab host, a real `onex delegate` run whose answer says a ticket
-          is merged while its facts say not started ends refused with reason UNGROUNDED, and one whose
-          facts say merged is accepted -- falsifier: on the lab host, read back, the refused run's receipt
-          shows claims_grounded passed"
-  - id: "req-omn21367-given-facts"
-    statement: "Facts given beside a task are the only text that grounds a state claim."
-    acceptance:
-      - id: "AC7"
-        statement: "AC7: when a run is given its facts beside the task, as a file or as piped text, only
-          those facts ground a state claim and the words of the task ground none: \"OMN-111 is merged\"
-          is refused UNGROUNDED for every wording of the task while the given facts say not started, and
-          is accepted when the given facts say merged; a run given no facts beside the task is judged
-          as before -- falsifier: `uv run pytest tests/unit/delegation -q --no-cov -k given_facts_ground_the_claim`
-          fails at the merge base"
-  - id: "req-omn21367-facts-over-the-bus"
-    statement: "Facts stay apart from the task over the event bus."
-    acceptance:
-      - id: "AC8"
-        statement: "AC8: facts given beside the task stay apart from it when the run goes over the event
-          bus: the request that reaches the delegation runtime names them as facts, and the claim check
-          there reads only them, so \"OMN-111 is merged\" over the facts \"OMN-111 is not started\" is
-          refused UNGROUNDED also when the task's own words say merged -- falsifier: `uv run pytest tests/chains/test_given_facts_cross_the_bus.py
-          -q -k facts_stay_apart` fails at the merge base"
   - id: "req-omn21367-state-claim-source"
     statement: "The gate input can name the text that may support a state claim."
     acceptance:
