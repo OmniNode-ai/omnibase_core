@@ -121,6 +121,18 @@ class ModelQualityGateInput(BaseModel):
         ),
     )
 
+    state_claim_source: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "OMN-21367: the only text that may support a claim of state, such "
+            "as that a ticket is merged. Names and numbers are still grounded "
+            "on grounding_source. None: a claim of state is judged on "
+            "grounding_source. A consumer without this field refuses a message "
+            "that carries it, so the consumer is installed first."
+        ),
+    )
+
     @field_validator("response_contract")
     @classmethod
     def _validate_response_contract(
