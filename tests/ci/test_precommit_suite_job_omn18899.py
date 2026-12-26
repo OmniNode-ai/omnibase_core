@@ -26,6 +26,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF
+
 pytestmark = [pytest.mark.unit]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -70,7 +72,7 @@ class TestPrecommitSuiteJob:
     def test_job_is_unconditional(self) -> None:
         """A gate that can be legitimately absent wedges a shape instead of failing it."""
         job = _job()
-        assert "if" not in job, f"`{JOB_ID}` acquired an `if:` condition"
+        assert job["if"] == DRAFT_IF, f"`{JOB_ID}` acquired a condition beyond drafts"
         assert "needs" not in job, f"`{JOB_ID}` acquired a `needs:` edge"
 
     def test_job_is_not_advisory(self) -> None:

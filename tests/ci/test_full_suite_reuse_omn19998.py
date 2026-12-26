@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import without_draft
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -305,13 +307,13 @@ def test_marker_is_uploaded_only_after_a_full_pass_or_a_verified_reuse() -> None
 
 
 @pytest.mark.parametrize("job_id", ["test-parallel", "tests-integration"])
-def test_required_test_matrices_run_on_draft_prs(job_id: str) -> None:
-    """OMN-26715: an integration/* tracking draft runs both required matrices.
+def test_required_test_matrices_skip_a_draft(job_id: str) -> None:
+    """OMN-28303: every draft skips both matrices, integration/* drafts included.
 
-    Other drafts keep the OMN-16215 admission gate; only a head branch under
-    integration/ is admitted while it is a draft.
+    The leading draft term decides; the OMN-26715 admission arm behind it no
+    longer admits anything.
     """
-    condition = " ".join(str(_jobs(CI_PATH)[job_id]["if"]).split())
+    condition = without_draft(str(_jobs(CI_PATH)[job_id]["if"]))
     assert condition == (
         "always() && needs.quality-gate.result == 'success' && "
         "needs.zone-filter.outputs.docs_only != 'true' && "

@@ -99,6 +99,16 @@ _DRAFT_NAME = re.compile(
 _RUNS_PAST_A_SKIP = re.compile(r"\b(always|cancelled|failure)\(\)")
 
 
+def without_draft(condition: str) -> str:
+    """The expression a job had before the draft rule; the draft term must lead it."""
+    expression = _expression(condition)
+    if expression == DRAFT_CONDITION:
+        return ""
+    prefix = f"{DRAFT_CONDITION} && "
+    assert expression.startswith(prefix), f"no leading draft term: {condition!r}"
+    return expression.removeprefix(prefix)
+
+
 def draft_name(name: str) -> str:
     return (
         f"${{{{ github.event.pull_request.draft && '{name} (draft, not run)' "

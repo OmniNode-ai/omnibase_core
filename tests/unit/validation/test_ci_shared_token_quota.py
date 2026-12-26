@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF
+
 pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -370,7 +372,7 @@ def test_ci_and_both_hook_surfaces_use_the_node() -> None:
     assert module in exported["entry"]
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
     job = workflow["jobs"]["backend-secret-discipline-validator"]
-    assert "if" not in job and "needs" not in job
+    assert job["if"] == DRAFT_IF and "needs" not in job
     assert any(module in step.get("run", "") for step in job["steps"])
     reusable = yaml.safe_load(
         (ROOT / ".github/workflows/shared-token-policy-reusable.yml").read_text()

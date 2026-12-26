@@ -143,6 +143,9 @@ VERIFIER_PIN_COMMENT_RESTORES = (
 # pull request into an integration branch produces the asserted context. Restore
 # the merge base's filter and header line so every other byte compares.
 BASE_BRANCH_FILTER_RESTORES = (
+    # OMN-28303: the draft rule adds one trigger type and one job condition.
+    (", ready_for_review, converted_to_draft]", ", ready_for_review]"),
+    ("    if: ${{ !github.event.pull_request.draft }}\n", ""),
     (
         """    # OMN-26715: no branches filter -- CI Summary asserts repo-evidence / dod-verify
     # on every pull request, so a PR into an integration branch must produce it too.
