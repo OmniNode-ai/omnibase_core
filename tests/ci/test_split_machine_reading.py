@@ -326,7 +326,13 @@ def test_step_scripts_tokenize_for_the_test_root_collection_check(name: str) -> 
     # The check splits this block with shlex, where an apostrophe in a shell
     # comment opens a quotation that never closes.
     script = re.sub(r"\$\{\{.*?\}\}", "GH_EXPR", _step_script(name), flags=re.S)
-    assert "pytest" in shlex.split(script.replace("\\\n", " "))
+    tokens = shlex.split(script.replace("\\\n", " "))
+    # The check reads only the full-suite step, taking paths from the first such
+    # token, so there it must be the invocation and not a word of a comment.
+    if name == "Run pytest (full suite)":
+        assert tokens[tokens.index("pytest") - 1] == "run"
+    else:
+        assert "pytest" in tokens
 
 
 @pytest.mark.parametrize("name", PYTEST_STEPS)
