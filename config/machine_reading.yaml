@@ -1,0 +1,10 @@
+---
+# Read by the machine reading of the test-parallel job in ci.yml (OMN-19615).
+# The slow mark is 40 minutes. Basis: in one full run 39 of 40 test parts spent 23.6 to
+# 33.7 minutes in the test step (median 28.9) and the slow part spent 25.5 to 34.1 minutes
+# in ten earlier runs, so 40 minutes is above every normal reading. The committed duration
+# record summed to 117 s over 2496 tests when read, so it cannot give a part's normal time.
+slow_mark_seconds: 2400
+interval_seconds: 300
+sample_seconds: 1
+busiest_count: 5
