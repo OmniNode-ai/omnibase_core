@@ -62,7 +62,7 @@ dod_evidence:
     execution_scope: hosted_and_local
     checks:
       - check_type: test_passes
-        check_value: uv run pytest tests/ci/test_split_machine_reading.py -q
+        check_value: uv run pytest tests/ci/test_split_machine_reading.py -q -n 0 --no-cov
         cwd: .
     binds_ac: [AC3]
   - id: dod-omn19615-deploy-head-content

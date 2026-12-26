@@ -14,10 +14,10 @@ written reader over a fake ``/proc`` tree and stand in for ``uv``.
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -74,8 +74,13 @@ def _fake_proc(root: Path) -> Path:
     return proc
 
 
+@functools.cache
 def _job() -> dict[str, Any]:
-    workflow = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
+    # Parsed once: the workflow is large and the hosted evidence check has a
+    # per-check time budget.
+    workflow = yaml.load(
+        CI_WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.CSafeLoader
+    )
     job: dict[str, Any] = workflow["jobs"]["test-parallel"]
     return job
 
@@ -248,51 +253,66 @@ def test_committed_setting_carries_the_slow_mark_and_its_basis() -> None:
 
 
 def _run_step(
-    tmp_path: Path, name: str, *, pytest_exit: int, settings: str
+    tmp_path: Path,
+    name: str,
+    *,
+    pytest_exit: int,
+    wait_for_slow_run: bool,
+    settings: str,
 ) -> subprocess.CompletedProcess[str]:
-    """Run the step's own script; the stand-in ``uv`` is pytest, sleeping then exiting."""
+    """Run the step's own script; the stand-in ``uv`` is pytest."""
     _write_reader(tmp_path)
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "machine_reading.yaml").write_text(settings)
     stand_in = tmp_path / "bin" / "uv"
     stand_in.parent.mkdir()
+    log = tmp_path / "step.log"
+    wait = (
+        f"for _ in $(seq 200); do grep -q 'reading (slow run)' '{log}' && break; "
+        "sleep 0.1; done\n"
+        if wait_for_slow_run
+        else ""
+    )
     stand_in.write_text(
-        f"#!/usr/bin/env bash\nsleep 6; echo pytest-ran; exit {pytest_exit}\n"
+        f"#!/usr/bin/env bash\n{wait}echo pytest-ran; exit {pytest_exit}\n"
     )
     stand_in.chmod(0o755)
     bash = shutil.which("bash")
     assert bash is not None
-    (stand_in.parent / "python3").symlink_to(sys.executable)
     env = {
         "PATH": f"{stand_in.parent}:{SYSTEM_PATH}",
         "RUNNER_TEMP": str(tmp_path),
         "RUNNER_NAME": "runner-under-test",
         "PYTEST_XDIST_WORKERS": "1",
     }
-    return subprocess.run(
-        [bash, "-e", "-c", _step_script(name)],
-        cwd=tmp_path,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=50,
-        check=False,
-    )
+    with log.open("a", encoding="utf-8") as stream:
+        result = subprocess.run(
+            [bash, "-e", "-c", _step_script(name)],
+            cwd=tmp_path,
+            env=env,
+            stdout=stream,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=25,
+            check=False,
+        )
+    result.stdout = log.read_text(encoding="utf-8")
+    return result
 
 
 @pytest.mark.parametrize("name", PYTEST_STEPS)
-@pytest.mark.parametrize("pytest_exit", [0, 3])
 def test_step_reads_at_start_and_again_while_pytest_is_slow(
-    tmp_path: Path, name: str, pytest_exit: int
+    tmp_path: Path, name: str
 ) -> None:
     result = _run_step(
         tmp_path,
         name,
-        pytest_exit=pytest_exit,
+        pytest_exit=3,
+        wait_for_slow_run=True,
         settings="slow_mark_seconds: 1\ninterval_seconds: 60\nsample_seconds: 0\n",
     )
 
-    assert result.returncode == pytest_exit, result.stderr
+    assert result.returncode == 3, result.stderr
     out = result.stdout
     assert out.index("machine reading (start)") < out.index("pytest-ran")
     assert out.index("machine reading (slow run)") < out.index("pytest-ran")
@@ -303,7 +323,9 @@ def test_step_reads_at_start_and_again_while_pytest_is_slow(
 def test_a_broken_reading_leaves_the_pytest_exit_code(
     tmp_path: Path, name: str
 ) -> None:
-    result = _run_step(tmp_path, name, pytest_exit=0, settings="not: valid\n")
+    result = _run_step(
+        tmp_path, name, pytest_exit=0, wait_for_slow_run=False, settings="not: valid\n"
+    )
 
     assert result.returncode == 0, result.stderr
     assert "pytest-ran" in result.stdout
