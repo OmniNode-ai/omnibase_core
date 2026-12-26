@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -317,6 +319,14 @@ def test_step_reads_at_start_and_again_while_pytest_is_slow(
     assert out.index("machine reading (start)") < out.index("pytest-ran")
     assert out.index("machine reading (slow run)") < out.index("pytest-ran")
     assert "runner name: runner-under-test" in out
+
+
+@pytest.mark.parametrize("name", PYTEST_STEPS)
+def test_step_scripts_tokenize_for_the_test_root_collection_check(name: str) -> None:
+    # The check splits this block with shlex, where an apostrophe in a shell
+    # comment opens a quotation that never closes.
+    script = re.sub(r"\$\{\{.*?\}\}", "GH_EXPR", _step_script(name), flags=re.S)
+    assert "pytest" in shlex.split(script.replace("\\\n", " "))
 
 
 @pytest.mark.parametrize("name", PYTEST_STEPS)

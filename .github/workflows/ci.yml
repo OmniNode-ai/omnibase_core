@@ -4487,7 +4487,7 @@ jobs:
             echo "selected_paths is empty (docs-only exemption) — no tests to run."
             exit 0
           fi
-          # Neither reading call can change pytest's exit code (OMN-19615).
+          # Neither reading call can change the pytest exit code (OMN-19615).
           reading=(python3 "$RUNNER_TEMP/machine_reading.py" --settings config/machine_reading.yaml --runner-name "$RUNNER_NAME" --skip-tree "$$")
           "${reading[@]}" || true
           "${reading[@]}" --watch &
@@ -4517,7 +4517,7 @@ jobs:
               || 'github-hosted'
             }}
         run: |
-          # Neither reading call can change pytest's exit code (OMN-19615).
+          # Neither reading call can change the pytest exit code (OMN-19615).
           reading=(python3 "$RUNNER_TEMP/machine_reading.py" --settings config/machine_reading.yaml --runner-name "$RUNNER_NAME" --skip-tree "$$")
           "${reading[@]}" || true
           "${reading[@]}" --watch &
