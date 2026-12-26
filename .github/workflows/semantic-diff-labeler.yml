@@ -2,7 +2,7 @@ name: Semantic Diff Labeler
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 # OMN-19639: cancel only superseded pull request runs.
 concurrency:
@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   label:
-    name: AST Risk Labeler
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'AST Risk Labeler (draft, not run)' || 'AST Risk Labeler' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

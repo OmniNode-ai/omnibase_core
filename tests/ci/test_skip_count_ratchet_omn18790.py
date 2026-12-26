@@ -28,6 +28,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from scripts.ci.ci_summary_gate import GATE_JOBS, STRICT_SUCCESS_JOBS
+from tests.ci.test_draft_runs_nothing_omn26815 import without_draft
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NODE_MODULE = (
     "omnibase_core.nodes.node_skip_count_ratchet_check_compute"
@@ -262,23 +265,15 @@ def test_ac4_ratchet_job_is_registered_under_the_ci_summary_umbrella() -> None:
     `skipped` or ABSENT yields SUCCESS, and the GATE_JOBS entry is what closes
     that. STRICT_SUCCESS_JOBS is the half that refuses a `skipped` conclusion.
     """
-    gate = CI_SUMMARY_GATE.read_text(encoding="utf-8")
-    assert f'"{JOB_DISPLAY_NAME}"' in gate
-
-    gate_block = gate.split("GATE_JOBS: tuple[str, ...] = (", 1)[1].split("\n)", 1)[0]
-    assert f'"{JOB_DISPLAY_NAME}"' in gate_block
-
-    strict_block = gate.split("STRICT_SUCCESS_JOBS: frozenset[str] = frozenset(", 1)[
-        1
-    ].split("\n)", 1)[0]
-    assert f'"{JOB_DISPLAY_NAME}"' in strict_block
+    assert JOB_DISPLAY_NAME in GATE_JOBS
+    assert JOB_DISPLAY_NAME in STRICT_SUCCESS_JOBS
 
 
 def test_ac4_ratchet_job_is_unconditional() -> None:
     """A registered job that can legitimately skip wedges the umbrella; ours uses always()."""
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     job = workflow["jobs"][JOB_KEY]
-    assert str(job.get("if", "")).strip() == "always()"
+    assert without_draft(str(job.get("if", ""))) == "always()"
 
 
 def test_ac4_ratchet_job_needs_both_test_matrices() -> None:

@@ -56,6 +56,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import without_draft
+
 pytestmark = pytest.mark.unit
 
 WORKFLOW_PATH = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "ci.yml"
@@ -164,29 +166,21 @@ class TestDraftStateAdmissionGate:
 
 
 class TestUngatedScopeIsUnchanged:
-    """Scope-lock: this ticket touches exactly two jobs' `if:` conditions
-    plus the pull_request trigger `types:`. Everything else in ci.yml --
-    including detect-changes (cheap, feeds test-parallel's matrix but is not
-    itself expensive) and every quality-gate leaf -- must remain untouched by
-    the draft-state gate."""
+    """OMN-28303: these jobs carry the plain draft rule and no OMN-16215 arm.
+
+    OMN-16215 left them running on a draft; the draft rule now skips them, and
+    their own conditions are otherwise unchanged.
+    """
 
     @pytest.mark.parametrize("job_id", _UNGATED_QUALITY_GATE_LEAF_SAMPLE)
-    def test_quality_gate_leaf_sample_is_not_draft_gated(self, job_id: str) -> None:
+    def test_quality_gate_leaf_sample_has_no_admission_arm(self, job_id: str) -> None:
         job = _ci_job(job_id)
-        condition = str(job.get("if", ""))
-        assert "draft" not in condition, (
-            f"{job_id} is a quality-gate leaf deliberately left ungated by "
-            "OMN-16215 -- see the module docstring's scoping decision"
-        )
+        rest = without_draft(str(job["if"]))
+        assert "draft" not in rest, f"{job_id}: {rest!r}"
 
-    def test_detect_changes_is_not_draft_gated(self) -> None:
-        condition = str(_ci_job("detect-changes")["if"])
-        assert "draft" not in condition
+    def test_detect_changes_has_no_admission_arm(self) -> None:
+        assert "draft" not in without_draft(str(_ci_job("detect-changes")["if"]))
 
-    def test_quality_gate_aggregator_itself_is_not_draft_gated(self) -> None:
-        """quality-gate's own `if: always()` must stay unconditional -- its
-        leaves already run regardless of draft state (see the module
-        docstring), so gating the aggregator without gating the leaves would
-        misrepresent what actually ran."""
-        condition = str(_ci_job("quality-gate")["if"])
-        assert condition.strip() == "always()"
+    def test_quality_gate_aggregator_still_always_runs(self) -> None:
+        """The aggregator stays ``always()`` on every ready pull request."""
+        assert without_draft(str(_ci_job("quality-gate")["if"])) == "always()"

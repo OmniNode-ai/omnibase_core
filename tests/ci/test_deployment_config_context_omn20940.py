@@ -26,6 +26,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import without_draft
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -59,7 +61,8 @@ def test_caller_calls_the_reusable_hygiene_workflow_at_a_dev_merge_tag() -> None
 def test_caller_job_runs_on_every_pull_request_to_dev() -> None:
     job = _load(CALLER)["jobs"][CALLER_JOB_ID]
     assert (
-        job["if"] == "github.event_name == 'pull_request' && github.base_ref == 'dev'"
+        without_draft(job["if"])
+        == "github.event_name == 'pull_request' && github.base_ref == 'dev'"
     )
 
 

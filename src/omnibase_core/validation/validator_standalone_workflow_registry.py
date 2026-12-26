@@ -76,8 +76,11 @@ def _job_context_names(  # ONEX_EXCLUDE: dict_str_any — raw workflow YAML docu
     for job_id, job in jobs.items():
         if job_id == "occ-preflight" or not isinstance(job, dict):
             continue
-        name = job.get("name")
-        names.add(str(name) if name else str(job_id))
+        # OMN-28303: a draft-named job reports its ready name on a ready PR.
+        name = str(job.get("name") or job_id)
+        if name.startswith("${{ github.event.pull_request.draft && "):
+            name = name.rsplit("'", 2)[1]
+        names.add(name)
     return names
 
 

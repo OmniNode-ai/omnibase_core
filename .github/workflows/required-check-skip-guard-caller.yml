@@ -29,7 +29,7 @@ name: Required-Check Skip-Vector Guard
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   merge_group:
     types: [checks_requested]
 
@@ -45,4 +45,5 @@ permissions:
 jobs:
   required-check-skip-guard:
     # pinned to omniclaude dev commit carrying the current reusable guard.
-    uses: OmniNode-ai/omniclaude/.github/workflows/required-check-skip-guard-reusable.yml@dev-20261024035124-f54d2240fb99
+    if: ${{ !github.event.pull_request.draft }}
+    uses: OmniNode-ai/omniclaude/.github/workflows/required-check-skip-guard-reusable.yml@dev-20261224130423-85ea76c8fe4b

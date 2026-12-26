@@ -11,7 +11,7 @@ on:
     # on a draft->ready flip. `ready_for_review` ensures undrafting a dev PR
     # fires a full CI evaluation against the current head without requiring a
     # new push -- see test-parallel's/tests-integration's `if:` below.
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   merge_group:
     branches: [main, dev]
   workflow_dispatch:
@@ -165,6 +165,7 @@ jobs:
   # name is the "<caller display name> / <inner job name>" shape the jobs API
   # reports for a `uses:` job; renaming either half breaks the registration.
   route:
+    if: ${{ !github.event.pull_request.draft }}
     name: Runner Route (OMN-18031)
     uses: OmniNode-ai/omnimarket/.github/workflows/route-runner-reusable.yml@dev-20261016123308-0a385ce46cdf
     with:
@@ -177,6 +178,7 @@ jobs:
   # Keep the existing required kb-doc-gate / kb-doc-gate context and run on
   # every CI event, including merge_group, without a path or outcome filter.
   kb-doc-gate:
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/kb-doc-gate-reusable.yml
     permissions:
       contents: read
@@ -197,7 +199,8 @@ jobs:
   # the tagged commit. The pre-commit hook owns a distinct canonical dev-merge
   # tag under the single-home invariant (OMN-21495).
   public-repo-hygiene:
-    if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+    if: >-
+      ${{ !github.event.pull_request.draft && github.event_name == 'pull_request' && github.base_ref == 'dev' }}
     uses: OmniNode-ai/omniclaude/.github/workflows/public-repo-hygiene-reusable.yml@dev-20261024022817-78c9915726cc
     with:
       mode: report
@@ -244,6 +247,7 @@ jobs:
     # rather than redding this gate. No `zone-filter` and no `if:` -- this job
     # is asserted in GATE_JOBS and STRICT_SUCCESS_JOBS, so a skip is a
     # failure-to-run, and a packaging change can arrive on any diff shape.
+    if: ${{ !github.event.pull_request.draft }}
     needs: [route]
     name: Wheel Content Parity (OMN-18865)
     # OMN-19998: a public repository runs CI on GitHub-hosted runners only
@@ -273,8 +277,8 @@ jobs:
     # rather than a red gate. `zone-filter` is deliberately NOT added — this is
     # a spec-required validator and must stay ungated on docs-only diffs.
     needs: [route]
-    name: Code Quality
-    if: always()
+    name: ${{ github.event.pull_request.draft && 'Code Quality (draft, not run)' || 'Code Quality' }}
+    if: ${{ !github.event.pull_request.draft && always() }}
     # OMN-19998: a public repository runs CI on GitHub-hosted runners only
     # (RULING 2026-10-16T07:07:09Z); the route job's decision is no longer read.
     runs-on: ubuntu-latest
@@ -323,7 +327,7 @@ jobs:
   # Must complete before test-parallel starts (fail-fast optimization)
   # Pyright complements mypy (in lint job) - catches different type error categories
   pyright:
-    name: Pyright Type Checking
+    name: ${{ github.event.pull_request.draft && 'Pyright Type Checking (draft, not run)' || 'Pyright Type Checking' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -331,7 +335,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -399,7 +404,7 @@ jobs:
   # Must complete before test-parallel starts (fail-fast optimization)
   # Quick check (~5 min) ensures __all__ exports are valid before expensive test splits
   exports-validation:
-    name: Exports Validation
+    name: ${{ github.event.pull_request.draft && 'Exports Validation (draft, not run)' || 'Exports Validation' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -407,7 +412,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -431,7 +437,8 @@ jobs:
   # Separate job for validation scripts mypy (not blocking test-parallel)
   # Rationale: These scripts are CI tooling, not core library code
   mypy-validation-scripts:
-    name: Mypy Validation Scripts
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Mypy Validation Scripts (draft, not run)' || 'Mypy Validation Scripts' }}
     runs-on: ubuntu-latest
     # OMN-15980: timeout-minutes raised (was 5-10m depending on job) to a
     # uniform 20m floor. Byte-cited evidence this whole class of standalone
@@ -599,7 +606,8 @@ jobs:
   # Enforces that omnibase_core has no direct transport/I/O library imports
   # Complements the Python-based check in mypy-validation-scripts with a simple grep scan
   core-infra-boundary:
-    name: Core-Infra Boundary
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Core-Infra Boundary (draft, not run)' || 'Core-Infra Boundary' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -642,7 +650,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -878,7 +887,7 @@ jobs:
   # deterministic skill in omniclaude routes through `onex run-node` / `onex
   # node` (or a Kafka publish) and surfaces `SkillRoutingError`. Blocking gate.
   check-deterministic-skills:
-    name: Deterministic Skill Routing
+    name: ${{ github.event.pull_request.draft && 'Deterministic Skill Routing (draft, not run)' || 'Deterministic Skill Routing' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -886,7 +895,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -934,7 +944,7 @@ jobs:
   # Quick documentation check (not blocking test-parallel)
   # Rationale: Doc link validation is independent of code correctness
   docs-validation:
-    name: Documentation Validation
+    name: ${{ github.event.pull_request.draft && 'Documentation Validation (draft, not run)' || 'Documentation Validation' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -942,7 +952,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -987,7 +998,7 @@ jobs:
   # Node Purity Validation (OMN-203)
   # Ensures declarative nodes (COMPUTE, REDUCER) maintain purity guarantees
   node-purity-check:
-    name: Node Purity Check
+    name: ${{ github.event.pull_request.draft && 'Node Purity Check (draft, not run)' || 'Node Purity Check' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -995,7 +1006,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -1035,6 +1047,7 @@ jobs:
   # pull request without an entry in scripts/ci/ci_summary_gate.py. The reusable is GitHub-hosted
   # (this repository is public, OMN-19998 runner rule); the other repositories call the same file.
   hook-push-rehearsal:
+    if: ${{ !github.event.pull_request.draft }}
     permissions:
       contents: read
     uses: ./.github/workflows/hook-push-rehearsal.yml
@@ -1049,7 +1062,8 @@ jobs:
   # - Single responsibility per enum
   # - Use StrValueHelper for string serialization
   enum-governance:
-    name: Enum Governance Check
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Enum Governance Check (draft, not run)' || 'Enum Governance Check' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1092,7 +1106,7 @@ jobs:
   # Phase 1 validation job - runs in parallel with all other Phase 1 jobs
   # Contract-config compliance validator (OMN-10688)
   contract-config-compliance:
-    name: Contract-Config Compliance (OMN-10688)
+    name: ${{ github.event.pull_request.draft && 'Contract-Config Compliance (OMN-10688) (draft, not run)' || 'Contract-Config Compliance (OMN-10688)' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -1100,7 +1114,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1144,7 +1159,7 @@ jobs:
   # Phase 1 validation job - runs in parallel with all other Phase 1 jobs
   # Breaking-schema-change validator (OMN-12621)
   breaking-schema-change:
-    name: Breaking-Schema-Change (OMN-12621)
+    name: ${{ github.event.pull_request.draft && 'Breaking-Schema-Change (OMN-12621) (draft, not run)' || 'Breaking-Schema-Change (OMN-12621)' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -1152,7 +1167,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
 
@@ -1191,7 +1207,7 @@ jobs:
   # Localhost/env fallback prevention (OMN-10658 / OMN-7227)
   # Rejects os.getenv/os.environ.get with localhost fallback defaults in src/ and scripts/.
   no-env-fallbacks:
-    name: Reject localhost/env fallbacks (OMN-7227)
+    name: ${{ github.event.pull_request.draft && 'Reject localhost/env fallbacks (OMN-7227) (draft, not run)' || 'Reject localhost/env fallbacks (OMN-7227)' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -1199,7 +1215,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -1252,7 +1269,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 6
 
@@ -1372,7 +1390,7 @@ jobs:
   # Phase 1 validation job - ensures no internal OmniNode packages leak into
   # [project.dependencies] (they belong in [project.optional-dependencies]).
   sdk-boundary-check:
-    name: SDK Boundary Guard
+    name: ${{ github.event.pull_request.draft && 'SDK Boundary Guard (draft, not run)' || 'SDK Boundary Guard' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -1380,7 +1398,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1416,7 +1435,8 @@ jobs:
   # Runs `onex compliance check` to validate contracts, handlers, and schemas.
   # Conditional: only runs if the `onex compliance` command is available.
   compliance:
-    name: Contract Compliance
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Contract Compliance (draft, not run)' || 'Contract Compliance' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -1447,7 +1467,7 @@ jobs:
   # Fails on: orphan producers/consumers, pub/sub byte-mismatch,
   # widget topics without producers, hand-authored topic literals.
   demo-path-topic-coherence:
-    name: Demo-Path Topic Coherence (OMN-12777)
+    name: ${{ github.event.pull_request.draft && 'Demo-Path Topic Coherence (OMN-12777) (draft, not run)' || 'Demo-Path Topic Coherence (OMN-12777)' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -1455,7 +1475,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
 
@@ -1502,7 +1523,7 @@ jobs:
   # Phase 1 validation job - runs in parallel with all other Phase 1 jobs
   # Dispatch-surface real-dispatch-test gate (OMN-12960)
   dispatch-surface-test-required:
-    name: Dispatch-Surface Test Required (OMN-12960)
+    name: ${{ github.event.pull_request.draft && 'Dispatch-Surface Test Required (OMN-12960) (draft, not run)' || 'Dispatch-Surface Test Required (OMN-12960)' }}
     needs: [zone-filter]
     # OMN-16625: docs-only diffs skip this leaf (NOT one of the 10
     # SPEC_REQUIRED_VALIDATOR_JOBS in scripts/ci/ci_summary_gate.py, so this
@@ -1510,7 +1531,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
 
@@ -1568,7 +1590,8 @@ jobs:
   # so a failure turns the single required rollup red. Mirrors the
   # omni-standards-compliance `validate_class_naming.py` invocation.
   naming-conventions:
-    name: Naming Conventions
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Naming Conventions (draft, not run)' || 'Naming Conventions' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -1592,7 +1615,8 @@ jobs:
   # real pydantic-patterns validator job in CI. This job runs the actual
   # validator and feeds quality-gate so it gates the required rollup.
   pydantic-patterns:
-    name: Pydantic Patterns
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Pydantic Patterns (draft, not run)' || 'Pydantic Patterns' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -1631,7 +1655,8 @@ jobs:
   # checker, its rules, the rule loader or models, the lockfile, pyproject or
   # this workflow all scan the full tracked tree.
   aislop-patterns:
-    name: AI Slop Patterns
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'AI Slop Patterns (draft, not run)' || 'AI Slop Patterns' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1708,7 +1733,8 @@ jobs:
   # OMN rule, SKILL.md `ticket:` frontmatter). Full-tree scan (not changed-files)
   # avoids the merge_group / no-diff exit-0 hole on the required path.
   doc-content-scan:
-    name: Doc-Content Scan
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Doc-Content Scan (draft, not run)' || 'Doc-Content Scan' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1761,7 +1787,8 @@ jobs:
   # required CI Summary rollup red. Full-tree scan (not changed-files) avoids the
   # merge_group / no-diff exit-0 hole on the required path.
   spdx-headers:
-    name: SPDX Headers
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'SPDX Headers (draft, not run)' || 'SPDX Headers' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1811,7 +1838,8 @@ jobs:
   # tracked with an owner/disposition; new or stale inventory entries fail
   # closed, while the default validator mode remains strict for raw access.
   typed-bootstrap-environment-boundary:
-    name: Typed Bootstrap Environment Boundary (OMN-17744)
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Typed Bootstrap Environment Boundary (OMN-17744) (draft, not run)' || 'Typed Bootstrap Environment Boundary (OMN-17744)' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -1882,6 +1910,7 @@ jobs:
   # coverage — the opposite of what the list means. Its own header carries the
   # measurement.
   precommit-suite:
+    if: ${{ !github.event.pull_request.draft }}
     name: Pre-commit Suite (OMN-18899)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1954,6 +1983,7 @@ jobs:
   # full-tree check and says why it skipped the comparison. A base that is
   # named but cannot be fetched fails the job.
   hardcoded-model-config-ratchet:
+    if: ${{ !github.event.pull_request.draft }}
     name: Hardcoded Model Config Ratchet (OMN-19252)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -2027,6 +2057,7 @@ jobs:
   # Unconditional (no `if:`, no `needs:`) — always runs to a terminal
   # success/failure, listed in SPEC_REQUIRED_VALIDATOR_JOBS.
   duplicate-registry-ids:
+    if: ${{ !github.event.pull_request.draft }}
     name: Duplicate Registry Ids
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2073,6 +2104,7 @@ jobs:
   # Unconditional (no `if:`, no `needs:`) — always runs to a terminal
   # success/failure, listed in SPEC_REQUIRED_VALIDATOR_JOBS.
   hardcoded-topic-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Hardcoded Topic Validator
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2122,6 +2154,7 @@ jobs:
   # no `needs:`), has no baseline, no allowlist and no suppression, and is
   # listed in SPEC_REQUIRED_VALIDATOR_JOBS.
   shape-gate-independence:
+    if: ${{ !github.event.pull_request.draft }}
     name: Shape-Gate Independence (OMN-20298)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -2165,6 +2198,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   backend-secret-discipline-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Backend Secret Discipline
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2229,6 +2263,7 @@ jobs:
   # waiver. Registered in SPEC_REQUIRED_VALIDATOR_JOBS
   # (scripts/ci/ci_summary_gate.py) so a red run turns "CI Summary" red.
   runtime-identity-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Runtime Identity Validator
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -2287,6 +2322,7 @@ jobs:
   # SPEC_REQUIRED_VALIDATOR_JOBS. Its positive-control step plants a bad
   # sample on every run and fails unless the ratchet refuses it.
   canonical-file-shape:
+    if: ${{ !github.event.pull_request.draft }}
     name: Canonical File Shape (OMN-20304)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -2398,6 +2434,7 @@ jobs:
   # requirement (banned-compose-env-vars) applies to omnibase_infra/omninode_infra,
   # not this repo.
   banned-compose-vars-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Compose Drift
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2456,6 +2493,7 @@ jobs:
   # tree scan was decorative-only. Migrating it here is its first
   # required-gating, non-bypassable enforcement.
   bypass-token-blocklist-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Bypass-Token Blocklist
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2503,6 +2541,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   command-category-event-model-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: command-category Event Model Validator
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2542,6 +2581,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   dispatched-contract-operation-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: dispatched contract handlers[0].operation Validator
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2579,6 +2619,7 @@ jobs:
   # Migrated from validator-generated-node-model-class-exists.yml (OMN-14877,
   # OMN-14430 fast-follow).
   generated-node-model-class-exists-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: generated-node model-class-existence Validator
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2617,6 +2658,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   gitignore-baseline-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Gitignore Baseline Validator
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2656,6 +2698,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   no-direct-kafka-producer-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No Direct Kafka Producer Validator
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2694,6 +2737,7 @@ jobs:
   # unchanged; the gating enforcement is the validator unit-test suite, which
   # runs unconditionally under the required CI Summary rollup.
   no-except-swallow-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No Except Swallow
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2730,6 +2774,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   no-hardcoded-ip-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No Hardcoded IP Validator
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2767,6 +2812,7 @@ jobs:
   # fast-follow). Self-scan is REPORT-ONLY (baseline cleanup pending) — ported
   # unchanged; the gating enforcement is the validator unit-test suite.
   no-import-none-fallback-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No Import None Fallback
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2806,6 +2852,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   no-io-outside-effects-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No IO Outside Effects Validator
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2857,6 +2904,7 @@ jobs:
   # fast-follow). Self-scan is REPORT-ONLY (baseline cleanup pending) — ported
   # unchanged; the gating enforcement is the validator unit-test suite.
   no-none-guard-publish-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No None Guard Publish
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -2896,6 +2944,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   no-raw-sqlite3-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: No Raw Sqlite3 Validator
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2944,6 +2993,7 @@ jobs:
   # Unconditional job under the required "CI Summary" rollup; the same pure
   # handlers back the check-ci-inheritance pre-commit hook.
   ci-inheritance-check:
+    if: ${{ !github.event.pull_request.draft }}
     name: CI Inherits From Core (OMN-17427)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -3025,6 +3075,7 @@ jobs:
   # rollup — closes the --no-verify pre-commit bypass and retires the standalone
   # workflow's duplicate run_id + embedded occ-preflight caller.
   operation-match-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: operation_match Operation Field Validator
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -3060,6 +3111,7 @@ jobs:
   # Needs a sibling clone (omnibase_spi) to resolve pin ancestry;
   # it is checked out under $OMNI_HOME (= github.workspace).
   pin-hygiene-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Pin Hygiene Validator
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -3111,6 +3163,7 @@ jobs:
   # Migrated from validator-release-identity.yml (OMN-14877, OMN-14430
   # fast-follow). Needs full history + tags to resolve the latest published tag.
   release-identity-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Release Identity Validator
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
@@ -3156,12 +3209,14 @@ jobs:
   # first-party pins through the same reusable workflow every registry
   # repository calls, at this run's sha. A failure here turns CI Summary red.
   dependency-pins:
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/dependency-pins.yml
     permissions:
       contents: read
 
   # OMN-19037: protect base required contexts against deleted workflows, jobs, and manifest rows.
   required-context-producer-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: Required Context Producer Validator
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -3202,6 +3257,7 @@ jobs:
   # Scans only the files the PR/merge changed (mirrors the pre-commit hook's
   # STAGED-only semantics); needs full history to diff against the base.
   todo-marker-validator:
+    if: ${{ !github.event.pull_request.draft }}
     name: TODO Marker Validator  # onex-allow-todo-marker OMN-14877 reason="job display name IS the validator's subject, not agent-left work"
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -3287,7 +3343,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 7
 
@@ -3329,8 +3386,8 @@ jobs:
   # is by full commit sha: the reusable checks its validator and census baseline
   # out at `github.job_workflow_sha`, so one pin fixes all three together.
   advisory-job-gate:
-    if: github.event_name == 'pull_request'
-    uses: OmniNode-ai/omniclaude/.github/workflows/advisory-job-gate-reusable.yml@dev-20261023162355-3e657bae8f91
+    if: ${{ !github.event.pull_request.draft && github.event_name == 'pull_request' }}
+    uses: OmniNode-ai/omniclaude/.github/workflows/advisory-job-gate-reusable.yml@dev-20261225000654-35be7d717bc4
     secrets: inherit
     permissions:
       contents: read
@@ -3343,6 +3400,7 @@ jobs:
   # models outright, blocks MODIFIED baselined models, and --check-stale forces the
   # frozen baseline count down (it may never grow).
   pydantic-extra-forbid-baseline-oneway:
+    if: ${{ !github.event.pull_request.draft }}
     name: Pydantic extra="forbid" Baseline One-way (OMN-19677)
     uses: OmniNode-ai/omniclaude/.github/workflows/anti-growth-baseline-reusable.yml@dev-20261024022817-78c9915726cc
     with:
@@ -3358,7 +3416,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -3414,7 +3473,8 @@ jobs:
     # needs.zone-filter.outputs.docs_only before accepting a `skipped`
     # conclusion here as passing -- mirrors tests-gate's existing
     # per-upstream skip policy for test-parallel/tests-integration (OMN-15315).
-    if: always() && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.zone-filter.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # OMN-15980: budget raised 5-10m -> 20m (starved on the self-hosted
     # omnibase-ci fleet under push-event load, not slow/broken — full
@@ -3478,7 +3538,8 @@ jobs:
     # to the retired standalone workflow's job name is what lets ci.yml
     # satisfy the SAME required context without any branch-protection edit
     # (see .github/required-checks.yaml's "no-unguarded-git-subprocess" row).
-    name: no-unguarded-git-subprocess
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'no-unguarded-git-subprocess (draft, not run)' || 'no-unguarded-git-subprocess' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -3548,6 +3609,7 @@ jobs:
   # out at github.job_workflow_sha, the commit this tag names. The local hook
   # owns a distinct tag under the single-home invariant (OMN-21495).
   secrets-baseline-wiring:
+    if: ${{ !github.event.pull_request.draft }}
     name: secrets-baseline-wiring
     uses: OmniNode-ai/omniclaude/.github/workflows/secrets-baseline-wiring-reusable.yml@dev-20261024022817-78c9915726cc
 
@@ -3575,7 +3637,7 @@ jobs:
   # hold every pull request PENDING. A failure still fails CI Summary through
   # the default-deny sweep.
   handshake-policy-gate:
-    if: github.event_name == 'merge_group'
+    if: ${{ !github.event.pull_request.draft && github.event_name == 'merge_group' }}
     uses: ./.github/workflows/handshake-policy-gate.yml
     permissions:
       contents: read
@@ -3590,6 +3652,7 @@ jobs:
   # inside the run, so this job always reports and CI Summary can anchor it. The
   # `propagate` job (release and manual dispatch) is automation and stays there.
   propagate-dry-run:
+    if: ${{ !github.event.pull_request.draft }}
     name: Propagate Config Dry-run (OMN-20074)
     runs-on: ubuntu-latest
     steps:
@@ -3670,7 +3733,7 @@ jobs:
         run: bash scripts/propagate-config.sh
 
   quality-gate:
-    name: Quality Gate
+    name: ${{ github.event.pull_request.draft && 'Quality Gate (draft, not run)' || 'Quality Gate' }}
     runs-on: ubuntu-latest
     # OMN-13574 (Model B): naming-conventions / pydantic-patterns /
     # aislop-patterns ARE spec-required validators (validator-requirements.yaml)
@@ -3683,7 +3746,7 @@ jobs:
     # below re-derives docs_only itself before ever admitting a `skipped` leaf
     # as passing, mirroring tests-gate's per-upstream skip policy (OMN-15315).
     needs: [lint, pyright, exports-validation, mypy-validation-scripts, core-infra-boundary, lint-imports, check-deterministic-skills, docs-validation, node-purity-check, enum-governance, detect-secrets, secrets-baseline-wiring, sdk-boundary-check, contract-config-compliance, breaking-schema-change, no-env-fallbacks, demo-path-topic-coherence, dispatch-surface-test-required, naming-conventions, pydantic-patterns, aislop-patterns, doc-content-scan, typed-bootstrap-environment-boundary, no-noncanonical-lifecycle-classes, pydantic-extra-forbid, pull-request-workflow-ratchet, spdx-headers, zone-filter]
-    if: always()
+    if: ${{ !github.event.pull_request.draft && always() }}
 
     steps:
       - name: Evaluate quality checks
@@ -3877,6 +3940,7 @@ jobs:
   # the producing run. Any lookup failure reports reuse=false and the suites
   # run as before; schedule and workflow_dispatch never reuse.
   full-suite-reuse:
+    if: ${{ !github.event.pull_request.draft }}
     name: Full Suite Reuse (OMN-19998)
     permissions:
       actions: read
@@ -3889,7 +3953,8 @@ jobs:
   # one does not turn CI Summary red; requiring it is the operator's choice. A consumer that cannot be read fails.
   consumer-check:
     name: Consumer Check
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      ${{ !github.event.pull_request.draft && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     uses: ./.github/workflows/consumer-check-reusable.yml
@@ -3910,8 +3975,8 @@ jobs:
   # detachment changes nothing about when the Phase 2 test matrix runs --
   # only how early docs_only becomes available to Phase 1.
   zone-filter:
-    name: Zone Filter (docs-only check)
-    if: always()
+    name: ${{ github.event.pull_request.draft && 'Zone Filter (docs-only check) (draft, not run)' || 'Zone Filter (docs-only check)' }}
+    if: ${{ !github.event.pull_request.draft && always() }}
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.zone.outputs.docs_only }}
@@ -4009,6 +4074,7 @@ jobs:
   # reports success after a notice and skips checkout, build and probing.
   # ---------------------------------------------------------------------------
   consumer-install-check:
+    if: ${{ !github.event.pull_request.draft }}
     needs: [zone-filter]
     uses: ./.github/workflows/consumer-install-check.yml
     with:
@@ -4027,7 +4093,8 @@ jobs:
     name: Detect Changes
     needs: [quality-gate, zone-filter]
     runs-on: ubuntu-latest
-    if: always() && needs.quality-gate.result == 'success' && needs.zone-filter.outputs.docs_only != 'true'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.quality-gate.result == 'success' && needs.zone-filter.outputs.docs_only != 'true' }}
     outputs:
       is_full_suite: ${{ steps.detect.outputs.is_full_suite }}
       full_suite_reason: ${{ steps.detect.outputs.full_suite_reason }}
@@ -4184,10 +4251,7 @@ jobs:
     # pilot for this job (verified against the live workflow file before
     # building), so this is a pure draft-state gate, not a dual-accept one.
     if: >-
-      always() && needs.quality-gate.result == 'success' &&
-      needs.zone-filter.outputs.docs_only != 'true' &&
-      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/'))
-      && needs.full-suite-reuse.outputs.reuse != 'true'
+      ${{ !github.event.pull_request.draft && always() && needs.quality-gate.result == 'success' && needs.zone-filter.outputs.docs_only != 'true' && (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/')) && needs.full-suite-reuse.outputs.reuse != 'true' }}
     # Self-hosted runners can slow sharply under memory pressure when the
     # duration cache is cold; keep the full-suite split timeout above the
     # observed 20-minute saturation boundary.
@@ -4578,10 +4642,7 @@ jobs:
     # with a complete baseline). During rollout ENABLE_SMART_TESTS is off, so this
     # is every non-docs dev PR.
     if: >-
-      always()
-      && needs.detect-changes.result == 'success'
-      && (vars.ENABLE_SMART_TESTS != 'true' || needs.detect-changes.outputs.is_full_suite == 'true')
-      && needs.full-suite-reuse.outputs.reuse != 'true'
+      ${{ !github.event.pull_request.draft && always() && needs.detect-changes.result == 'success' && (vars.ENABLE_SMART_TESTS != 'true' || needs.detect-changes.outputs.is_full_suite == 'true') && needs.full-suite-reuse.outputs.reuse != 'true' }}
     continue-on-error: true
     steps:
       - name: Checkout code
@@ -4690,10 +4751,7 @@ jobs:
     # full scoping rationale). Same main-boundary carve-out, same no-label-arm
     # decision.
     if: >-
-      always() && needs.quality-gate.result == 'success' &&
-      needs.zone-filter.outputs.docs_only != 'true' &&
-      (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/'))
-      && needs.full-suite-reuse.outputs.reuse != 'true'
+      ${{ !github.event.pull_request.draft && always() && needs.quality-gate.result == 'success' && needs.zone-filter.outputs.docs_only != 'true' && (github.event_name != 'pull_request' || github.base_ref != 'dev' || !github.event.pull_request.draft || startsWith(github.head_ref, 'integration/')) && needs.full-suite-reuse.outputs.reuse != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -4768,7 +4826,7 @@ jobs:
   # GitHub Actions auto-aggregates matrix shard results into a single job result,
   # so this gate works for any matrix size (1, 4, 5, or 40 shards). No hardcoded count needed.
   tests-gate:
-    name: Tests Gate
+    name: ${{ github.event.pull_request.draft && 'Tests Gate (draft, not run)' || 'Tests Gate' }}
     runs-on: ubuntu-latest
     # zone-filter is in `needs:` so this gate can re-evaluate the SAME
     # precondition the test jobs are gated on (OMN-15315). It is read for its
@@ -4783,7 +4841,7 @@ jobs:
     # success` precondition. Without this, that skip would be indistinguishable
     # from a legitimate docs-only skip and this gate would wrongly pass.
     needs: [test-parallel, tests-integration, zone-filter, quality-gate, full-suite-reuse, consumer-install-check]
-    if: always()
+    if: ${{ !github.event.pull_request.draft && always() }}
 
     steps:
       - name: Evaluate test results
@@ -4892,7 +4950,8 @@ jobs:
   full-suite-pass-marker:
     name: Full Suite Pass Marker (OMN-19998)
     needs: [full-suite-reuse, detect-changes, test-parallel, tests-integration, tests-gate]
-    if: always() && needs.tests-gate.result == 'success'
+    if: >-
+      ${{ !github.event.pull_request.draft && always() && needs.tests-gate.result == 'success' }}
     permissions:
       actions: read
       contents: read
@@ -4943,7 +5002,7 @@ jobs:
   skip-count-ratchet:
     name: "Skip Count Ratchet (OMN-18776)"
     needs: [test-parallel, tests-integration, tests-gate]
-    if: always()
+    if: ${{ !github.event.pull_request.draft && always() }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -5081,7 +5140,8 @@ jobs:
   # Cross-repo boundary validation (OMN-6576, OMN-10978)
   # Blocking mode: boundary parity is an architectural CI gate.
   boundary-validation:
-    name: Cross-repo boundary validation
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Cross-repo boundary validation (draft, not run)' || 'Cross-repo boundary validation' }}
     runs-on: ubuntu-latest
     steps:
       - uses: OmniNode-ai/omnibase_core/.github/actions/validate-boundaries@dev-20261018063522-d6ebe6afe7b5 # Dev-merge tag (OMN-21495).
@@ -5125,6 +5185,12 @@ jobs:
     # job's timeout-minutes comment and scripts/ci/detect_test_paths.py history).
     timeout-minutes: 140
     steps:
+      - name: Refuse a draft
+        id: draft-refusal
+        if: github.event.pull_request.draft
+        run: |
+          echo "::error::This pull request is a draft. Mark it ready for review to run the tests."
+          exit 1
       - name: Checkout (gate script)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install uv (generic verdict validator, OMN-17864)

@@ -571,7 +571,7 @@ class TestCiSummaryGate:
         assert not missing_keys, (
             f"validator_jobs references undefined ci.yml jobs: {missing_keys}"
         )
-        covering_names = {ci_jobs[k]["name"] for k in covering_keys}
+        covering_names = {_ready_name(ci_jobs[k]["name"]) for k in covering_keys}
         assert set(SPEC_REQUIRED_VALIDATOR_JOBS) == covering_names, (
             "SPEC_REQUIRED_VALIDATOR_JOBS is out of sync with the rollup-coverage "
             f"spec: missing={sorted(covering_names - set(SPEC_REQUIRED_VALIDATOR_JOBS))}, "
@@ -998,6 +998,15 @@ EXPLICIT_EXEMPT_JOBS: dict[tuple[str, str], str] = {
 }
 
 
+def _ready_name(name: str) -> str:
+    """The check name a job reports on a pull request that is not a draft."""
+    return re.sub(
+        r"^\$\{\{ github\.event\.pull_request\.draft && '[^']*' \|\| '([^']*)' \}\}$",
+        r"\1",
+        name,
+    )
+
+
 def _on_block(doc: dict) -> dict:
     """Return the ``on:`` trigger block.
 
@@ -1147,7 +1156,7 @@ class TestEnforceEverythingCompleteness:
             on = _on_block(doc)
             if _pr_targets_main_or_dev(on):
                 for job_key, job in (doc.get("jobs", {}) or {}).items():
-                    name = job.get("name", job_key)
+                    name = _ready_name(job.get("name", job_key))
                     assert name in required_snapshot, (
                         f"{path.name}::{job_key} ('{name}') fires on pull_request "
                         "but is not directly required -- either restore its "
