@@ -779,3 +779,12 @@ def test_release_changelog_retains_version_0_47_100_in_root_readme() -> None:
         in readme
     )
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_101_in_root_readme() -> None:
+    """Keep the 0.47.101 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.101 (2026-12-26)" in readme
+    assert "### Included Since v0.47.100" in readme
+    assert "- feat: refuse python -m targets that run nothing (#2487)" in readme
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
