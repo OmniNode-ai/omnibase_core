@@ -62,124 +62,114 @@ from pathlib import Path
 # The poller's own job — excluded to avoid self-deadlock.
 SELF_JOB_NAME = "CI Summary"
 
+# Tables the gate reads as data (the baselined gate file only shrinks).
+_TABLES = json.loads(
+    Path(__file__).with_name("ci_summary_gate_tables.json").read_text(encoding="utf-8")
+)
+
 # Aggregate gate jobs that must all be present + completed + good for success.
 # These retain the repo-owned gates from the old needs-based ``ci-summary``
 # (``needs: [quality-gate, tests-gate, boundary-validation]``);
 # ``quality-gate`` and ``tests-gate`` are ``if: always()`` fail-closed aggregators
 # over their leaf jobs. Names are the ``name:`` fields from ci.yml (NOT the job
 # keys) because the GitHub jobs API reports the display name.
-GATE_JOBS: tuple[str, ...] = (
-    "Quality Gate",  # quality-gate: aggregates all Phase-1 quality leaves
-    "Tests Gate",  # tests-gate: aggregates test-parallel + tests-integration
-    "Cross-repo boundary validation",  # boundary-validation job
-    # OMN-18031: the per-run runner routing decision (ci.yml `route`, a `uses:`
-    # job, so the jobs API reports it as "<caller display name> / <inner job
-    # name>"). THIS LINE IS HALF THE MECHANISM: the default-deny sweep below
-    # already fails when a present job FAILS, but an unregistered job that is `skipped`
-    # or ABSENT yields SUCCESS. Without this entry, deleting `route` from
-    # ci.yml would silently retire per-run routing on a fully green run — and
-    # because routing is deliberately INERT while this repo's trusted seam
-    # reads '["ubuntu-latest"]', nothing about job PLACEMENT would change to
-    # reveal it. That is the exact silent-retirement shape this tuple exists
-    # for, and it is worse here than elsewhere: the only observable difference
-    # between "routing works and chose hosted" and "routing is gone" is a
-    # decision artifact nobody is required to read. The job is unconditional in
-    # ci.yml (no `needs:`, no `if:`), so a skip is anomalous and never a
-    # legitimate opt-out — hence the paired STRICT_SUCCESS_JOBS entry below.
-    # Renaming either half of the name string breaks this registration.
-    "Runner Route (OMN-18031) / route",
-    # OMN-18790: the skip-count baseline ratchet (epic OMN-18775, ported from
-    # omnibase_infra's OMN-18776). THIS LINE IS HALF THE MECHANISM, on the
-    # identical reasoning as routing above: the default-deny sweep below
-    # already fails CI Summary when a present job FAILS, but an unregistered job
-    # that is `skipped` or ABSENT yields SUCCESS. The failure mode it closes is
-    # itself silent and measured -- this repo's integration matrix skipped the
-    # same 17 tests and its unit matrix the same 60, byte-identical id sets
-    # across five consecutive runs on 2026-09-18 -- so a gate that could be
-    # silently deleted would reproduce the exact shape it exists to refuse. The
-    # job is unconditional in ci.yml (`if: always()`), so a skip is anomalous
-    # and never a legitimate opt-out -- hence the paired STRICT_SUCCESS_JOBS
-    # entry below. It is deliberately NOT a raw branch-protection context:
-    # adding one would block every in-flight PR whose run predates the job, and
-    # this registration is enforcement-equivalent. Renaming the string breaks
-    # the registration. Pinned by tests/ci/test_skip_count_ratchet_omn18790.py.
-    "Skip Count Ratchet (OMN-18776)",  # skip-count-ratchet
-    'Pydantic extra="forbid" Baseline One-way (OMN-19677) / anti-growth-baseline',
-    # OMN-18865: the pre-merge wheel content-parity gate (ci.yml
-    # `wheel-content-parity`). It is an ORDINARY job running a pinned
-    # composite action, NOT a `uses:` job, so the jobs API reports its own
-    # display name as a SINGLE segment -- unlike the `route` entry above,
-    # which is a reusable and therefore reads as "<caller> / <inner job>".
-    #
-    # THE STRING MUST BE THE CHECK-RUN NAME, and this repository's own suite
-    # cannot tell you when it is not. The tests here compare this tuple
-    # against ci.yml and against the committed snapshot; neither knows what
-    # GitHub will actually name the run. A stale " / wheel-content-parity"
-    # suffix survived here from an earlier reusable-workflow design of this
-    # same gate and passed all 64 tests. It was caught only by reading the
-    # live check-run name off an open pull request, which is the one thing
-    # that can catch it, and had it merged the poller would have waited for a
-    # context nothing mints and wedged `dev` at the deadline. Verify against a
-    # live run before changing this string.
-    #
-    # Registered on the identical reasoning as the `route` entry above: the
-    # default-deny sweep already fails when a present job FAILS, but an
-    # unregistered job that is `skipped` or ABSENT yields SUCCESS -- so
-    # without this entry, deleting it from ci.yml would silently retire the
-    # proof on a fully green run.
-    "Wheel Content Parity (OMN-18865)",
-    # OMN-20074: the verification gates folded into ci.yml out of standalone
-    # workflows that were reachable only through their embedded occ-preflight.
-    # Registered on the identical reasoning as the entries above: the
-    # default-deny sweep fails when one FAILS, but an unregistered job that is
-    # `skipped` or ABSENT yields SUCCESS, so without this line deleting a fold
-    # from ci.yml would read as a green run. It is unconditional in ci.yml
-    # (no `if:`, no `needs:`), hence the paired STRICT_SUCCESS_JOBS entry.
-    # The dry-run is an ordinary job reported by its own name, and its path
-    # filter runs in its steps so the job itself always reports.
-    # `handshake-policy-gate` (merge_group only, skipped on every
-    # pull_request run) is deliberately NOT here: a skipped `uses:` caller posts
-    # no job under its composed name, so an anchor would hold every pull request
-    # PENDING. The default-deny sweep covers its failure.
-    # Pinned by tests/ci/test_ci_fold_gates_omn20074.py.
-    "Propagate Config Dry-run (OMN-20074)",
-)
+# OMN-18031: the per-run runner routing decision (ci.yml `route`, a `uses:`
+# job, so the jobs API reports it as "<caller display name> / <inner job
+# name>"). THIS LINE IS HALF THE MECHANISM: the default-deny sweep below
+# already fails when a present job FAILS, but an unregistered job that is `skipped`
+# or ABSENT yields SUCCESS. Without this entry, deleting `route` from
+# ci.yml would silently retire per-run routing on a fully green run — and
+# because routing is deliberately INERT while this repo's trusted seam
+# reads '["ubuntu-latest"]', nothing about job PLACEMENT would change to
+# reveal it. That is the exact silent-retirement shape this tuple exists
+# for, and it is worse here than elsewhere: the only observable difference
+# between "routing works and chose hosted" and "routing is gone" is a
+# decision artifact nobody is required to read. The job is unconditional in
+# ci.yml (no `needs:`, no `if:`), so a skip is anomalous and never a
+# legitimate opt-out — hence the paired STRICT_SUCCESS_JOBS entry below.
+# Renaming either half of the name string breaks this registration.
+# OMN-18790: the skip-count baseline ratchet (epic OMN-18775, ported from
+# omnibase_infra's OMN-18776). THIS LINE IS HALF THE MECHANISM, on the
+# identical reasoning as routing above: the default-deny sweep below
+# already fails CI Summary when a present job FAILS, but an unregistered job
+# that is `skipped` or ABSENT yields SUCCESS. The failure mode it closes is
+# itself silent and measured -- this repo's integration matrix skipped the
+# same 17 tests and its unit matrix the same 60, byte-identical id sets
+# across five consecutive runs on 2026-09-18 -- so a gate that could be
+# silently deleted would reproduce the exact shape it exists to refuse. The
+# job is unconditional in ci.yml (`if: always()`), so a skip is anomalous
+# and never a legitimate opt-out -- hence the paired STRICT_SUCCESS_JOBS
+# entry below. It is deliberately NOT a raw branch-protection context:
+# adding one would block every in-flight PR whose run predates the job, and
+# this registration is enforcement-equivalent. Renaming the string breaks
+# the registration. Pinned by tests/ci/test_skip_count_ratchet_omn18790.py.
+# OMN-18865: the pre-merge wheel content-parity gate (ci.yml
+# `wheel-content-parity`). It is an ORDINARY job running a pinned
+# composite action, NOT a `uses:` job, so the jobs API reports its own
+# display name as a SINGLE segment -- unlike the `route` entry above,
+# which is a reusable and therefore reads as "<caller> / <inner job>".
+#
+# THE STRING MUST BE THE CHECK-RUN NAME, and this repository's own suite
+# cannot tell you when it is not. The tests here compare this tuple
+# against ci.yml and against the committed snapshot; neither knows what
+# GitHub will actually name the run. A stale " / wheel-content-parity"
+# suffix survived here from an earlier reusable-workflow design of this
+# same gate and passed all 64 tests. It was caught only by reading the
+# live check-run name off an open pull request, which is the one thing
+# that can catch it, and had it merged the poller would have waited for a
+# context nothing mints and wedged `dev` at the deadline. Verify against a
+# live run before changing this string.
+#
+# Registered on the identical reasoning as the `route` entry above: the
+# default-deny sweep already fails when a present job FAILS, but an
+# unregistered job that is `skipped` or ABSENT yields SUCCESS -- so
+# without this entry, deleting it from ci.yml would silently retire the
+# proof on a fully green run.
+# OMN-20074: the verification gates folded into ci.yml out of standalone
+# workflows that were reachable only through their embedded occ-preflight.
+# Registered on the identical reasoning as the entries above: the
+# default-deny sweep fails when one FAILS, but an unregistered job that is
+# `skipped` or ABSENT yields SUCCESS, so without this line deleting a fold
+# from ci.yml would read as a green run. It is unconditional in ci.yml
+# (no `if:`, no `needs:`), hence the paired STRICT_SUCCESS_JOBS entry.
+# The dry-run is an ordinary job reported by its own name, and its path
+# filter runs in its steps so the job itself always reports.
+# `handshake-policy-gate` (merge_group only, skipped on every
+# pull_request run) is deliberately NOT here: a skipped `uses:` caller posts
+# no job under its composed name, so an anchor would hold every pull request
+# PENDING. The default-deny sweep covers its failure.
+# Pinned by tests/ci/test_ci_fold_gates_omn20074.py.
+# GATE_JOBS entries are data in ci_summary_gate_tables.json.
+GATE_JOBS: tuple[str, ...] = tuple(_TABLES["gate_jobs"])
 
 # Following the OMN-14350 STRICT_SUCCESS_JOBS precedent: jobs must be EXACTLY
 # ``success`` — stricter than GATE_JOBS membership, whose completeness anchor
 # accepts ``success``||``skipped``. Each of these runs UNCONDITIONALLY in ci.yml
 # (no ``if:``, no ``needs:``), so a SKIPPED or CANCELLED conclusion is anomalous
 # un-enforcement and must fail closed, not pass.
-STRICT_SUCCESS_JOBS: frozenset[str] = frozenset(
-    {
-        # OMN-18865: paired with the GATE_JOBS entry above, same reasoning --
-        # GATE_JOBS' completeness anchor accepts ``skipped`` as complete, so
-        # this is the half that makes a SKIPPED (or CANCELLED) parity job fail
-        # closed rather than pass. The job carries no `if:` and no `needs:`,
-        # so it always runs to a terminal conclusion and a `skipped` here is a
-        # failure-to-run, never a legitimate absence.
-        "Wheel Content Parity (OMN-18865)",
-        # OMN-18031: paired with the GATE_JOBS entry above. GATE_JOBS' anchor
-        # accepts ``skipped`` as complete, so this is the half that makes a
-        # SKIPPED (or CANCELLED) route job fail closed rather than pass.
-        "Runner Route (OMN-18031) / route",
-        # OMN-18790: paired with the GATE_JOBS entry above, same reasoning --
-        # GATE_JOBS' completeness anchor accepts ``skipped`` as complete, so
-        # this is the half that makes a SKIPPED (or CANCELLED) ratchet job fail
-        # closed rather than pass. The job is `if: always()` in ci.yml and
-        # decides internally whether there is a run to ratchet, so it reaches
-        # `success` even on a docs-only diff; a `skipped` conclusion means the
-        # job was removed or wedged, never that the check legitimately opted
-        # out.
-        "Skip Count Ratchet (OMN-18776)",
-        'Pydantic extra="forbid" Baseline One-way (OMN-19677) / anti-growth-baseline',
-        # OMN-20074: paired with the GATE_JOBS entry above, same reasoning --
-        # GATE_JOBS' anchor accepts ``skipped`` as complete, so this is the half
-        # that makes a SKIPPED (or CANCELLED) fold fail closed. The job has
-        # no `if:` or `needs:`, so a skip is a failure-to-run, never an opt-out.
-        "Propagate Config Dry-run (OMN-20074)",
-    }
-)
+# OMN-18865: paired with the GATE_JOBS entry above, same reasoning --
+# GATE_JOBS' completeness anchor accepts ``skipped`` as complete, so
+# this is the half that makes a SKIPPED (or CANCELLED) parity job fail
+# closed rather than pass. The job carries no `if:` and no `needs:`,
+# so it always runs to a terminal conclusion and a `skipped` here is a
+# failure-to-run, never a legitimate absence.
+# OMN-18031: paired with the GATE_JOBS entry above. GATE_JOBS' anchor
+# accepts ``skipped`` as complete, so this is the half that makes a
+# SKIPPED (or CANCELLED) route job fail closed rather than pass.
+# OMN-18790: paired with the GATE_JOBS entry above, same reasoning --
+# GATE_JOBS' completeness anchor accepts ``skipped`` as complete, so
+# this is the half that makes a SKIPPED (or CANCELLED) ratchet job fail
+# closed rather than pass. The job is `if: always()` in ci.yml and
+# decides internally whether there is a run to ratchet, so it reaches
+# `success` even on a docs-only diff; a `skipped` conclusion means the
+# job was removed or wedged, never that the check legitimately opted
+# out.
+# OMN-20074: paired with the GATE_JOBS entry above, same reasoning --
+# GATE_JOBS' anchor accepts ``skipped`` as complete, so this is the half
+# that makes a SKIPPED (or CANCELLED) fold fail closed. The job has
+# no `if:` or `needs:`, so a skip is a failure-to-run, never an opt-out.
+# STRICT_SUCCESS_JOBS entries are data in ci_summary_gate_tables.json.
+STRICT_SUCCESS_JOBS: frozenset[str] = frozenset(_TABLES["strict_success_jobs"])
 
 # Jobs that do NOT gate merge today (verified against ci.yml ``needs`` graph on
 # 2026-07-07). The default-deny sweep ignores these so it never newly-wedges a
@@ -308,11 +298,6 @@ def external_contexts_for_event(event_name: str) -> tuple[str, ...]:
 # spec forces adding its covering job here, or CI fails.
 # Notes that sat inside the tables now read from ci_summary_gate_tables.json:
 # `tests/unit/scripts/ci/test_ci_summary_gate.py::test_spec_required_validator_jobs_match_spec`
-# Tables the gate reads as data (the baselined gate file only shrinks).
-_TABLES = json.loads(
-    Path(__file__).with_name("ci_summary_gate_tables.json").read_text(encoding="utf-8")
-)
-
 SPEC_REQUIRED_VALIDATOR_JOBS: tuple[str, ...] = tuple(_TABLES["spec_validators"])
 
 # Conclusions that count as "provably passed".
@@ -665,6 +650,34 @@ def drop_superseded_skips(
         for raw in check_runs
         if not (_is_skipped_row(raw) and _skip_partition_key(raw) in non_skipped_keys)
     ]
+
+
+def drop_replaced_run_skips(
+    check_runs: list[dict[str, object]],
+    workflow_runs: list[dict[str, object]] | None,
+) -> list[dict[str, object]]:
+    # Drop ``skipped`` rows of a run that a newer completed run of the same
+    # workflow on the same head replaced (OMN-28303).
+    #
+    # A draft skips every job, under ``<name> (draft, not run)`` for a required
+    # one and under the bare caller name for a reusable call. The run that
+    # ``ready_for_review`` starts never posts those names again, so without this
+    # the strict sweep fails every readied pull request on them. An unread run
+    # list, a newer unfinished run or any other conclusion keeps the row.
+    runs = {int(str(run.get("id") or 0)): run for run in workflow_runs or []}
+
+    def replaced(raw: dict[str, object]) -> bool:
+        old = runs.get(check_run_workflow_run_id(raw) or 0)
+        return old is not None and any(
+            new.get("workflow_id") == old.get("workflow_id")
+            and new.get("head_sha") == old.get("head_sha") == raw.get("head_sha")
+            and new.get("status") == "completed"
+            and str(new.get("event", "")).startswith("pull_request")
+            and str(new.get("created_at") or "") > str(old.get("created_at") or "")
+            for new in runs.values()
+        )
+
+    return [raw for raw in check_runs if not (_is_skipped_row(raw) and replaced(raw))]
 
 
 def _external_check_states(
@@ -1281,7 +1294,7 @@ def evaluate_external_sweep(
     # the same name. Retain core's skip supersession and latest-wins policy.
     rows = [
         raw
-        for raw in check_runs or []
+        for raw in drop_replaced_run_skips(check_runs or [], workflow_runs)
         if str(raw.get("name") or "") not in accounted
         and check_run_workflow_run_id(raw) not in own_run_ids
         and resolve_check_run_event(raw, events) not in SWEEP_NON_PR_EVENTS

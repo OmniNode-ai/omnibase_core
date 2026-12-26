@@ -54,7 +54,7 @@ name: product-readiness-shadow
 on:
   pull_request:
     branches: [main, dev]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   merge_group:
 
 permissions:
@@ -68,7 +68,8 @@ concurrency:
 jobs:
   # --- Product subchecks — each INDEPENDENT of occ-preflight ---------------
   lint-shadow:
-    name: lint (shadow)
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'lint (shadow) (draft, not run)' || 'lint (shadow)' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -91,7 +92,8 @@ jobs:
         run: uv run --frozen ruff format --check src/ tests/
 
   typecheck-shadow:
-    name: typecheck (shadow)
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'typecheck (shadow) (draft, not run)' || 'typecheck (shadow)' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -110,7 +112,8 @@ jobs:
     # Fast, hermetic unit slice (no integration services). The coverage
     # dimension is folded into this job for the canary — its conclusion is passed
     # as BOTH tests_conclusion and coverage_conclusion below.
-    name: tests+coverage (shadow)
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'tests+coverage (shadow) (draft, not run)' || 'tests+coverage (shadow)' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -131,7 +134,7 @@ jobs:
   # conclusions only. Surfaced NON-required context: `product-readiness / evaluate`.
   product-readiness:
     needs: [lint-shadow, typecheck-shadow, tests-shadow]
-    if: always()
+    if: ${{ !github.event.pull_request.draft && always() }}
     uses: ./.github/workflows/product-readiness.yml
     with:
       # change-detection is trivially satisfied on a PR head (this canary does
@@ -145,9 +148,9 @@ jobs:
 
   # --- Typed reason-graph (report-only) ------------------------------------
   reason-graph:
-    name: reason-graph
+    name: ${{ github.event.pull_request.draft && 'reason-graph (draft, not run)' || 'reason-graph' }}
     needs: [lint-shadow, typecheck-shadow, tests-shadow]
-    if: always()
+    if: ${{ !github.event.pull_request.draft && always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

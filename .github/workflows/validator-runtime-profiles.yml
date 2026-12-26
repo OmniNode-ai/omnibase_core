@@ -30,6 +30,7 @@ on:
   push:
     branches: [main, develop, dev, "hotfix/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
 
 env:
@@ -42,7 +43,8 @@ concurrency:
 
 jobs:
   runtime-profiles:
-    name: runtime-profiles
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'runtime-profiles (draft, not run)' || 'runtime-profiles' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

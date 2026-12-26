@@ -26,6 +26,7 @@ on:
   push:
     branches: [main, develop, dev, "hotfix/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
 
 env:
@@ -38,7 +39,8 @@ concurrency:
 
 jobs:
   fsm-handler-drift:
-    name: fsm-handler-drift
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'fsm-handler-drift (draft, not run)' || 'fsm-handler-drift' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

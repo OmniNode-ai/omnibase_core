@@ -334,7 +334,8 @@ def test_ci_job_runs_this_file_against_the_main_line() -> None:
         (repo_root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     job = workflow["jobs"]["no-io-outside-effects-validator"]
-    assert "if" not in job
+    # OMN-28303: the draft rule is the one condition this job may carry.
+    assert job["if"] == "${{ !github.event.pull_request.draft }}"
     assert "needs" not in job
     assert "continue-on-error" not in job
     steps = job["steps"]

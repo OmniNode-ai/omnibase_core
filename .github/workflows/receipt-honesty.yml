@@ -33,7 +33,7 @@ on:
     # OMN-19512: ready_for_review re-runs this on the draft flip, so a draft-era
     # change-control red (the companion is declined while the PR is a draft)
     # does not outlive its cause. reopened is GitHub's default, kept explicit.
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
 
 env:
@@ -46,7 +46,8 @@ concurrency:
 
 jobs:
   receipt-honesty:
-    name: receipt-honesty
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'receipt-honesty (draft, not run)' || 'receipt-honesty' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

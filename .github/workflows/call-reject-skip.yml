@@ -21,7 +21,7 @@ name: Reject skip-gate bypass tokens
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, dev]
   merge_group:
     branches: [main, dev]
@@ -38,5 +38,6 @@ permissions:
 
 jobs:
   call-reject-skip-token:
+    if: ${{ !github.event.pull_request.draft }}
     uses: OmniNode-ai/omniclaude/.github/workflows/reject-deploy-gate-skip.yml@dev-20261024003136-bdfb38684f2b # Dev-merge tag (OMN-21495).
     # OMN-17427: the pinned scanner reads this repository with github.token.

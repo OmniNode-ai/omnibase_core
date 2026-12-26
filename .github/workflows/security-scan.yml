@@ -13,6 +13,7 @@ on:
   push:
     branches: [main, dev, "hotfix/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, dev]
   # OMN-20375: dev is queue-controlled. `CodeQL` (code scanning) and
   # `CodeQL / CodeQL Analysis (python)` are required contexts, and code scanning
@@ -30,7 +31,8 @@ concurrency:
 
 jobs:
   codeql:
-    name: CodeQL
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'CodeQL (draft, not run)' || 'CodeQL' }}
     uses: ./.github/workflows/codeql-reusable.yml
     with:
       language: python
@@ -43,6 +45,7 @@ jobs:
   # OMN-22894: secret scanning, hosted in secret-scan-reusable.yml.
   # advisory-ok: OMN-22894 new secret scanner lands unrequired; promote to a required context once its hosted run is read green
   secret-scan:
+    if: ${{ !github.event.pull_request.draft }}
     name: Secret Scanning
     uses: ./.github/workflows/secret-scan-reusable.yml
     permissions:

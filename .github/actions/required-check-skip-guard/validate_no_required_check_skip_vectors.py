@@ -23,6 +23,8 @@
 #      trigger on the workflow producing (or calling) a REQUIRED context —
 #      a PR touching only excluded paths never runs the job, wedging the
 #      required check PENDING forever.
+#   (OMN-26815: the draft term is not a skip vector on a job whose skipped run
+#   cannot report the required context; see `ParsedJob.if_expr`.)
 #   2. A job-level `if:` on the job that IS the required context (Shape A)
 #      that is not provably true for every PR-reachable event — a skipped
 #      job counts as "passing" under GitHub branch protection, so this is a

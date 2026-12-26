@@ -38,6 +38,7 @@ on:
   push:
     branches: [main, develop, dev, "hotfix/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
 
 env:
@@ -50,7 +51,8 @@ concurrency:
 
 jobs:
   no-plugin-daemon-classes:
-    name: no-plugin-daemon-classes
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'no-plugin-daemon-classes (draft, not run)' || 'no-plugin-daemon-classes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

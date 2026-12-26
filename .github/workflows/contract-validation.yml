@@ -23,6 +23,7 @@ name: Contract Validation
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
   merge_group:
     branches: [main, develop, dev]
@@ -40,7 +41,8 @@ concurrency:
 
 jobs:
   contract-validation:
-    name: contract-validation
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'contract-validation (draft, not run)' || 'contract-validation' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

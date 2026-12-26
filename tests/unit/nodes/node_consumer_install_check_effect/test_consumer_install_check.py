@@ -236,7 +236,9 @@ def test_ac1_ci_calls_the_reusable_workflow_for_core_and_the_reusable_builds_and
     assert call["uses"] == "./.github/workflows/consumer-install-check.yml"
     assert call["with"]["candidate-distribution"] == "omnibase-core"
     assert "consumer-install-check" in jobs["tests-gate"]["needs"]
-    assert jobs["tests-gate"]["if"] == "always()"
+    assert jobs["tests-gate"]["if"] == (
+        "${{ !github.event.pull_request.draft && always() }}"
+    )
     steps = yaml.safe_load(REUSABLE.read_text(encoding="utf-8"))["jobs"][
         "consumer-install-check"
     ]["steps"]
