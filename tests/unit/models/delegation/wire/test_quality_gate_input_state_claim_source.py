@@ -130,6 +130,34 @@ def test_an_empty_named_text_is_sent_as_named() -> None:
     assert intent.payload.state_claim_source == ""
 
 
+# Lines, tabs, both line endings, edge whitespace, words outside ASCII in a
+# composed and a decomposed form, and markup: what a real fact text holds.
+_LONG_TEXT = (
+    " \t\n  OMN-111 is Not started.\r\n\r\n\n"
+    + 'caf\u00e9 cafe\u0301 \u2192 <b>&amp;</b> \\n "quoted"\tx  y\n' * 4000
+    + "OMN-222 is merged.\n \t "
+)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("named", [_LONG_TEXT, " \n\t ", "null", "0"])
+def test_a_named_text_arrives_character_for_character(named: str) -> None:
+    # Cut, trimmed or normalised, the text could lose the line that says a
+    # ticket is not merged.
+    gate_input = _input(state_claim_source=named)
+    intent = ModelQualityGateIntent(payload=gate_input)
+
+    from_json = ModelQualityGateIntent.model_validate_json(intent.model_dump_json())
+    from_python = ModelQualityGateIntent.model_validate(intent.model_dump())
+
+    assert len(_LONG_TEXT) > 100_000
+    assert gate_input.state_claim_source == named
+    assert from_json.payload.state_claim_source == named
+    assert from_python.payload.state_claim_source == named
+    assert from_json == intent
+    assert intent.model_dump(mode="json")["payload"]["state_claim_source"] == named
+
+
 @pytest.mark.unit
 def test_state_claim_source_must_be_text() -> None:
     with pytest.raises(ValidationError, match="state_claim_source"):
