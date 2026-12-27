@@ -326,21 +326,50 @@ def _install_arguments(command: list[str]) -> list[str] | None:
     return rest[1:] if rest and rest[0] == "install" else None
 
 
-def _installs_owner(line: str) -> bool:
-    """Whether a command on ``line`` installs omninode-onex (see _OWNER_PACKAGE)."""
+def _shell_commands(line: str) -> list[list[str]]:
+    """The words of each shell command on ``line``."""
     lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     try:
         tokens = list(lexer)
-    except ValueError:  # unbalanced quotes: read as installing nothing
-        return False
+    except ValueError:  # unbalanced quotes: read as running nothing
+        return []
     commands: list[list[str]] = [[]]
     for token in tokens:
         if token in {";", "&&", "||", "|", "&"}:
             commands.append([])
         else:
             commands[-1].append(token)
-    for command in commands:
+    return commands
+
+
+def _owner_wheel_folders(line: str) -> set[str]:
+    """The --out-dir of each `uv build` on ``line`` that builds the omninode-onex wheel
+    from its source folder."""
+    folders: set[str] = set()
+    for command in _shell_commands(line):
+        if command[:2] != ["uv", "build"] or "--sdist" in command:
+            continue
+        for flag, folder, source in zip(
+            command[2:], command[3:], command[4:], strict=False
+        ):
+            if flag == "--out-dir" and source.split("/")[-1] == "omninode-onex":
+                folders.add(folder)
+    return folders
+
+
+def _is_owner_wheel(argument: str, folders: set[str]) -> bool:
+    """Whether ``argument`` names the omninode-onex wheel built into one of ``folders``."""
+    folder, _, name = argument.rpartition("/")
+    return folder in folders and (
+        name == "*.whl" or (name.startswith("omninode_onex-") and name.endswith(".whl"))
+    )
+
+
+def _installs_owner(line: str, wheel_folders: set[str] | None = None) -> bool:
+    """Whether a command on ``line`` installs omninode-onex (see _OWNER_PACKAGE), by name
+    or as the wheel its job built into one of ``wheel_folders``."""
+    for command in _shell_commands(line):
         arguments = _install_arguments(command)
         if arguments is None or "--dry-run" in arguments:
             continue
@@ -352,27 +381,73 @@ def _installs_owner(line: str) -> bool:
             if argument in _VALUE_OPTIONS:
                 skip = True
                 continue
-            if not argument.startswith("-") and _OWNER_PACKAGE.fullmatch(argument):
+            if argument.startswith("-"):
+                continue
+            if _OWNER_PACKAGE.fullmatch(argument) or _is_owner_wheel(
+                argument, wheel_folders or set()
+            ):
                 return True
     return False
 
 
+# `onex() { <python> -m omnibase_core.cli.cli_commands "$@"; }` at the top level of a
+# step: a later plain `onex` in that step runs the module, not the launcher. A definition
+# indented under an `if` may not have run, so it does not count. After an unset, or a
+# heredoc or a quote left open that may feed another shell, it is no longer relied on.
+_MODULE_FUNCTION = re.compile(
+    r"onex\s*\(\)\s*\{\s+[\"']?(?:[\w$.{}~/-]*python[\d.]*|\$\{?\w+\}?)[\"']?"
+    r"\s+-m\s+omnibase_core\.cli\.cli_commands\s+\"\$@\";\s*\}\s*"
+)
+# A plain `onex` where the shell looks functions up. A path, `uv run`, `command`,
+# `timeout` and other programs never see a function, so those forms still count.
+_FUNCTION_CALL = re.compile(
+    r"(^|[;&|(]\s*|(?<!\S)!\s+|\b(?:then|do|time|if)\s+)onex(?=[\s;&|)>]|$)"
+)
+
+
+def _function_lost(line: str) -> bool:
+    return bool(re.search(r"<<|\bunset\b", line)) or any(
+        line.count(quote) % 2 for quote in "'\""
+    )
+
+
+def _without_function_calls(line: str) -> str:
+    """``line`` with calls of a step's own onex function blanked. Quoted text is handed
+    to another program (`bash -c`, `ssh`, `su -c`), which does not have the function, so
+    a line that quotes onex is left as it is, unless each one starts a $( ) in double
+    quotes, which this shell runs."""
+    for quoted in _QUOTED.findall(line):
+        run_here = r"\$\(\s*onex\b" if quoted[0] == '"' else r"(?!)"
+        if "onex" in re.sub(run_here, "", quoted):
+            return line
+    return _FUNCTION_CALL.sub(r"\1:", line)
+
+
 def _launcher_callers(root: Path) -> list[str]:
     """Launcher calls not preceded, in their own job or action, by an install of
-    omninode-onex. A job that installs the launcher's owner first depends on no script
-    omnibase-core removed; a hook entry or a script always counts."""
+    omninode-onex. A job that installs the launcher's owner first, from the index or as a
+    wheel it built itself, depends on no script omnibase-core removed; neither does a step
+    whose own onex function runs the module. A hook entry or a script always counts."""
     callers: list[str] = []
     for group in _shell_text_groups(root):
         owner_installed = False
+        wheel_folders: set[str] = set()
         for location, text in group:
+            own_function = False  # each step is a shell of its own
             for line in re.sub(r"\\\n\s*", " ", text).splitlines():
                 stripped = line.strip()
                 if stripped.startswith("#"):
                     continue
-                if not owner_installed and _launcher_calls(stripped):
+                command = _strip_comment(stripped)
+                own_function = own_function and not _function_lost(command)
+                read = _without_function_calls(stripped) if own_function else stripped
+                if not owner_installed and _launcher_calls(read):
                     callers.append(f"{location}: {stripped}")
-                if _installs_owner(_strip_comment(stripped)):
+                if _installs_owner(command, wheel_folders):
                     owner_installed = True
+                wheel_folders |= _owner_wheel_folders(command)
+                if _MODULE_FUNCTION.fullmatch(line):
+                    own_function = True
     return callers
 
 
@@ -662,3 +737,145 @@ def test_a_line_that_does_not_install_omninode_onex_is_not_owner_installed_first
     line: str,
 ) -> None:
     assert not _installs_owner(line)
+
+
+_BUILD = 'uv build --out-dir "$RUNNER_TEMP/dist" candidate/packages/omninode-onex'
+_INSTALL_BUILT = (
+    'VIRTUAL_ENV="$RUNNER_TEMP/onex" uv pip install "$RUNNER_TEMP"/dist/*.whl'
+)
+_CALL = 'got="$("$RUNNER_TEMP/onex/bin/onex" --version)"'
+
+
+def _one_step(root: Path, *lines: str) -> Path:
+    body = "".join(f"          {line}\n" for line in lines)
+    return _workflow(root, "  probe:\n    steps:\n      - run: |\n" + body)
+
+
+def test_a_job_that_builds_and_installs_the_owner_wheel_may_run_its_launcher(
+    tmp_path: Path,
+) -> None:
+    # omnimarket release-check.yml: the release candidate is built from its source folder
+    # and its wheel installed, so the job runs the launcher that wheel declares.
+    root = _one_step(tmp_path, _BUILD, _INSTALL_BUILT, _CALL)
+    assert _launcher_callers(root) == []
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        pytest.param([_INSTALL_BUILT, _CALL], id="a wheel nobody built here"),
+        pytest.param([_BUILD, _CALL], id="built but never installed"),
+        pytest.param([_INSTALL_BUILT, _BUILD, _CALL], id="installed before the build"),
+        pytest.param(
+            [_BUILD.replace("omninode-onex", "omnibase-core"), _INSTALL_BUILT, _CALL],
+            id="another package built",
+        ),
+        pytest.param(
+            [_BUILD, _INSTALL_BUILT.replace("/dist/", "/other/"), _CALL],
+            id="a wheel from another folder",
+        ),
+        pytest.param(
+            [_BUILD, _INSTALL_BUILT.replace("*.whl", "omnibase_core-1.whl"), _CALL],
+            id="another wheel from that folder",
+        ),
+        pytest.param(
+            [_BUILD, _INSTALL_BUILT.replace("install", "install --dry-run"), _CALL],
+            id="a dry run",
+        ),
+        pytest.param(
+            [_BUILD.replace("uv build", "uv build --sdist"), _INSTALL_BUILT, _CALL],
+            id="no wheel built",
+        ),
+        pytest.param([f"echo '{_BUILD}'", _INSTALL_BUILT, _CALL], id="a printed build"),
+    ],
+)
+def test_a_job_without_its_own_owner_wheel_installed_is_still_a_caller(
+    tmp_path: Path, lines: list[str]
+) -> None:
+    assert len(_launcher_callers(_one_step(tmp_path, *lines))) == 1
+
+
+_FUNCTION = 'onex() { "${ONEX_PY}" -m omnibase_core.cli.cli_commands "$@"; }'
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        'if ! onex settings list --help >/dev/null 2>"${said}"; then',
+        'rows="$(onex settings list --overlay x 2>"${said}")" || status=$?',
+        "onex doctor",
+        "true && onex doctor",
+    ],
+)
+def test_a_step_whose_onex_function_runs_the_module_is_not_a_caller(
+    tmp_path: Path, call: str
+) -> None:
+    # omninode_infra own-model-customer-local-answer.yml names its module call `onex`.
+    assert _launcher_callers(_one_step(tmp_path, _FUNCTION, call)) == []
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        pytest.param(["onex doctor", _FUNCTION], id="called before it is defined"),
+        pytest.param([_FUNCTION, "uv run onex doctor"], id="uv run skips functions"),
+        pytest.param([_FUNCTION, '"$bin/onex" doctor'], id="a path skips functions"),
+        pytest.param([_FUNCTION, "command onex doctor"], id="command skips functions"),
+        pytest.param([_FUNCTION, "timeout 5 onex doctor"], id="timeout runs a program"),
+        pytest.param(
+            [_FUNCTION, "bash -c 'true; onex doctor'"], id="a child shell has none"
+        ),
+        pytest.param(
+            [_FUNCTION, "ssh lab 'cd /srv && onex doctor'"], id="another host has none"
+        ),
+        pytest.param(
+            [_FUNCTION, "ssh lab 'v=$(onex doctor)'"], id="another host substitutes it"
+        ),
+        pytest.param(
+            [_FUNCTION, 'su runner -c "true; onex doctor"'], id="another user has none"
+        ),
+        pytest.param(
+            [_FUNCTION, "bash <<'EOF'", "onex doctor", "EOF"],
+            id="a shell fed a heredoc",
+        ),
+        pytest.param(
+            [_FUNCTION, "unset -f onex", "onex doctor"], id="the function removed"
+        ),
+        pytest.param(
+            [_FUNCTION, 'bash -c "cd $(pwd) && onex doctor"'],
+            id="a child shell beside a substitution",
+        ),
+        pytest.param(
+            [_FUNCTION, "ssh lab '", "onex doctor", "'"], id="quoted over several lines"
+        ),
+        pytest.param(
+            [_FUNCTION, "unset -f onex; onex doctor"], id="removed on the same line"
+        ),
+        pytest.param([_FUNCTION, "omni-agent run"], id="the other launcher"),
+        pytest.param(
+            ['onex() { command onex "$@"; }', "onex doctor"],
+            id="a function around the launcher",
+        ),
+        pytest.param(
+            ['if [ -n "$X" ]; then', f"  {_FUNCTION}", "fi", "onex doctor"],
+            id="a function defined only sometimes",
+        ),
+    ],
+)
+def test_a_launcher_call_an_onex_function_does_not_cover_is_still_a_caller(
+    tmp_path: Path, lines: list[str]
+) -> None:
+    # The plain call itself is flagged, not only a definition that names the launcher.
+    call = next(line for line in lines if re.search(r"(onex|omni-agent)\"? \w+", line))
+    callers = _launcher_callers(_one_step(tmp_path, *lines))
+    assert any(caller.endswith(call) for caller in callers), callers
+
+
+def test_an_onex_function_does_not_reach_the_next_step(tmp_path: Path) -> None:
+    root = _workflow(
+        tmp_path,
+        "  probe:\n    steps:\n"
+        f"      - run: |\n          {_FUNCTION}\n          onex doctor\n"
+        "      - run: onex doctor\n",
+    )
+    assert len(_launcher_callers(root)) == 1
