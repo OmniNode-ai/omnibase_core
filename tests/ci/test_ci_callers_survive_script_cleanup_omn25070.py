@@ -392,7 +392,8 @@ def _installs_owner(line: str, wheel_folders: set[str] | None = None) -> bool:
 
 # `onex() { <python> -m omnibase_core.cli.cli_commands "$@"; }` at the top level of a
 # step: a later plain `onex` in that step runs the module, not the launcher. A definition
-# indented under an `if` may not have run, so it does not count.
+# indented under an `if` may not have run, so it does not count. After an unset, or a
+# heredoc that may feed another shell, the function is no longer relied on.
 _MODULE_FUNCTION = re.compile(
     r"onex\s*\(\)\s*\{\s+[\"']?(?:[\w$.{}~/-]*python[\d.]*|\$\{?\w+\}?)[\"']?"
     r"\s+-m\s+omnibase_core\.cli\.cli_commands\s+\"\$@\";\s*\}\s*"
@@ -402,12 +403,18 @@ _MODULE_FUNCTION = re.compile(
 _FUNCTION_CALL = re.compile(
     r"(^|[;&|(]\s*|(?<!\S)!\s+|\b(?:then|do|time|if)\s+)onex(?=[\s;&|)>]|$)"
 )
+_FUNCTION_LOST = re.compile(r"<<|\bunset\b")
 
 
 def _without_function_calls(line: str) -> str:
-    """``line`` with calls of a step's own onex function blanked. A child shell
-    (`bash -c`) does not have the function, so such a line is left as it is."""
-    return line if _SHELL_C.search(line) else _FUNCTION_CALL.sub(r"\1:", line)
+    """``line`` with calls of a step's own onex function blanked. Quoted text is handed
+    to another program (`bash -c`, `ssh`, `su -c`), which does not have the function, so
+    a line that quotes onex is left as it is, unless the quotes hold a $( ) that this
+    shell runs."""
+    for quoted in _QUOTED.findall(line):
+        if "onex" in quoted and (quoted[0] == "'" or "$(" not in quoted):
+            return line
+    return _FUNCTION_CALL.sub(r"\1:", line)
 
 
 def _launcher_callers(root: Path) -> list[str]:
@@ -434,6 +441,8 @@ def _launcher_callers(root: Path) -> list[str]:
                 wheel_folders |= _owner_wheel_folders(command)
                 if _MODULE_FUNCTION.fullmatch(line):
                     own_function = True
+                elif _FUNCTION_LOST.search(command):
+                    own_function = False
     return callers
 
 
@@ -811,6 +820,22 @@ def test_a_step_whose_onex_function_runs_the_module_is_not_a_caller(
         pytest.param(
             [_FUNCTION, "bash -c 'true; onex doctor'"], id="a child shell has none"
         ),
+        pytest.param(
+            [_FUNCTION, "ssh lab 'cd /srv && onex doctor'"], id="another host has none"
+        ),
+        pytest.param(
+            [_FUNCTION, "ssh lab 'v=$(onex doctor)'"], id="another host substitutes it"
+        ),
+        pytest.param(
+            [_FUNCTION, 'su runner -c "true; onex doctor"'], id="another user has none"
+        ),
+        pytest.param(
+            [_FUNCTION, "bash <<'EOF'", "onex doctor", "EOF"],
+            id="a shell fed a heredoc",
+        ),
+        pytest.param(
+            [_FUNCTION, "unset -f onex", "onex doctor"], id="the function removed"
+        ),
         pytest.param([_FUNCTION, "omni-agent run"], id="the other launcher"),
         pytest.param(
             ['onex() { command onex "$@"; }', "onex doctor"],
@@ -825,7 +850,10 @@ def test_a_step_whose_onex_function_runs_the_module_is_not_a_caller(
 def test_a_launcher_call_an_onex_function_does_not_cover_is_still_a_caller(
     tmp_path: Path, lines: list[str]
 ) -> None:
-    assert _launcher_callers(_one_step(tmp_path, *lines))
+    # The plain call itself is flagged, not only a definition that names the launcher.
+    call = next(line for line in lines if re.search(r"(onex|omni-agent)\"? \w+", line))
+    callers = _launcher_callers(_one_step(tmp_path, *lines))
+    assert any(caller.endswith(call) for caller in callers), callers
 
 
 def test_an_onex_function_does_not_reach_the_next_step(tmp_path: Path) -> None:
