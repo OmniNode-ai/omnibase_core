@@ -116,6 +116,21 @@ def test_the_gate_intent_keeps_the_two_texts_apart() -> None:
 
 
 @pytest.mark.unit
+def test_an_empty_named_text_is_sent_as_named() -> None:
+    # Empty is not left out: it says no text supports a claim of state. Dropped
+    # from the message, the claim would be judged on grounding_source.
+    intent = ModelQualityGateIntent(payload=_input(state_claim_source=""))
+
+    sent = intent.model_dump_json()
+
+    assert '"state_claim_source":""' in sent
+    assert ModelQualityGateIntent.model_validate_json(sent).payload == _input(
+        state_claim_source=""
+    )
+    assert intent.payload.state_claim_source == ""
+
+
+@pytest.mark.unit
 def test_state_claim_source_must_be_text() -> None:
     with pytest.raises(ValidationError, match="state_claim_source"):
         _input(state_claim_source=42)
