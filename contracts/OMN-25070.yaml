@@ -182,3 +182,15 @@ dod_evidence:
         check_value: uv run --frozen pytest tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py
           -q --no-cov -k "installs_omninode_onex_first or owner_installed_first"
         cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25070-ac6-built-wheel-and-module-function
+    description: A job that builds the omninode-onex wheel and installs it from that build's folder, and
+      a step whose own onex function runs python -m omnibase_core.cli.cli_commands, are not launcher callers;
+      near misses of both still are. The bound tests fail at the merge base, where omnimarket's release-check.yml
+      and omninode_infra's own-model-customer-local-answer.yml were counted.
+    source: manual
+    binds_ac: [AC6]
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_ci_callers_survive_script_cleanup_omn25070.py
+          -q --no-cov -k "owner_wheel or onex_function"
+        cwd: ${OMNI_HOME}/omnibase_core
