@@ -18,6 +18,9 @@ import pytest
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
 from omnibase_core.models.delegation.wire import ModelQualityGateInput
+from omnibase_core.models.delegation.wire.model_orchestrator_intents import (
+    ModelQualityGateIntent,
+)
 
 # The message the model wrote for these values before the field existed.
 _DUMP_WITHOUT_THE_FIELD = (
@@ -89,6 +92,27 @@ def test_a_consumer_without_the_field_refuses_a_message_that_carries_it() -> Non
 
     with pytest.raises(ValidationError, match="state_claim_source"):
         consumer.model_validate_json(sent)
+
+
+@pytest.mark.unit
+def test_the_gate_intent_keeps_the_two_texts_apart() -> None:
+    # The intent is what the orchestrator sends to the gate. Two different
+    # texts, so that neither can stand in for the other unnoticed.
+    set_input = _input(
+        grounding_source="Say whether OMN-111 is merged.",
+        state_claim_source="OMN-111 is not started.",
+    )
+
+    decoded = ModelQualityGateIntent.model_validate_json(
+        ModelQualityGateIntent(payload=set_input).model_dump_json()
+    ).payload
+    unset_message = ModelQualityGateIntent(payload=_input()).model_dump_json()
+
+    assert decoded.grounding_source == "Say whether OMN-111 is merged."
+    assert decoded.state_claim_source == "OMN-111 is not started."
+    assert unset_message == (
+        f'{{"intent":"quality_gate","payload":{_DUMP_WITHOUT_THE_FIELD}}}'
+    )
 
 
 @pytest.mark.unit
