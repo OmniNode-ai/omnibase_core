@@ -4,6 +4,7 @@
 
 The two hook commands run here, as committed, on a throwaway repository: a planted shared module is
 refused with its file, line, rule and canonical place, and a handler its contract names is accepted.
+They run as on a lab host, whose workspace holds another omnimarket commit than the pinned one.
 """
 
 from __future__ import annotations
@@ -64,11 +65,15 @@ def _judge(tmp_path: Path, files: dict[str, str]) -> subprocess.CompletedProcess
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
     _git(repo, "add", "-A")
+    workspace = tmp_path / "workspace"
+    (workspace / "omnimarket").mkdir(parents=True)
+    _git(workspace / "omnimarket", "init", "-q", "-b", "dev")
+    _git(workspace / "omnimarket", "commit", "-q", "--allow-empty", "-m", "another")
     for hook in _hooks():
         done = subprocess.run(
             shlex.split(str(hook["entry"])),
             cwd=repo,
-            env=scrub_git_location_env(),
+            env={**scrub_git_location_env(), "OMNIBASE_PATH": str(workspace)},
             capture_output=True,
             text=True,
             check=False,
