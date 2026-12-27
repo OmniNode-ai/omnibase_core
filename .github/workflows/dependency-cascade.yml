@@ -477,7 +477,7 @@ jobs:
       # with NO UV_* env sanitization at all -- on 2026-08-23 a bot-generated
       # `uv lock` on this exact code path baked 783 `source = { registry =
       # ... }` lines into onex_change_control/uv.lock pointing at the
-      # Tailscale-only devpi mirror omninode-pc.tail75df5e.ts.net:3141
+      # private-network-only devpi mirror
       # (OMN-16162), breaking `uv sync --locked` on every runner without
       # tailnet access. Per uv's own documented precedence
       # (docs.astral.sh/uv/concepts/configuration-files/: "settings provided

@@ -134,7 +134,7 @@ required_validators:
     description: |
       Blocks hardcoded http(s)://localhost / http(s)://127.0.0.1 URL literals in
       source. A quoted loopback URL is an endpoint-config leak that only resolves
-      on the author's box, never in CI / containers / the .201 server. Generated
+      on the author's box, never in CI / containers / the lab server. Generated
       by node_generation_consumer and corpus-accepted (OMN-13480, residual of
       OMN-13294, G2); executed as a COMPUTE node over the event bus (in-memory
       pre-commit, Kafka in CI). The COMPLEMENT of url-authority, whose
@@ -668,7 +668,7 @@ required_validators:
 
   doc-content-scan:
     description: |
-      Blocks local-environment traces (RFC1918 LAN IPs, .201/.200 host shorthand,
+      Blocks local-environment traces (RFC1918 LAN IPs, lab host shorthand,
       personal /Users//home/ paths, ssh user@host, personal e-mail) and Linear
       OMN-<digits> ticket references in DOCUMENTATION files (*.md / *.mdx / .rst /
       .txt / .adoc). The docs-facing union of CLAUDE.md Rule 6 and the
@@ -771,7 +771,7 @@ required_validators:
 
       Motivating class (OMN-17306): four stale-surface incidents in the week of
       2026-08-24 in which a version string was read as evidence of content —
-      a local venv's probe read as a .201 lane result (OMN-16932/OMN-17295), a
+      a local venv's probe read as a lab lane result (OMN-16932/OMN-17295), a
       lane container mislabelled (OMN-17291), a stale PATH binary executing
       silently (OMN-17190), a clone sync reporting success without moving.
       OMN-17308.

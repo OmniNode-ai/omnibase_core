@@ -1392,7 +1392,7 @@ jobs:
       # /etc/apt/sources.list.d/ubuntu.sources and leaves /etc/apt/sources.list
       # empty, so the private apt state copies the host's source parts too;
       # without them postgresql-common's libjson-perl is not installable
-      # (h203-light runners, omninode_infra job 123513710017).
+      # (light lab runners, omninode_infra job 123513710017).
       - name: Provide the PostgreSQL 16 server tools
         id: pg_tools
         continue-on-error: ${{ inputs.shadow == 'true' }}

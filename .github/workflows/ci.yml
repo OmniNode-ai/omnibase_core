@@ -214,7 +214,7 @@ jobs:
   # force-include on 2026-09-19. It was GREEN here, and from 15:37Z it failed
   # every BUILD_SOURCE=workspace runtime image build with
   # `differing files (1 total): ['data/gitignore-baseline.yaml']`, leaving the
-  # .201 dev lane unable to rebuild at all until omnibase_infra#3846 taught
+  # lab dev lane unable to rebuild at all until omnibase_infra#3846 taught
   # the gate to resolve the mapping. Nothing in this repository looked at what
   # its own wheel contained, so a packaging change could not be judged where
   # it was written.
@@ -2209,7 +2209,7 @@ jobs:
   # stale-surface incidents in the week of 2026-08-24 shared one defect: a
   # version string was read as evidence of content, and the process that
   # produced the evidence never said what it was — a Mac venv pinning
-  # omnimarket 0.4.11 produced a probe read as a .201 lane result
+  # omnimarket 0.4.11 produced a probe read as a lab lane result
   # (OMN-16932/OMN-17295); a lane container wore a fresh 0.38.16 label over
   # week-old vendored content (OMN-17291); a stale PATH binary executed
   # silently (OMN-17190).
