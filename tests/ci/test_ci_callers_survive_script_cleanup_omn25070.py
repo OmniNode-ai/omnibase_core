@@ -393,7 +393,7 @@ def _installs_owner(line: str, wheel_folders: set[str] | None = None) -> bool:
 # `onex() { <python> -m omnibase_core.cli.cli_commands "$@"; }` at the top level of a
 # step: a later plain `onex` in that step runs the module, not the launcher. A definition
 # indented under an `if` may not have run, so it does not count. After an unset, or a
-# heredoc that may feed another shell, the function is no longer relied on.
+# heredoc or a quote left open that may feed another shell, it is no longer relied on.
 _MODULE_FUNCTION = re.compile(
     r"onex\s*\(\)\s*\{\s+[\"']?(?:[\w$.{}~/-]*python[\d.]*|\$\{?\w+\}?)[\"']?"
     r"\s+-m\s+omnibase_core\.cli\.cli_commands\s+\"\$@\";\s*\}\s*"
@@ -403,16 +403,22 @@ _MODULE_FUNCTION = re.compile(
 _FUNCTION_CALL = re.compile(
     r"(^|[;&|(]\s*|(?<!\S)!\s+|\b(?:then|do|time|if)\s+)onex(?=[\s;&|)>]|$)"
 )
-_FUNCTION_LOST = re.compile(r"<<|\bunset\b")
+
+
+def _function_lost(line: str) -> bool:
+    return bool(re.search(r"<<|\bunset\b", line)) or any(
+        line.count(quote) % 2 for quote in "'\""
+    )
 
 
 def _without_function_calls(line: str) -> str:
     """``line`` with calls of a step's own onex function blanked. Quoted text is handed
     to another program (`bash -c`, `ssh`, `su -c`), which does not have the function, so
-    a line that quotes onex is left as it is, unless the quotes hold a $( ) that this
-    shell runs."""
+    a line that quotes onex is left as it is, unless each one starts a $( ) in double
+    quotes, which this shell runs."""
     for quoted in _QUOTED.findall(line):
-        if "onex" in quoted and (quoted[0] == "'" or "$(" not in quoted):
+        run_here = r"\$\(\s*onex\b" if quoted[0] == '"' else r"(?!)"
+        if "onex" in re.sub(run_here, "", quoted):
             return line
     return _FUNCTION_CALL.sub(r"\1:", line)
 
@@ -432,17 +438,16 @@ def _launcher_callers(root: Path) -> list[str]:
                 stripped = line.strip()
                 if stripped.startswith("#"):
                     continue
+                command = _strip_comment(stripped)
+                own_function = own_function and not _function_lost(command)
                 read = _without_function_calls(stripped) if own_function else stripped
                 if not owner_installed and _launcher_calls(read):
                     callers.append(f"{location}: {stripped}")
-                command = _strip_comment(stripped)
                 if _installs_owner(command, wheel_folders):
                     owner_installed = True
                 wheel_folders |= _owner_wheel_folders(command)
                 if _MODULE_FUNCTION.fullmatch(line):
                     own_function = True
-                elif _FUNCTION_LOST.search(command):
-                    own_function = False
     return callers
 
 
@@ -835,6 +840,16 @@ def test_a_step_whose_onex_function_runs_the_module_is_not_a_caller(
         ),
         pytest.param(
             [_FUNCTION, "unset -f onex", "onex doctor"], id="the function removed"
+        ),
+        pytest.param(
+            [_FUNCTION, 'bash -c "cd $(pwd) && onex doctor"'],
+            id="a child shell beside a substitution",
+        ),
+        pytest.param(
+            [_FUNCTION, "ssh lab '", "onex doctor", "'"], id="quoted over several lines"
+        ),
+        pytest.param(
+            [_FUNCTION, "unset -f onex; onex doctor"], id="removed on the same line"
         ),
         pytest.param([_FUNCTION, "omni-agent run"], id="the other launcher"),
         pytest.param(
