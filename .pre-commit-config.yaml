@@ -2727,7 +2727,7 @@ repos:
     hooks:
       - id: canonical-architecture-facts
         name: Canonical architecture ratchet, read the change (OMN-28642)
-        entry: env -u PYTHONPATH uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@54903033f7d7c2facdeff020b143eabca7ce60a7"
+        entry: env -u PYTHONPATH uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@9ff171b890ebc692293be7e4c6e9b60ae0f8dd52"
           python -m omnibase_core.cli.cli_commands node node_canonical_architecture_facts_effect
         language: system
         always_run: true
@@ -2736,7 +2736,7 @@ repos:
         stages: [pre-commit]
       - id: canonical-architecture-check
         name: Canonical architecture ratchet (OMN-28642)
-        entry: env -u PYTHONPATH uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@54903033f7d7c2facdeff020b143eabca7ce60a7"
+        entry: env -u PYTHONPATH uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@9ff171b890ebc692293be7e4c6e9b60ae0f8dd52"
           python -m omnibase_core.cli.cli_commands node node_canonical_architecture_check_compute --input
           .onex_state/canonical_architecture/facts.json
         language: system
