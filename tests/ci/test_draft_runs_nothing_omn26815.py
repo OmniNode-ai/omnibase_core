@@ -447,6 +447,11 @@ def test_a_required_check_never_reports_its_own_name_from_a_draft(
     assert check(root, required) == []
 
 
+def test_the_skip_count_ratchet_is_held_as_a_required_name() -> None:
+    """Required on dev; a manifest without its row lets a draft report it passed."""
+    assert "Skip Count Ratchet (OMN-18776)" in REQUIRED_CHECK_NAMES
+
+
 def test_the_ready_name_of_a_draft_named_job_is_the_plain_context() -> None:
     expression = (
         "${{ github.event.pull_request.draft && 'CRLF Gate (draft, not run)' "

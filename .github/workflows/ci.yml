@@ -4809,7 +4809,7 @@ jobs:
   # job, and the umbrella registration is enforcement-equivalent.
   # ============================================================================
   skip-count-ratchet:
-    name: "Skip Count Ratchet (OMN-18776)"
+    name: ${{ github.event.pull_request.draft && 'Skip Count Ratchet (OMN-18776) (draft, not run)' || 'Skip Count Ratchet (OMN-18776)' }}
     needs: [test-parallel, tests-integration, tests-gate]
     if: ${{ !github.event.pull_request.draft && always() }}
     timeout-minutes: 15
