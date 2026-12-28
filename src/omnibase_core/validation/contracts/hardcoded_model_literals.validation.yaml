@@ -176,6 +176,13 @@ validation:
           - top
           - pass_mark
           - score_floor
+        # OMN-28658 AC2: the exact dictionary keys (and ``.get`` names) under which a written
+        # number is a limit; no pattern, so a measured fact such as ``count`` stays free.
+        default_key_names:
+          - per_page
+          - page_size
+          - top_k
+          - limit
         text_patterns:
           - '\bsleep\s+[0-9]+'
           # A cut of a stream to a written number of bytes; "tail -c +N" skips and does not cut.

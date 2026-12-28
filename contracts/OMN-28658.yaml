@@ -66,6 +66,17 @@ dod_evidence:
         check_value: uv run pytest tests/unit/validation/hardcoded_model_config -q -k written_count -n
           0 -p no:randomly
         cwd: .
+  - id: dod-omn28658-written-forms
+    description: A border or count that can be worked out from the source of its own file is refused,
+      in computed, defaulted, imported and dictionary-key form; a value read at run time passes.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC1, AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_text_cut_written.py
+          tests/unit/validation/hardcoded_model_config/test_written_count_written.py -q -n 0 -p no:randomly
+        cwd: .
   - id: dod-omn28658-integration-proof
     description: Run the check's tests at the pushed revision on a lab worker. It binds no criterion.
     source: manual

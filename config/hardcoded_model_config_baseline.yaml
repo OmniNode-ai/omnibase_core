@@ -577,10 +577,22 @@ entries:
     content_sha1: 6b077ac6ac16a49443a6034c0c921410170412a5
   - path: scripts/validation/validate-elif-limit.py
     family: O
+    content_sha1: 21318adbd00b7c191bc86965522910b7ae4516af
+  - path: scripts/validation/validate-elif-limit.py
+    family: O
+    content_sha1: 4e6d47bdfe6a9eb29718f117e4c23173b27e91c8
+  - path: scripts/validation/validate-elif-limit.py
+    family: O
     content_sha1: 67ed7b93dee1f1b1b4e8ee1282cd745167958960
   - path: scripts/validation/validate-elif-limit.py
     family: O
     content_sha1: 83611d55a8aab11b4bdae57a7a2a1879ab2887de
+  - path: scripts/validation/validate-elif-limit.py
+    family: O
+    content_sha1: e8950988da732e295191db5cd571e1c3f1516936
+  - path: scripts/validation/validate-elif-limit.py
+    family: O
+    content_sha1: f5ec66e743c850647db403d6050e0af00d07edcc
   - path: scripts/validation/validate-generic-type-methods.py
     family: O
     content_sha1: 02d97008beaa7b8744f24706198545a4782c04e8
@@ -682,6 +694,12 @@ entries:
     content_sha1: 39245fb841891972448ed0d7a50d449a98d83af7
   - path: src/omnibase_core/analysis/co_change_dark_matter.py
     family: O
+    content_sha1: 45894bb498090c21325b5a583b5c2ab903192f40
+  - path: src/omnibase_core/analysis/co_change_dark_matter.py
+    family: O
+    content_sha1: 45894bb498090c21325b5a583b5c2ab903192f40
+  - path: src/omnibase_core/analysis/co_change_dark_matter.py
+    family: O
     content_sha1: 510ac25e5cd9651004f4df2837219e06705936e1
   - path: src/omnibase_core/analysis/co_change_dark_matter.py
     family: O
@@ -692,6 +710,9 @@ entries:
   - path: src/omnibase_core/analysis/co_change_dark_matter.py
     family: O
     content_sha1: a330ad49266a5887dbfc2febdc5c06876b1fc481
+  - path: src/omnibase_core/analysis/co_change_dark_matter.py
+    family: O
+    content_sha1: f3a97501d75f4d7438a70350070c1907776d3e35
   - path: src/omnibase_core/analysis/consumer_graph.py
     family: O
     content_sha1: f1a188b1bfd31e16efdaefc4e3280744ed65fc38
@@ -736,7 +757,19 @@ entries:
     content_sha1: fc2807b40e54fbff6add7ae5800f9be8ca016f75
   - path: src/omnibase_core/cli/cli_contract_diff.py
     family: O
+    content_sha1: a1c46cdd14d0a0bee0d9ede784b9237b8dfa9c0a
+  - path: src/omnibase_core/cli/cli_contract_diff.py
+    family: O
     content_sha1: db5f54e8a1cdcd770f5062935b7eb21939b8958a
+  - path: src/omnibase_core/cli/cli_contract_diff.py
+    family: O
+    content_sha1: db5f54e8a1cdcd770f5062935b7eb21939b8958a
+  - path: src/omnibase_core/cli/cli_contract_diff.py
+    family: O
+    content_sha1: f843665e772c2e66f9ef29f594b6408a14e7cc8a
+  - path: src/omnibase_core/cli/cli_contract_diff.py
+    family: O
+    content_sha1: f8850183684ea9ab8444669fdce25558a8ff9678
   - path: src/omnibase_core/cli/cli_db_migration.py
     family: O
     content_sha1: 2a8fd864a31ce3f6b2d53a921a40db0c221aa658
@@ -748,7 +781,13 @@ entries:
     content_sha1: 139af0dafaf636275e933a02746df921de1491de
   - path: src/omnibase_core/cli/cli_demo.py
     family: O
+    content_sha1: 139af0dafaf636275e933a02746df921de1491de
+  - path: src/omnibase_core/cli/cli_demo.py
+    family: O
     content_sha1: 1792d898ea028d98db79633bf048129a9137d2ff
+  - path: src/omnibase_core/cli/cli_demo.py
+    family: O
+    content_sha1: 23ffae487579b4f6be5d597f341a935265d94fbb
   - path: src/omnibase_core/cli/cli_demo.py
     family: O
     content_sha1: 3acd4119188870c5c6b6fd96959723ca38e5fe69
@@ -766,7 +805,13 @@ entries:
     content_sha1: 6d0e8c3c26574b6d2f91c8ca1335e4789701bbe5
   - path: src/omnibase_core/cli/cli_demo.py
     family: O
+    content_sha1: bc646c5ef5c7231f804b64089338ca69aeadda0d
+  - path: src/omnibase_core/cli/cli_demo.py
+    family: O
     content_sha1: d0b85630b7bcc3433e34a43af3d278eb5d7f3494
+  - path: src/omnibase_core/cli/cli_demo.py
+    family: O
+    content_sha1: f0c715d886b55d2e1d30a4e6a4385cd925f8d56e
   - path: src/omnibase_core/cli/cli_demo.py
     family: O
     content_sha1: f0fbb323a75ae67dd7860b4429f4ddf54993df69
@@ -1021,7 +1066,13 @@ entries:
     content_sha1: 8c70046e392674ea0be614677ffd176403b16ed6
   - path: src/omnibase_core/event_bus/event_bus_inmemory.py
     family: O
+    content_sha1: 0243719e0468d8281c1984f2e7dc6355516be284
+  - path: src/omnibase_core/event_bus/event_bus_inmemory.py
+    family: O
     content_sha1: 04057ea1bc9ad69bb098fe132adb53f0564bdb55
+  - path: src/omnibase_core/event_bus/event_bus_inmemory.py
+    family: O
+    content_sha1: 9e1252acad57624bf83bd37f823caa027bac6074
   - path: src/omnibase_core/event_bus/event_bus_inmemory.py
     family: O
     content_sha1: a4029efba93a3023fce4ebeb15edf6583a55a6b9
@@ -1061,6 +1112,12 @@ entries:
   - path: src/omnibase_core/event_bus/util_consumer_group.py
     family: O
     content_sha1: 68b6ee89ef989b3e3dfa1b6cc1c28ae0899ecd09
+  - path: src/omnibase_core/event_bus/util_consumer_group.py
+    family: O
+    content_sha1: 7492ca726a83464ff01f7ba9bd0c6244118bbfe6
+  - path: src/omnibase_core/event_bus/util_consumer_group.py
+    family: O
+    content_sha1: f8068f98fee3d5327066ccc85e29455a7ef9c1a5
   - path: src/omnibase_core/factories/profiles/factory_profile_compute.py
     family: O
     content_sha1: 128277d3a11742480c612251e24eca5952eaf072
@@ -1306,7 +1363,13 @@ entries:
     content_sha1: b1c66ee65490d67f029e47d650296f860e3aace1
   - path: src/omnibase_core/mixins/mixin_trace_capture.py
     family: O
+    content_sha1: 183224c7cfb720760fbf234e507ab37d54be19a2
+  - path: src/omnibase_core/mixins/mixin_trace_capture.py
+    family: O
     content_sha1: 70c2aeb4800791019a29752ad6c131e158a1c020
+  - path: src/omnibase_core/mixins/mixin_trace_capture.py
+    family: O
+    content_sha1: c5e3e68cc3ab99974f5753f1aa1145edda8f09b7
   - path: src/omnibase_core/models/chunking/model_chunk_policy.py
     family: O
     content_sha1: 3cd5b8f7262abb8e613bcbc922064031cb42ca87
@@ -1721,6 +1784,12 @@ entries:
   - path: src/omnibase_core/models/configuration/model_rate_limit_window.py
     family: O
     content_sha1: bb169717cd6796a53b45f61d4efc353a11675042
+  - path: src/omnibase_core/models/configuration/model_rate_limit_window.py
+    family: O
+    content_sha1: bd48464650432463fbcb12f23b4d7ee362092db1
+  - path: src/omnibase_core/models/configuration/model_rate_limit_window.py
+    family: O
+    content_sha1: d2c0d3574f69b61f3c3ce9ddb34f2b00283950c9
   - path: src/omnibase_core/models/configuration/model_raw_registry_mode.py
     family: O
     content_sha1: 49dac6428b41aae7bbca6a87259108bfea949f52
@@ -1897,6 +1966,12 @@ entries:
     content_sha1: 22963556b8824022d33d92d91d8f3cb183d5ea5b
   - path: src/omnibase_core/models/container/model_service_health_validation_result.py
     family: O
+    content_sha1: 5ad49b47eb9b3fbe4bfc26aac39655643d758c6f
+  - path: src/omnibase_core/models/container/model_service_health_validation_result.py
+    family: O
+    content_sha1: 5bbd1afb63996b9d4575f313c4f63afdc1e90899
+  - path: src/omnibase_core/models/container/model_service_health_validation_result.py
+    family: O
     content_sha1: 76fea7f818d0e000f11d38c67f9ff775b86f84bb
   - path: src/omnibase_core/models/context/model_knowledge_context_bundle.py
     family: O
@@ -1963,7 +2038,19 @@ entries:
     content_sha1: 913cae7373bddffa60c3e8832d6c574c2f63ca45
   - path: src/omnibase_core/models/contracts/model_contract_patch.py
     family: O
+    content_sha1: 05426732875bfa1785b55c283b2ece42fccb2571
+  - path: src/omnibase_core/models/contracts/model_contract_patch.py
+    family: O
+    content_sha1: 5de042671fe7b75816d52e0b494cfa0652c96d9a
+  - path: src/omnibase_core/models/contracts/model_contract_patch.py
+    family: O
     content_sha1: 64cbb68301750794aabecaf972ee837413300f44
+  - path: src/omnibase_core/models/contracts/model_contract_patch.py
+    family: O
+    content_sha1: 64cbb68301750794aabecaf972ee837413300f44
+  - path: src/omnibase_core/models/contracts/model_contract_patch.py
+    family: O
+    content_sha1: b456a1ae4ede450f63dc709a5bd173b129a6f47f
   - path: src/omnibase_core/models/contracts/model_contract_patch.py
     family: O
     content_sha1: b456a1ae4ede450f63dc709a5bd173b129a6f47f
@@ -2648,6 +2735,15 @@ entries:
   - path: src/omnibase_core/models/core/model_metadata_tool_collection.py
     family: O
     content_sha1: 0de1414166d4a57be5d328cad47c51c74c5bdf2f
+  - path: src/omnibase_core/models/core/model_metadata_tool_collection.py
+    family: O
+    content_sha1: 3a19102735ca7034db17f6382b6acf5304988816
+  - path: src/omnibase_core/models/core/model_metadata_tool_collection.py
+    family: O
+    content_sha1: 9f1275f0288e4207a14db606f6231b38c84f2112
+  - path: src/omnibase_core/models/core/model_missing_tool.py
+    family: O
+    content_sha1: 22fc5617ddbb79b141ffebdce859caa59c911c3b
   - path: src/omnibase_core/models/core/model_missing_tool.py
     family: O
     content_sha1: 5f256b9089385bc5ea1724e85e943788b707e886
@@ -2915,6 +3011,9 @@ entries:
   - path: src/omnibase_core/models/dispatch/model_dispatch_claim.py
     family: O
     content_sha1: 1ec794a281c7a2e53d40417f9b214a436fe8a3bd
+  - path: src/omnibase_core/models/dispatch/model_handler_output.py
+    family: O
+    content_sha1: 59f28cc6ec3699a81cf56c5a6a5bd42d6969be45
   - path: src/omnibase_core/models/dispatch/model_handler_registration.py
     family: O
     content_sha1: 2072fcf04e778e24b2e054092262ce089b2b8d9f
@@ -2945,6 +3044,12 @@ entries:
   - path: src/omnibase_core/models/event_bus/model_event_bus_input_state.py
     family: O
     content_sha1: 59c02b27a1bbca9299318d42d4ac2f045711a776
+  - path: src/omnibase_core/models/event_bus/model_producer_health_status.py
+    family: O
+    content_sha1: 7d6dd0ee39d72f71f9cb9a27dfa789624414d4de
+  - path: src/omnibase_core/models/event_bus/model_producer_health_status.py
+    family: O
+    content_sha1: 815eb27fc8b067405ccb64dfe01097f8ac7bb55f
   - path: src/omnibase_core/models/event_bus/model_producer_health_status.py
     family: O
     content_sha1: a9c7ee8cdb068933bce7950a8fc467d321aa576e
@@ -3265,6 +3370,12 @@ entries:
     content_sha1: b99b1632c743d1579c5e6a20737109abfe0b266d
   - path: src/omnibase_core/models/infrastructure/progress/model_progress_milestones.py
     family: O
+    content_sha1: 2140d47cd50efc3936e5def5970ef46f354738ab
+  - path: src/omnibase_core/models/infrastructure/progress/model_progress_milestones.py
+    family: O
+    content_sha1: 5295c27c5a03a3b8945563d0a1b82f317a9e3176
+  - path: src/omnibase_core/models/infrastructure/progress/model_progress_milestones.py
+    family: O
     content_sha1: 9f830939e0696f47939404292cba97ff41da2865
   - path: src/omnibase_core/models/intelligence/model_intent_classification_output.py
     family: O
@@ -3278,6 +3389,12 @@ entries:
   - path: src/omnibase_core/models/invariant/model_invariant_violation_detail.py
     family: O
     content_sha1: 3d2615bab61ee2849a2c92e0040bbc5f3fb900bc
+  - path: src/omnibase_core/models/invariant/model_invariant_violation_detail.py
+    family: O
+    content_sha1: b3b531c7629870a5cdd2d2a0197db2e84b201836
+  - path: src/omnibase_core/models/invariant/model_invariant_violation_detail.py
+    family: O
+    content_sha1: bf9797f66afe466b711fe3c9bd2d7ce22e628b00
   - path: src/omnibase_core/models/lane_work/model_lane_work_action.py
     family: O
     content_sha1: 211c4928e7025a4cd8f74d3253104b165e924ee7
@@ -4094,6 +4211,15 @@ entries:
   - path: src/omnibase_core/nodes/node_direct_model_call_check_compute/_scan.py
     family: O
     content_sha1: b08d8f4a682d8e9f74df7106ea2f4bef384e9894
+  - path: src/omnibase_core/nodes/node_direct_model_call_check_compute/_value.py
+    family: O
+    content_sha1: 0d2dd85a195e92436da5157d8f3990472f13b2fa
+  - path: src/omnibase_core/nodes/node_direct_model_call_check_compute/_value.py
+    family: O
+    content_sha1: 7a5feaeb3eb3a236865871c685703f264a919d5d
+  - path: src/omnibase_core/nodes/node_direct_model_call_check_compute/_value.py
+    family: O
+    content_sha1: bb9c3f692bbb591bc68c68fe7bbf1dc8d8fec68b
   - path: src/omnibase_core/nodes/node_direct_model_call_check_effect/handler.py
     family: O
     content_sha1: 5754a3d6db7486a69e5085e03e45fef7da1647ff
@@ -4255,6 +4381,15 @@ entries:
     content_sha1: 82e20ae9d853c6d4a2c311463a7f3419cfda860f
   - path: src/omnibase_core/rendering/renderer_report_cli.py
     family: O
+    content_sha1: 0a301ae589d286e2224a306a2f47f7b5ecf7c454
+  - path: src/omnibase_core/rendering/renderer_report_cli.py
+    family: O
+    content_sha1: 15b381481ee68fb924ead0638c57f4c21c5eb28e
+  - path: src/omnibase_core/rendering/renderer_report_cli.py
+    family: O
+    content_sha1: 3a204bcef5f9af626bf0b3d9c3c79c63769b80df
+  - path: src/omnibase_core/rendering/renderer_report_cli.py
+    family: O
     content_sha1: 85955a756cb22aeea80fbbaf6eabbd1f3c3ba789
   - path: src/omnibase_core/rendering/renderer_report_cli.py
     family: O
@@ -4262,6 +4397,12 @@ entries:
   - path: src/omnibase_core/rendering/renderer_report_cli.py
     family: O
     content_sha1: 9791be7ea7d452c2abcbe3de6981ac105573f110
+  - path: src/omnibase_core/rendering/renderer_report_cli.py
+    family: O
+    content_sha1: 9bd43465f30334bc2d3e9f7f5a4ef70a7c1a627e
+  - path: src/omnibase_core/rendering/renderer_report_cli.py
+    family: O
+    content_sha1: ac276d41faa5d197d9918a477bcd19a32bd12a54
   - path: src/omnibase_core/rendering/renderer_report_html.py
     family: B
     content_sha1: 33b86b03e32369807cd68c857d8b381a8b59ad03
@@ -4270,7 +4411,16 @@ entries:
     content_sha1: 82e20ae9d853c6d4a2c311463a7f3419cfda860f
   - path: src/omnibase_core/rendering/renderer_report_html.py
     family: O
+    content_sha1: 04e052bf8ffd29c8b42407723ffacc344aa71d30
+  - path: src/omnibase_core/rendering/renderer_report_html.py
+    family: O
     content_sha1: 922b868f1abf3aab34c4f2713134df81edc6ab81
+  - path: src/omnibase_core/rendering/renderer_report_html.py
+    family: O
+    content_sha1: 922b868f1abf3aab34c4f2713134df81edc6ab81
+  - path: src/omnibase_core/rendering/renderer_report_html.py
+    family: O
+    content_sha1: f609e6ce3ddd3bdf9000eafe92258819fbd59cc9
   - path: src/omnibase_core/rendering/renderer_report_markdown.py
     family: B
     content_sha1: 33b86b03e32369807cd68c857d8b381a8b59ad03
@@ -4417,12 +4567,24 @@ entries:
     content_sha1: c2ae5822c3c92c82560d39de199534005db8c77d
   - path: src/omnibase_core/utils/util_security.py
     family: O
+    content_sha1: 0bcd03c244b454a8c5a6ce5fc4e8775e021b834e
+  - path: src/omnibase_core/utils/util_security.py
+    family: O
+    content_sha1: 237bcd3175efff6e42a16f320102a91d3e1d8310
+  - path: src/omnibase_core/utils/util_security.py
+    family: O
     content_sha1: cbef3198deec7c84ac97e6ff5ab31ca7b1afc17a
   - path: src/omnibase_core/utils/util_security.py
     family: O
     content_sha1: e1d9e273c90c2796f5ea301ff804e3ab71145567
+  - path: src/omnibase_core/utils/util_security.py
+    family: O
+    content_sha1: f337b570fd78a4fa32cfb38b00f7f39ba0d04a1f
   - path: src/omnibase_core/utils/util_stability_calculator.py
     family: B
+    content_sha1: 01b182cf76435626b51f747ae4f4bec86956adeb
+  - path: src/omnibase_core/utils/util_stability_calculator.py
+    family: O
     content_sha1: 01b182cf76435626b51f747ae4f4bec86956adeb
   - path: src/omnibase_core/utils/util_stability_calculator.py
     family: O
@@ -4442,6 +4604,9 @@ entries:
   - path: src/omnibase_core/utils/util_stability_calculator.py
     family: O
     content_sha1: 8c006006b33172e3d4149aa4ed3ce29f367cd482
+  - path: src/omnibase_core/utils/util_stability_calculator.py
+    family: O
+    content_sha1: a16ddb8af2b4a4afa2f8161faadff0bc1a7fdd44
   - path: src/omnibase_core/utils/util_stability_calculator.py
     family: O
     content_sha1: d3e4fce127e62a9063e0ee0a32ef1a71c99d80f5
@@ -4478,6 +4643,21 @@ entries:
   - path: src/omnibase_core/utils/util_topic_suffix.py
     family: O
     content_sha1: c5833b7d97b6828f38371105aeb0f9ebb37fbca8
+  - path: src/omnibase_core/utils/util_workflow_executor.py
+    family: O
+    content_sha1: 1efb10841b770581b9879fb16cc6a4b0064275d9
+  - path: src/omnibase_core/utils/util_workflow_executor.py
+    family: O
+    content_sha1: 57a657892624b3874375cab0c0db552ccac849b6
+  - path: src/omnibase_core/utils/util_workflow_executor.py
+    family: O
+    content_sha1: 69d6fac41f71115722550096f1ef39b2ea646920
+  - path: src/omnibase_core/utils/util_workflow_executor.py
+    family: O
+    content_sha1: c2e89cc784587529035b7b2a56cd7aad69275ed9
+  - path: src/omnibase_core/utils/util_workflow_executor.py
+    family: O
+    content_sha1: f221590b570aa21bc43ee511bfda0ee49fa3fb42
   - path: src/omnibase_core/validation/__init__.py
     family: O
     content_sha1: 1e6aae490b1a6a2d1f1b8b4d50b6bc37bf20b847
@@ -4516,6 +4696,9 @@ entries:
     content_sha1: 39c734bf92b5503232593a7b07d952d7a06dde0e
   - path: src/omnibase_core/validation/checker_workflow_linter.py
     family: O
+    content_sha1: 464d0561b947e1b0f0c33f23327abb0f4ab3c4fb
+  - path: src/omnibase_core/validation/checker_workflow_linter.py
+    family: O
     content_sha1: 620eae3662f6d925ef746ff9446b007c342d1b6d
   - path: src/omnibase_core/validation/checker_workflow_linter.py
     family: O
@@ -4525,7 +4708,16 @@ entries:
     content_sha1: c185ebea3ece5f4d19f5ba08f1b9745afc981a67
   - path: src/omnibase_core/validation/checker_workflow_linter.py
     family: O
+    content_sha1: c185ebea3ece5f4d19f5ba08f1b9745afc981a67
+  - path: src/omnibase_core/validation/checker_workflow_linter.py
+    family: O
     content_sha1: d3b63030dadd370bafcf3cdafc14370836b55d91
+  - path: src/omnibase_core/validation/checker_workflow_linter.py
+    family: O
+    content_sha1: e183c09c02c3385ac8532cffdf90609b1a0bdc61
+  - path: src/omnibase_core/validation/checker_workflow_linter.py
+    family: O
+    content_sha1: e852f7f4da419091c58fbffc14e43f1e4b60eeb5
   - path: src/omnibase_core/validation/checker_workflow_linter.py
     family: O
     content_sha1: ec9068042ded8542244a02b0588e40dee01fe7a6

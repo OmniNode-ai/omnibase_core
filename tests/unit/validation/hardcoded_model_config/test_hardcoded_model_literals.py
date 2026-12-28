@@ -222,6 +222,12 @@ MUTATIONS: list[tuple[str, str, str, object]] = [
         "violation_literal_operational_number_count.py",
         ["never"],
     ),
+    (
+        "O",
+        "default_key_names",
+        "violation_literal_operational_number_key.py",
+        ["never"],
+    ),
     ("G", "hosts", "violation_literal_first_party_url_literal.py", ["other.invalid"]),
     ("G", "scheme_patterns", "violation_literal_first_party_url_literal.py", []),
     ("G", "placeholder_pattern", "violation_literal_first_party_url.py", "NEVER_X"),

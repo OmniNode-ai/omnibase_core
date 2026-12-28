@@ -28,24 +28,32 @@ organisation, the registry repository names, the lab host names) are arguments o
 
 Two further kinds of family O (OMN-28658), Python only:
 
-* a cut: a slice that is read, whose upper border is a written number or whose lower
-  border is a negative written number, also through a named constant of a module, class or
-  function (that constant's line is a finding too). The nearest binding counts; a name
-  bound more than once, or to anything but a written number, is unknown and not followed.
-  :func:`border_is_finding` states the exemptions.
+* a cut: a slice that is read, whose upper border is written or whose lower border is a
+  negative written number. :func:`border_is_finding` states the exemptions.
 * a written count: a written number under a name the row's ``default_name_parts`` list
   (rows, page size, pass mark and the like), as a parameter or ``Field`` default, a call
-  keyword or an assignment in any scope; not an enum member, not the start of a counter.
+  keyword or an assignment in any scope, or under a name of the row's
+  ``default_key_names`` list as a dictionary key or the second argument of ``.get``; not
+  an enum member, not the start of a counter.
+
+A border or a count is *written* when it can be worked out from the source of its own file
+(:func:`written_number`). A written number minus anything is written, because the ceiling
+stands in the source. An imported name is written whatever it holds: a value of the
+settings store arrives as a parameter, a record's attribute or a return value, never by an
+import. No other file is opened. The finding stands on the line of the cut or count, and on
+each other line of this file that holds a number or imported name it was worked out from;
+for an import the key holds the name as written and its import binding.
 
 Such a finding is keyed by the chain of headers above its number and by the smallest simple
 statement, signature or header that holds it, written back from the syntax tree, never by the
 line: a changed number, cut value or owner makes a new key; line breaks, moves inside one arm and
 edits of other statements do not. Known limit: two numbers that both stand on the list and change
 places between two statements with the same text and the same chain of headers are not seen.
-Not seen at all: whether what is cut is a result or a decoration, a border computed by an
-expression, a constant imported from another module or held on another object, a number
-under a count's name as a dictionary key, and a cut made by a shell or YAML command
-other than those the row's text patterns name.
+Not seen at all: whether what is cut is a result or a decoration; a number raised in the
+file an imported name comes from (the listed cut stays and may not be copied); a value of a
+local object, a call, a value read at run time, a base class of another file, a name a star
+import brings, a ``slice()`` object, a walrus target, and a cut made by a shell or YAML
+command other than those the row's text patterns name.
 
 Python is judged on its syntax tree, so a comment is not there and a docstring is prose.
 Other text forms are judged line by line with comments removed.
@@ -90,8 +98,13 @@ if TYPE_CHECKING:
 Hit = tuple[int, "LiteralFamily", str]
 # A hit and, for the two kinds keyed by their place in the tree, the key text (else None).
 KeyedHit = tuple[int, "LiteralFamily", str, str | None]
-# A written number a name stands for: value, assigning statement, value node.
-_Constant = tuple[int, ast.stmt, ast.expr]
+# A line a written value was worked out from: the node on that line; the statement or
+# header whose key names it (None: the node itself); what stands there (``N = 300``,
+# ``300``, ``imported N``); and the key of an imported name (None: keyed as said).
+_Place = tuple[ast.expr | ast.alias, ast.AST | None, str, str | None]
+# A value worked out from the source, and its places; a None value is a number that
+# is in another file.
+Written = tuple[float | None, tuple[_Place, ...]]
 
 _FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 _Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
@@ -169,6 +182,7 @@ def load_rule_set(
         o_value_passthrough_calls=rule_strings(o, "value_passthrough_calls"),
         o_value_key_calls=rule_strings(o, "value_key_calls"),
         o_default_name_parts=rule_strings(o, "default_name_parts"),
+        o_default_key_names=rule_strings(o, "default_key_names"),
         g_hosts=rule_strings(g, "hosts"),
         g_scheme_patterns=rule_strings(g, "scheme_patterns"),
         g_placeholder_pattern=rule_string(g, "placeholder_pattern"),
@@ -500,53 +514,52 @@ class _Bindings:
             return self.nearest_class(at)
         return self.classes.get(base.id)
 
-    def _one(self, nodes: list[ast.AST]) -> _Constant | None:
-        """A written whole number, when exactly one binding gives it."""
-        if len(nodes) != 1:
-            return None
-        assigned = _assigned(nodes[0], self.parents)
-        if assigned is None:
-            return None
-        number = _int_border(assigned[1])
-        return None if number is None else (number, assigned[0], assigned[1])
+    def _import_place(self, alias: ast.alias, shown: str) -> _Place:
+        statement = self.parents[alias]
+        origin = alias.name
+        if isinstance(statement, ast.ImportFrom):
+            origin = f"{'.' * statement.level}{statement.module or ''}:{origin}"
+        if alias.asname:
+            origin = f"{origin} as {alias.asname}"
+        chain = _place_key(statement, self.parents).removesuffix(ast.unparse(statement))
+        return alias, None, f"imported {shown}", f"{chain}import {shown} from {origin}"
 
-    def _attribute(
+    def _attribute_nodes(
         self, owner: ast.ClassDef, name: str, seen: set[str]
-    ) -> _Constant | None:
+    ) -> list[ast.AST]:
+        """The bindings of a class attribute, searched up the bases of this file."""
         nodes = [
             *self.scope(owner).get(name, []),
             *self.attributes.get(owner, {}).get(name, []),
         ]
-        if nodes:
-            return self._one(nodes)
         seen.add(owner.name)
-        for base in owner.bases:
+        for base in () if nodes else owner.bases:
             parent = self.classes.get(_dotted(base))
             if parent is not None and parent.name not in seen:
-                return self._attribute(parent, name, seen)
-        return None
+                return self._attribute_nodes(parent, name, seen)
+        return nodes
 
-    def constant(self, node: ast.expr) -> _Constant | None:
-        """The written number a name or attribute stands for; None when unknown.
-
-        The nearest binding scope counts. A name bound more than once there, or bound
-        to anything but a written number, is unknown.
-        """
-        if isinstance(node, ast.Attribute):
-            owner = self.owner_class(node.value, node)
-            return None if owner is None else self._attribute(owner, node.attr, set())
-        if not isinstance(node, ast.Name):
-            return None
+    def _name_nodes(self, node: ast.Name) -> list[ast.AST]:
+        """The bindings of the innermost scope that binds the name of ``node``."""
         current: ast.AST = node
         inside_function = False
         while current in self.parents:
-            current = self.parents[current]
+            child, current = current, self.parents[current]
             if isinstance(current, ast.Lambda | _Comprehension):
-                if _binds(current, node.id):
-                    return None
+                if child is not getattr(current, "args", None) and _binds(
+                    current, node.id
+                ):
+                    return [
+                        bound
+                        for bound in ast.walk(current)
+                        if isinstance(bound, ast.arg) and bound.arg == node.id
+                    ] or [current]
                 inside_function = True
                 continue
             if isinstance(current, _FunctionNode):
+                # A default or a decorator is read outside the function.
+                if child is current.args or child in current.decorator_list:
+                    continue
                 inside_function = True
             elif isinstance(current, ast.ClassDef):
                 if inside_function:
@@ -555,8 +568,73 @@ class _Bindings:
                 continue
             nodes = self.scope(current).get(node.id)
             if nodes:
-                return None if node.id in self.rebound else self._one(nodes)
-        return None
+                if node.id in self.rebound and not any(
+                    isinstance(bound, ast.alias) for bound in nodes
+                ):
+                    return [current]
+                return nodes
+        return []
+
+    def _binding_nodes(self, node: ast.expr) -> list[ast.AST]:
+        if isinstance(node, ast.Name):
+            return self._name_nodes(node)
+        if isinstance(node, ast.Attribute):
+            owner = self.owner_class(node.value, node)
+            if owner is not None:
+                return self._attribute_nodes(owner, node.attr, set())
+        return []
+
+    def _bound_value(self, bound: ast.AST) -> tuple[ast.AST, ast.expr] | None:
+        """The statement or header that gives ``bound`` its value, and the value."""
+        if isinstance(bound, ast.arg):
+            arguments = self.parents.get(bound)
+            if not isinstance(arguments, ast.arguments):
+                return None
+            for arg, default in _defaults(arguments):
+                if arg is bound:
+                    return default, default
+            return None
+        return _assigned(bound, self.parents)
+
+    def follow(self, node: ast.expr, seen: frozenset[ast.AST]) -> Written | None:
+        """What a name or attribute stands for, by the only binding it has.
+
+        A name an import binds is written whatever it holds, as is an attribute of an
+        imported module or object. A name bound twice, or by a loop, a comprehension,
+        ``with`` or ``global``, is not written.
+        """
+        shown = ast.unparse(node)
+        nodes = self._binding_nodes(node)
+        aliases = [bound for bound in nodes if isinstance(bound, ast.alias)]
+        if not nodes and isinstance(node, ast.Attribute):
+            root: ast.expr = node
+            while isinstance(root, ast.Attribute):
+                root = root.value
+            if isinstance(root, ast.Name):
+                aliases = [
+                    bound
+                    for bound in self._name_nodes(root)
+                    if isinstance(bound, ast.alias)
+                ]
+        if aliases:
+            return None, tuple(self._import_place(alias, shown) for alias in aliases)
+        if len(nodes) != 1 or nodes[0] in seen:
+            return None
+        given = self._bound_value(nodes[0])
+        if given is None:
+            return None
+        found = written_number(given[1], self, seen | {nodes[0]})
+        if found is None:
+            return None
+        value, places = found
+        stated = "" if value is None else f" = {value}"
+        return value, ((given[1], given[0], f"{shown}{stated}", None), *places)
+
+    def text_length(self, node: ast.expr) -> int | None:
+        """The length of the text literal a name's only binding gives it."""
+        nodes = self._binding_nodes(node)
+        given = self._bound_value(nodes[0]) if len(nodes) == 1 else None
+        return None if given is None else _literal_length(given[1])
 
     def is_counter(self, target: ast.expr, statement: ast.AST) -> bool:
         """Whether the assigned name is stepped: ``x += 1`` or ``x = f(x)``."""
@@ -779,32 +857,174 @@ def _place_key(node: ast.AST, parents: Mapping[ast.AST, ast.AST]) -> str:
     return "\n".join((*chain, ast.unparse(path[-1])))
 
 
+def _literal_length(node: ast.expr) -> int | None:
+    """The length of a ``str`` or ``bytes`` literal."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str | bytes):
+        return len(node.value)
+    return None
+
+
+def _read_default(node: ast.Call) -> ast.expr | None:
+    """The default of ``.get(name, default)`` or ``os.getenv(name, default)``."""
+    if isinstance(node.func, ast.Attribute) and node.func.attr == "get":
+        return node.args[1] if len(node.args) > 1 else None
+    if _dotted(node.func) != "os.getenv":
+        return None
+    if len(node.args) > 1:
+        return node.args[1]
+    return next((kw.value for kw in node.keywords if kw.arg == "default"), None)
+
+
+def _text_number(node: ast.expr) -> Written | None:
+    """A number written as a text, as an environment default or for ``int()``."""
+    text = _string(node)
+    if text is None:
+        return None
+    for convert in (int, float):
+        try:
+            value = convert(text)
+        except ValueError:
+            continue
+        return value, ((node, None, text, None),)
+    return None
+
+
+def _combined(
+    parts: Sequence[Written], value: Callable[[list[float]], float]
+) -> Written:
+    """``parts`` as one written value; unknown when any part's number is elsewhere."""
+    places = tuple(place for _value, held in parts for place in held)
+    known = [number for number, _places in parts if number is not None]
+    return value(known) if len(known) == len(parts) else None, places
+
+
+def _written_call(
+    node: ast.Call, scope: _Bindings, seen: frozenset[ast.AST]
+) -> Written | None:
+    name = _dotted(node.func)
+    plain = not node.keywords and not any(isinstance(a, ast.Starred) for a in node.args)
+    if name == "len" and plain and len(node.args) == 1:
+        arg = node.args[0]
+        length = _literal_length(arg)
+        if length is None:
+            length = scope.text_length(arg)
+        if length is None:
+            return None
+        return length, ((arg, None, ast.unparse(arg), None),)
+    if name in ("min", "max") and plain and len(node.args) > 1:
+        parts = [written_number(arg, scope, seen) for arg in node.args]
+        found = [part for part in parts if part is not None]
+        # One written part bounds a min from above; a max needs every part written.
+        if not found or (name == "max" and len(found) != len(parts)):
+            return None
+        return _combined(found, min if name == "min" else max)
+    if name in ("int", "float") and plain and len(node.args) == 1:
+        inner = written_number(node.args[0], scope, seen)
+        return _text_number(node.args[0]) if inner is None else inner
+    default = _read_default(node)
+    if default is None:
+        return None
+    if name in ("os.getenv", "os.environ.get") and _string(default) is not None:
+        return _text_number(default)
+    return written_number(default, scope, seen)
+
+
+def written_number(
+    expression: ast.expr, scope: _Bindings, seen: frozenset[ast.AST] = frozenset()
+) -> Written | None:
+    """The value ``expression`` can be worked out to from the source; None: it cannot.
+
+    ``scope`` holds the bindings of the file ``expression`` stands in; ``seen`` the
+    bindings already followed, so that ``A = B; B = A`` ends.
+    """
+    if isinstance(expression, ast.Constant):
+        number = _number(expression)
+        if number is None:
+            return None
+        return number, ((expression, None, str(number), None),)
+    if isinstance(expression, ast.Name | ast.Attribute):
+        return scope.follow(expression, seen)
+    if isinstance(expression, ast.UnaryOp):
+        if not isinstance(expression.op, ast.USub | ast.UAdd):
+            return None
+        inner = written_number(expression.operand, scope, seen)
+        if inner is None or isinstance(expression.op, ast.UAdd):
+            return inner
+        return _combined([inner], lambda known: -known[0])
+    if isinstance(expression, ast.BinOp):
+        left = written_number(expression.left, scope, seen)
+        if left is None:
+            return None
+        right = written_number(expression.right, scope, seen)
+        if isinstance(expression.op, ast.Sub):
+            # A written number minus anything: the ceiling stands in the source.
+            if right is None:
+                return left
+            return _combined([left, right], lambda known: known[0] - known[1])
+        if right is None:
+            return None
+        if isinstance(expression.op, ast.Add):
+            return _combined([left, right], sum)
+        if isinstance(expression.op, ast.Mult):
+            return _combined([left, right], lambda known: known[0] * known[1])
+        if isinstance(expression.op, ast.FloorDiv):
+            if right[0] == 0:
+                right = None, right[1]
+            return _combined([left, right], lambda known: known[0] // known[1])
+        return None
+    if isinstance(expression, ast.BoolOp):
+        if not isinstance(expression.op, ast.Or):
+            return None
+        # ``x or 300``: the written part is the ceiling.
+        operands = [written_number(v, scope, seen) for v in expression.values]
+        return next((o for o in reversed(operands) if o is not None), None)
+    if isinstance(expression, ast.IfExp):
+        # ``300 if c else 500``: written when both branches are.
+        body = written_number(expression.body, scope, seen)
+        orelse = written_number(expression.orelse, scope, seen)
+        if body is None or orelse is None:
+            return None
+        return _combined([body, orelse], lambda known: max(known, key=abs))
+    if isinstance(expression, ast.Call):
+        return _written_call(expression, scope, seen)
+    return None
+
+
+def _place_hits(
+    found: Written, prefix: str, line: int, parents: Mapping[ast.AST, ast.AST]
+) -> Iterator[KeyedHit]:
+    """A finding on each other line the value was worked out from.
+
+    A named definition and an imported name are always reported; a bare number or name
+    only on a line that no finding of this value stands on yet.
+    """
+    covered = {line}
+    for node, held, text, imported in found[1]:
+        named = held is not None or imported is not None
+        if not named and node.lineno in covered:
+            continue
+        covered.add(node.lineno)
+        key = imported or _place_key(held or node, parents)
+        yield node.lineno, "O", f"{prefix} {text}", key
+
+
 def _cut_hits(
     tree: ast.Module,
     rules: ModelHardcodedLiteralRuleSet,
     bindings: _Bindings,
 ) -> Iterator[KeyedHit]:
-    """A finding per written border, and one on the line of each constant used as one.
+    """A finding per written border, and one on each other line it was worked out from.
 
-    Only a slice that is read is a cut: a slice assigned to or deleted is not.
+    Only a slice that is read is a cut: a slice assigned to or deleted is not. An
+    imported number is taken for positive as written, so ``x[:N]`` and ``x[-N:]`` cut.
     """
     parents = bindings.parents
-    seen_constants: set[ast.expr] = set()
-
-    def constant(border: ast.expr | None) -> tuple[str, _Constant] | None:
-        if isinstance(border, ast.UnaryOp) and isinstance(border.op, ast.USub):
-            border = border.operand
-        if not isinstance(border, ast.Name | ast.Attribute):
-            return None
-        found = bindings.constant(border)
-        return None if found is None else (ast.unparse(border), found)
+    reported: set[KeyedHit] = set()
 
     def resolve(border: ast.expr | None) -> int | None:
-        named = constant(border)
-        if named is None:
-            return _int_border(border)
-        sign = -1 if isinstance(border, ast.UnaryOp) else 1
-        return sign * named[1][0]
+        found = None if border is None else written_number(border, bindings)
+        value = None if found is None else found[0]
+        return value if isinstance(value, int) else None
 
     for node in ast.walk(tree):
         if not (
@@ -818,29 +1038,35 @@ def _cut_hits(
             ("upper", node.slice.upper),
         )
         for side, border in borders:
-            value = resolve(border)
-            if border is None or value is None:
+            found = None if border is None else written_number(border, bindings)
+            if border is None or found is None:
                 continue
+            negated = isinstance(border, ast.UnaryOp) and isinstance(
+                border.op, ast.USub
+            )
+            value = found[0]
+            if value is None:
+                sign = -1 if negated else 1
+                shown = ast.unparse(border)
+            else:
+                if not isinstance(value, int):
+                    continue
+                sign, shown = value, str(value)
             if not border_is_finding(
                 side=side,
-                value=value,
-                position_use=_is_position_use(node, parents),
+                value=sign if value is None else value,
+                position_use=value is not None and _is_position_use(node, parents),
                 identifier_value=_is_identifier(node.value, rules),
-                format_width=_is_format_width(node, value, parents, resolve),
+                format_width=isinstance(value, int)
+                and _is_format_width(node, value, parents, resolve),
             ):
                 continue
-            matched = f"cut [{value}:]" if side == "lower" else f"cut [:{value}]"
+            matched = f"cut [{shown}:]" if side == "lower" else f"cut [:{shown}]"
             yield border.lineno, "O", matched, _place_key(border, parents)
-            named = constant(border)
-            if named is not None and named[1][2] not in seen_constants:
-                name, (number, statement, written) = named
-                seen_constants.add(written)
-                yield (
-                    written.lineno,
-                    "O",
-                    f"cut border {name} = {number}",
-                    _place_key(statement, parents),
-                )
+            for hit in _place_hits(found, "cut border", border.lineno, parents):
+                if hit not in reported:
+                    reported.add(hit)
+                    yield hit
 
 
 def _is_counted_name(name: str, rules: ModelHardcodedLiteralRuleSet) -> bool:
@@ -872,6 +1098,32 @@ def _assignments(
                 yield element, assigned[1]
 
 
+def _keyed_values(
+    node: ast.AST, rules: ModelHardcodedLiteralRuleSet
+) -> Iterator[tuple[str, ast.expr]]:
+    """``(key, value)`` of a dictionary entry, ``.get`` default or string subscript.
+
+    Only a key that is exactly one of the row's ``default_key_names`` counts: a fact
+    such as ``{"count": 3}`` is no limit.
+    """
+    pairs: list[tuple[ast.expr | None, ast.expr]] = []
+    if isinstance(node, ast.Dict):
+        pairs = list(zip(node.keys, node.values, strict=True))
+    elif isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "get":
+            pairs = [(node.args[0], node.args[1])] if len(node.args) > 1 else []
+    elif isinstance(node, ast.Assign):
+        pairs = [
+            (target.slice, node.value)
+            for target in node.targets
+            if isinstance(target, ast.Subscript)
+        ]
+    for key, value in pairs:
+        name = _string(key)
+        if name in rules.o_default_key_names:
+            yield name, value
+
+
 def _count_hits(
     tree: ast.Module,
     rules: ModelHardcodedLiteralRuleSet,
@@ -891,6 +1143,7 @@ def _count_hits(
     for node in ast.walk(tree):
         # (matched-text prefix, name, number node)
         declared: list[tuple[str, str, ast.expr]] = []
+        keyed = [("count", *pair) for pair in _keyed_values(node, rules)]
         if isinstance(node, ast.Assign | ast.AnnAssign):
             default = _field_default_node(node.value, rules)
             if default is not None:
@@ -914,26 +1167,23 @@ def _count_hits(
                 for kw in node.keywords
                 if kw.arg and not (field and kw.arg in rules.o_constraint_keywords)
             ]
-        for kind, name, written in declared:
-            number = _number(written)
-            if (
-                number is None
-                or number <= rules.o_value_floor
-                or not _is_counted_name(name, rules)
-            ):
+        counted = [item for item in declared if _is_counted_name(item[1], rules)]
+        for kind, name, written in [*counted, *keyed]:
+            found = written_number(written, bindings)
+            if found is None:
                 continue
+            number = found[0]
+            if number is not None and number <= rules.o_value_floor:
+                continue
+            shown = ast.unparse(written) if number is None else number
             line = written.lineno
-            if (line, f"{name}={number}") in reported or (
+            if (line, f"{name}={shown}") in reported or (
                 line,
-                f"{name} = {number}",
+                f"{name} = {shown}",
             ) in reported:
                 continue
-            yield (
-                written.lineno,
-                "O",
-                f"{kind} {name}={number}",
-                _place_key(written, parents),
-            )
+            yield line, "O", f"{kind} {name}={shown}", _place_key(written, parents)
+            yield from _place_hits(found, "count value", line, parents)
 
 
 def _defaults(node: ast.arguments) -> list[tuple[ast.arg, ast.expr]]:
@@ -1236,11 +1486,16 @@ def scan_keyed(
                 hits = list(hits)
                 placed = list(_cut_hits(tree, rules, bindings))
                 borders = {(hit[0], hit[3]) for hit in placed}
-                placed += [
-                    hit
-                    for hit in _count_hits(tree, rules, bindings, hits)
-                    if not (hit[2].startswith("count ") and (hit[0], hit[3]) in borders)
-                ]
+                for hit in _count_hits(tree, rules, bindings, hits):
+                    # A count's own line that a border already reports, or a line a
+                    # count's value shares with a finding, is not reported twice.
+                    if hit[2].startswith("count ") and (hit[0], hit[3]) in borders:
+                        continue
+                    if hit[2].startswith("count value ") and any(
+                        (hit[0], hit[3]) == (other[0], other[3]) for other in placed
+                    ):
+                        continue
+                    placed.append(hit)
     else:
         hits = _text_hits(path, text, rules)
     if "K" in rules.families():
