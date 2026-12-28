@@ -28,7 +28,7 @@ JOB = "precommit-suite"
 FACTS = "node_canonical_architecture_facts_effect"
 CHECK = "node_canonical_architecture_check_compute"
 PIN = re.compile(
-    r"omnimarket @ git\+https://github\.com/OmniNode-ai/omnimarket@([0-9a-f]{40})"
+    r"omnimarket @ git\+https://github\.com/OmniNode-ai/omnimarket@(dev-[0-9]{14}-[0-9a-f]{12})"
 )
 
 
