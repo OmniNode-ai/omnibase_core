@@ -361,6 +361,8 @@ def test_text_cut_nearest_constant_is_the_one_judged() -> None:
         # An identifier width, in a class and in a function.
         "class C:\n    WIDTH = 12\n\n    def f(self, sha):\n        return sha[:self.WIDTH]\n",
         _fn("width = 12", "return head_sha[:width]", args="head_sha"),
+        # A method does not see a class body name by its bare name.
+        "class C:\n    N = 300\n\n    def f(self, x):\n        return x[:N]\n",
         # A local name that is not a written number hides the constant.
         "N = 300\n" + _fn("N = read()", "return x[:N]"),
         # A method does not see a class body name without self.
@@ -389,6 +391,10 @@ def test_text_cut_through_a_name_that_is_no_written_constant_passes(
     [
         _fn("return t[:300], t[900:]"),
         _fn("a, b = t[:300], t[900:]"),
+        # A split kept under one name is not the two-name form.
+        _fn("pair = (t[:300], t[300:])"),
+        # Nor is a split handed to a call.
+        _fn("publish((t[:300], t[300:]))"),
     ],
 )
 def test_text_cut_unequal_borders_of_a_split_are_refused(source: str) -> None:

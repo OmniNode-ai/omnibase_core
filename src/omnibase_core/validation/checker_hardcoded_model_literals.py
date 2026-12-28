@@ -435,8 +435,9 @@ def _assigned(
 class _Bindings:
     """Every name and class attribute one file binds, read once per scope."""
 
-    def __init__(self, tree: ast.Module, parents: Mapping[ast.AST, ast.AST]) -> None:
+    def __init__(self, tree: ast.Module) -> None:
         self.tree = tree
+        parents = _parent_map(tree)
         self.parents = parents
         self.classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
         self._scopes: dict[ast.AST, dict[str, list[ast.AST]]] = {}
@@ -469,8 +470,6 @@ class _Bindings:
             for node in _own_nodes(scope):
                 if isinstance(node, ast.Global | ast.Nonlocal):
                     outside.update(node.names)
-                elif isinstance(node, ast.AnnAssign) and node.value is None:
-                    continue
                 elif not isinstance(self.parents.get(node), ast.comprehension):
                     annotated = self.parents.get(node)
                     if isinstance(annotated, ast.AnnAssign) and annotated.value is None:
@@ -783,13 +782,13 @@ def _place_key(node: ast.AST, parents: Mapping[ast.AST, ast.AST]) -> str:
 def _cut_hits(
     tree: ast.Module,
     rules: ModelHardcodedLiteralRuleSet,
-    parents: Mapping[ast.AST, ast.AST],
+    bindings: _Bindings,
 ) -> Iterator[KeyedHit]:
     """A finding per written border, and one on the line of each constant used as one.
 
     Only a slice that is read is a cut: a slice assigned to or deleted is not.
     """
-    bindings = _Bindings(tree, parents)
+    parents = bindings.parents
     seen_constants: set[ast.expr] = set()
 
     def constant(border: ast.expr | None) -> tuple[str, _Constant] | None:
@@ -876,7 +875,7 @@ def _assignments(
 def _count_hits(
     tree: ast.Module,
     rules: ModelHardcodedLiteralRuleSet,
-    parents: Mapping[ast.AST, ast.AST],
+    bindings: _Bindings,
     named: Sequence[Hit],
 ) -> Iterator[KeyedHit]:
     """Written numbers under a count's name, wherever the name stands.
@@ -888,7 +887,7 @@ def _count_hits(
     counted twice.
     """
     reported = {(line, matched) for line, family, matched in named if family in "OB"}
-    bindings = _Bindings(tree, parents)
+    parents = bindings.parents
     for node in ast.walk(tree):
         # (matched-text prefix, name, number node)
         declared: list[tuple[str, str, ast.expr]] = []
@@ -1233,13 +1232,13 @@ def scan_keyed(
         else:
             hits = _python_hits(tree, rules)
             if "O" in rules.families():
-                parents = _parent_map(tree)
+                bindings = _Bindings(tree)
                 hits = list(hits)
-                placed = list(_cut_hits(tree, rules, parents))
+                placed = list(_cut_hits(tree, rules, bindings))
                 borders = {(hit[0], hit[3]) for hit in placed}
                 placed += [
                     hit
-                    for hit in _count_hits(tree, rules, parents, hits)
+                    for hit in _count_hits(tree, rules, bindings, hits)
                     if not (hit[2].startswith("count ") and (hit[0], hit[3]) in borders)
                 ]
     else:

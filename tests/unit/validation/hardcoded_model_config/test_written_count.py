@@ -225,3 +225,7 @@ def test_written_count_constant_used_as_a_cut_is_one_finding_on_its_line() -> No
 )
 def test_written_count_name_of_todays_rule_stays_one_finding(source: str) -> None:
     assert len(places(source)) == 1
+
+
+def test_written_count_on_a_module_budget_line_stays_one_finding() -> None:
+    assert places("OUTPUT_ITEMS_BOUND = 12\n") == [(1, "B")]
