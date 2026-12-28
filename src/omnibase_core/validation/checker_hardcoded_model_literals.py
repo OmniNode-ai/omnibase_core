@@ -1501,8 +1501,8 @@ def scan_keyed(
     if "K" in rules.families():
         hits = [*hits, *_resource_hits(path, text, rules)]
     seen: dict[tuple[int, LiteralFamily], Hit] = {}
-    for hit in hits:
-        seen.setdefault((hit[0], hit[1]), hit)
+    for plain in hits:
+        seen.setdefault((plain[0], plain[1]), plain)
     # One finding per line for the numeric families: a line O already judges is not also B.
     operational = {line for line, family in seen if family == "O"}
     by_line: list[KeyedHit] = [
