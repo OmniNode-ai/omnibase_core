@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-28642
+title: New logic outside a node's handlers is refused in omnibase_core
+summary: One check-only hook of omnibase_core, which its hook suite job runs in CI, calls omnimarket's
+  architecture check at a pinned commit against the merge base. The criteria of the other two repositories
+  and the hosted refusal are not part of this change.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC5
+context:
+  ac_binding_provenance:
+    dod-omn28642-omnibase_core-wiring:
+      - label: AC5
+        criterion_hash: sha256:0193cf6c77edb1b8eeb80843645794f95bb51eaf827bc902c3c9c216fb666af8
+        proposed_by: lane=canonratchet-1715
+requirements:
+  - id: req-omn28642-wiring
+    statement: omnibase_core runs the shared check in a job its required summary needs.
+    acceptance:
+      - id: AC5
+        statement: 'AC5: omnibase_core runs the same check from a pinned omnimarket commit in a CI job
+          that its required summary needs, and as a check-only pre-commit hook'
+evidence_requirements:
+  - kind: tests
+    description: The hook suite job runs the hook, unskipped, against the merge base.
+    command: uv run --frozen pytest tests/ci/test_canonical_architecture_gate_wiring.py -q -n 0 --no-cov
+      -p no:randomly -k 'hook_suite_job or read_first or merge_tag'
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn28642-omnibase_core-wiring
+    description: The hook suite job runs the one check-only hook, unskipped, at one dev merge tag, never
+      a commit. The planted cases install that tag and run in the test suite.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC5
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/ci/test_canonical_architecture_gate_wiring.py -q -n
+          0 --no-cov -p no:randomly -k 'hook_suite_job or read_first or merge_tag'
+        cwd: .
+  - id: dod-omn28642-omnibase_core-integration-proof
+    description: The wiring test at the pushed revision on a lab worker. It binds no criterion.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: onex lab-work run --bus-lane dev --repo OmniNode-ai/omnibase_core --sha "$(git rev-parse
+          HEAD)" --lane dod-integration-proof-28642 --kind test -- uv run --frozen pytest tests/ci/test_canonical_architecture_gate_wiring.py
+          -q -n 0 --no-cov -p no:randomly
+        cwd: .

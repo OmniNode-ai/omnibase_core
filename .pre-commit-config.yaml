@@ -2720,6 +2720,27 @@ repos:
         require_serial: true
         stages: [pre-commit]
 
+  # OMN-28642: logic lives only in node handlers, declarations only in contracts. The facts node reads the staged
+  # change against its merge base with origin/dev, then the check node judges it, both with omnimarket's nodes at a
+  # pinned commit. The precommit-suite job runs every hook, so this is also the CI step. One hook, because the second
+  # node reads the file the first writes and hooks may be run side by side. OMNIBASE_PATH is left out, because the
+  # node command would otherwise demand the omnimarket commit of the host's workspace instead of the pinned one.
+  - repo: local
+    hooks:
+      - id: canonical-architecture-check
+        name: Canonical architecture ratchet (OMN-28642)
+        entry: >-
+          env -u PYTHONPATH -u OMNIBASE_PATH bash -c ' uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@dev-20261228022602-aeb1d7104d44"
+          python -m omnibase_core.cli.cli_commands node node_canonical_architecture_facts_effect "$@"
+          && uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@dev-20261228022602-aeb1d7104d44"
+          python -m omnibase_core.cli.cli_commands node node_canonical_architecture_check_compute --input
+          .onex_state/canonical_architecture/facts.json' --
+        language: system
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]
+
   # Demo-path topic coherence gate (OMN-12777)
   # Scoped to demo-path contracts (metadata.demo_path: true).
   # Fails on: orphan producers/consumers, publish/subscribe byte-mismatch,
