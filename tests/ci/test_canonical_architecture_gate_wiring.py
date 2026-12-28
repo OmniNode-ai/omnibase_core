@@ -97,6 +97,14 @@ def test_the_hook_suite_job_runs_the_hook_against_the_merge_base() -> None:
     assert len(set(PIN.findall(str(_hook()["entry"])))) == 1
 
 
+def test_the_hook_pins_a_dev_merge_tag_never_a_commit() -> None:
+    """A commit pin of a sibling repository is refused (OMN-18594)."""
+    entry = str(_hook()["entry"])
+    refs = re.findall(r"omnimarket(?:\.git)?@([^\"' ]+)", entry)
+    assert len(refs) == 2
+    assert [r for r in refs if not re.fullmatch(r"dev-[0-9]{14}-[0-9a-f]{12}", r)] == []
+
+
 def test_one_hook_to_read_first_and_only_check() -> None:
     """One hook: a runner that starts hooks side by side would judge a facts file not yet written."""
     hook = _hook()
