@@ -4,7 +4,7 @@
 schema_version: 1.0.0
 ticket_id: OMN-28642
 title: New logic outside a node's handlers is refused in omnibase_core
-summary: Two check-only hooks of omnibase_core, which its hook suite job runs in CI, call omnimarket's
+summary: One check-only hook of omnibase_core, which its hook suite job runs in CI, calls omnimarket's
   architecture check at a pinned commit against the merge base. The criteria of the other two repositories
   and the hosted refusal are not part of this change.
 is_seam_ticket: false
@@ -27,7 +27,7 @@ requirements:
           that its required summary needs, and as a check-only pre-commit hook'
 evidence_requirements:
   - kind: tests
-    description: The hook suite job runs both hooks, unskipped, against the merge base.
+    description: The hook suite job runs the hook, unskipped, against the merge base.
     command: uv run --frozen pytest tests/ci/test_canonical_architecture_gate_wiring.py -q -n 0 --no-cov
       -p no:randomly -k 'hook_suite_job or read_first'
 emergency_bypass:
@@ -36,8 +36,8 @@ emergency_bypass:
   follow_up_ticket_id: ''
 dod_evidence:
   - id: dod-omn28642-omnibase_core-wiring
-    description: The hook suite job runs both check-only hooks, unskipped, at one pinned commit. The planted
-      cases install that commit and run in the test suite.
+    description: The hook suite job runs the one check-only hook, unskipped, at one pinned commit. The
+      planted cases install that commit and run in the test suite.
     source: manual
     execution_scope: hosted_and_local
     binds_ac:

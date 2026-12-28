@@ -2720,26 +2720,21 @@ repos:
         require_serial: true
         stages: [pre-commit]
 
-  # OMN-28642: logic lives only in node handlers, declarations only in contracts. The first hook reads the staged
-  # change against its merge base with origin/dev, the second judges it, both with omnimarket's nodes at a pinned
-  # commit. The precommit-suite job runs every hook, so this is also the CI step. OMNIBASE_PATH is left out, because the
+  # OMN-28642: logic lives only in node handlers, declarations only in contracts. The facts node reads the staged
+  # change against its merge base with origin/dev, then the check node judges it, both with omnimarket's nodes at a
+  # pinned commit. The precommit-suite job runs every hook, so this is also the CI step. One hook, because the second
+  # node reads the file the first writes and hooks may be run side by side. OMNIBASE_PATH is left out, because the
   # node command would otherwise demand the omnimarket commit of the host's workspace instead of the pinned one.
   - repo: local
     hooks:
-      - id: canonical-architecture-facts
-        name: Canonical architecture ratchet, read the change (OMN-28642)
-        entry: env -u PYTHONPATH -u OMNIBASE_PATH uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@eea5043b32e9e59b3b2baff20726f6933d9d61b2"
-          python -m omnibase_core.cli.cli_commands node node_canonical_architecture_facts_effect
-        language: system
-        always_run: true
-        pass_filenames: false
-        require_serial: true
-        stages: [pre-commit]
       - id: canonical-architecture-check
         name: Canonical architecture ratchet (OMN-28642)
-        entry: env -u PYTHONPATH -u OMNIBASE_PATH uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@eea5043b32e9e59b3b2baff20726f6933d9d61b2"
+        entry: >-
+          env -u PYTHONPATH -u OMNIBASE_PATH bash -c ' uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@aeb1d7104d4435fa3fb806fa2a8872f6223affdf"
+          python -m omnibase_core.cli.cli_commands node node_canonical_architecture_facts_effect "$@"
+          && uv run --no-project --with "omnimarket @ git+https://github.com/OmniNode-ai/omnimarket@aeb1d7104d4435fa3fb806fa2a8872f6223affdf"
           python -m omnibase_core.cli.cli_commands node node_canonical_architecture_check_compute --input
-          .onex_state/canonical_architecture/facts.json
+          .onex_state/canonical_architecture/facts.json' --
         language: system
         always_run: true
         pass_filenames: false
