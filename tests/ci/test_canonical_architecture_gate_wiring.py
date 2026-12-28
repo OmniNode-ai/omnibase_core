@@ -28,7 +28,7 @@ JOB = "precommit-suite"
 FACTS = "node_canonical_architecture_facts_effect"
 CHECK = "node_canonical_architecture_check_compute"
 PIN = re.compile(
-    r"omnimarket @ git\+https://github\.com/OmniNode-ai/omnimarket@([0-9a-f]{40})"
+    r"omnimarket @ git\+https://github\.com/OmniNode-ai/omnimarket@(dev-[0-9]{14}-[0-9a-f]{12})"
 )
 
 
@@ -95,6 +95,14 @@ def test_the_hook_suite_job_runs_the_hook_against_the_merge_base() -> None:
     skipped = (ROOT / ".github/precommit-suite-skip.yaml").read_text(encoding="utf-8")
     assert "canonical-architecture" not in skipped
     assert len(set(PIN.findall(str(_hook()["entry"])))) == 1
+
+
+def test_the_hook_pins_a_dev_merge_tag_never_a_commit() -> None:
+    """A commit pin of a sibling repository is refused (OMN-18594)."""
+    entry = str(_hook()["entry"])
+    refs = re.findall(r"omnimarket(?:\.git)?@([^\"' ]+)", entry)
+    assert len(refs) == 2
+    assert [r for r in refs if not re.fullmatch(r"dev-[0-9]{14}-[0-9a-f]{12}", r)] == []
 
 
 def test_one_hook_to_read_first_and_only_check() -> None:

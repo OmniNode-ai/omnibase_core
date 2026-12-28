@@ -29,15 +29,15 @@ evidence_requirements:
   - kind: tests
     description: The hook suite job runs the hook, unskipped, against the merge base.
     command: uv run --frozen pytest tests/ci/test_canonical_architecture_gate_wiring.py -q -n 0 --no-cov
-      -p no:randomly -k 'hook_suite_job or read_first'
+      -p no:randomly -k 'hook_suite_job or read_first or merge_tag'
 emergency_bypass:
   enabled: false
   justification: ''
   follow_up_ticket_id: ''
 dod_evidence:
   - id: dod-omn28642-omnibase_core-wiring
-    description: The hook suite job runs the one check-only hook, unskipped, at one pinned commit. The
-      planted cases install that commit and run in the test suite.
+    description: The hook suite job runs the one check-only hook, unskipped, at one dev merge tag, never
+      a commit. The planted cases install that tag and run in the test suite.
     source: manual
     execution_scope: hosted_and_local
     binds_ac:
@@ -45,7 +45,7 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run --frozen pytest tests/ci/test_canonical_architecture_gate_wiring.py -q -n
-          0 --no-cov -p no:randomly -k 'hook_suite_job or read_first'
+          0 --no-cov -p no:randomly -k 'hook_suite_job or read_first or merge_tag'
         cwd: .
   - id: dod-omn28642-omnibase_core-integration-proof
     description: The wiring test at the pushed revision on a lab worker. It binds no criterion.
