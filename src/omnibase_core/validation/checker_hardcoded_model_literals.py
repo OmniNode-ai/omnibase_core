@@ -28,11 +28,14 @@ organisation, the registry repository names, the lab host names) are arguments o
 
 Two further kinds of family O (OMN-28658), Python only:
 
-* a cut: a slice whose upper border is a written number or whose lower border is a negative
-  written number, also through a module constant bound to a number (that constant's line is a
-  finding too). :func:`border_is_finding` states the exemptions.
-* a written count: a parameter default or a ``Field`` default under a name the row's
-  ``default_name_parts`` list (rows, page size, pass mark and the like).
+* a cut: a slice that is read, whose upper border is a written number or whose lower
+  border is a negative written number, also through a named constant of a module, class or
+  function (that constant's line is a finding too). The nearest binding counts; a name
+  bound more than once, or to anything but a written number, is unknown and not followed.
+  :func:`border_is_finding` states the exemptions.
+* a written count: a written number under a name the row's ``default_name_parts`` list
+  (rows, page size, pass mark and the like), as a parameter or ``Field`` default, a call
+  keyword or an assignment in any scope; not an enum member, not the start of a counter.
 
 Such a finding is keyed by the chain of headers above its number and by the smallest simple
 statement, signature or header that holds it, written back from the syntax tree, never by the
@@ -40,7 +43,8 @@ line: a changed number, cut value or owner makes a new key; line breaks, moves i
 edits of other statements do not. Known limit: two numbers that both stand on the list and change
 places between two statements with the same text and the same chain of headers are not seen.
 Not seen at all: whether what is cut is a result or a decoration, a border computed by an
-expression, a constant imported from another module, and a cut made by a shell or YAML command
+expression, a constant imported from another module or held on another object, a number
+under a count's name as a dictionary key, and a cut made by a shell or YAML command
 other than those the row's text patterns name.
 
 Python is judged on its syntax tree, so a comment is not there and a docstring is prose.
@@ -86,6 +90,8 @@ if TYPE_CHECKING:
 Hit = tuple[int, "LiteralFamily", str]
 # A hit and, for the two kinds keyed by their place in the tree, the key text (else None).
 KeyedHit = tuple[int, "LiteralFamily", str, str | None]
+# A written number a name stands for: value, assigning statement, value node.
+_Constant = tuple[int, ast.stmt, ast.expr]
 
 _FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 _Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
@@ -347,24 +353,6 @@ def _int_border(node: ast.expr | None) -> int | None:
     return None
 
 
-def _module_constants(tree: ast.Module) -> dict[str, tuple[int, ast.stmt, ast.expr]]:
-    """Module-level names last bound to a written whole number: value, statement, node."""
-    constants: dict[str, tuple[int, ast.stmt, ast.expr]] = {}
-    for statement in tree.body:
-        if not isinstance(statement, ast.Assign | ast.AnnAssign):
-            continue
-        value = statement.value
-        if value is None:
-            continue
-        number = _int_border(value)
-        for name in _target_names(statement):
-            if number is None:
-                constants.pop(name, None)
-            else:
-                constants[name] = (number, statement, value)
-    return constants
-
-
 def _parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     return {
         child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
@@ -382,50 +370,225 @@ def _own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
 
 
 def _binds(scope: ast.AST, name: str) -> bool:
-    """Whether ``scope`` itself binds ``name``, so that it hides a module constant."""
+    """Whether the comprehension or lambda ``scope`` binds ``name`` itself."""
+    targets: list[ast.AST]
     if isinstance(scope, _Comprehension):
-        return any(
-            isinstance(node, ast.Name) and node.id == name
-            for generator in scope.generators
-            for node in ast.walk(generator.target)
-        )
-    bound = False
-    for node in _own_nodes(scope):
-        if isinstance(node, ast.Global) and name in node.names:
+        targets = [generator.target for generator in scope.generators]
+    else:
+        targets = [scope.args] if isinstance(scope, ast.Lambda) else []
+    return any(
+        (isinstance(node, ast.Name) and node.id == name)
+        or (isinstance(node, ast.arg) and node.arg == name)
+        for target in targets
+        for node in ast.walk(target)
+    )
+
+
+def _bound_names(node: ast.AST) -> tuple[str, ...]:
+    """The names ``node`` itself binds in its scope."""
+    if isinstance(node, ast.Name):
+        return () if isinstance(node.ctx, ast.Load) else (node.id,)
+    if isinstance(node, ast.arg):
+        return (node.arg,)
+    if isinstance(node, ast.alias):
+        return (node.asname or node.name.split(".")[0],)
+    if isinstance(
+        node,
+        _FunctionNode | ast.ClassDef | ast.ExceptHandler | ast.MatchAs | ast.MatchStar,
+    ):
+        return (node.name,) if node.name else ()
+    if isinstance(node, ast.MatchMapping) and node.rest:
+        return (node.rest,)
+    return ()
+
+
+def _assigned(
+    target: ast.AST, parents: Mapping[ast.AST, ast.AST]
+) -> tuple[ast.stmt, ast.expr] | None:
+    """The assignment statement and the expression that ``target`` is given.
+
+    None for a loop, a ``with``, an augmented assignment or an unpacking of a value
+    that is not written out beside it.
+    """
+    owner = parents.get(target)
+    if isinstance(owner, ast.Assign):
+        return (owner, owner.value) if target in owner.targets else None
+    if isinstance(owner, ast.AnnAssign):
+        if owner.target is target and owner.value is not None:
+            return owner, owner.value
+        return None
+    if not isinstance(owner, ast.Tuple | ast.List):
+        return None
+    statement = parents.get(owner)
+    if not (
+        isinstance(target, ast.expr)
+        and isinstance(statement, ast.Assign)
+        and owner in statement.targets
+        and isinstance(statement.value, ast.Tuple | ast.List)
+        and len(statement.value.elts) == len(owner.elts)
+        and not any(isinstance(e, ast.Starred) for e in owner.elts)
+    ):
+        return None
+    return statement, statement.value.elts[owner.elts.index(target)]
+
+
+class _Bindings:
+    """Every name and class attribute one file binds, read once per scope."""
+
+    def __init__(self, tree: ast.Module, parents: Mapping[ast.AST, ast.AST]) -> None:
+        self.tree = tree
+        self.parents = parents
+        self.classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
+        self._scopes: dict[ast.AST, dict[str, list[ast.AST]]] = {}
+        # A name some function declares global or nonlocal and then binds.
+        self.rebound: set[str] = set()
+        self.attributes: dict[ast.ClassDef, dict[str, list[ast.AST]]] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, _FunctionNode):
+                own = list(_own_nodes(node))
+                declared = {
+                    name
+                    for n in own
+                    if isinstance(n, ast.Global | ast.Nonlocal)
+                    for name in n.names
+                }
+                self.rebound |= declared & {
+                    name for n in own for name in _bound_names(n)
+                }
+            elif isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+                owner = self.owner_class(node.value, node)
+                if owner is not None:
+                    table = self.attributes.setdefault(owner, {})
+                    table.setdefault(node.attr, []).append(node)
+
+    def scope(self, scope: ast.AST) -> dict[str, list[ast.AST]]:
+        """The nodes that bind each name of a module, class or function."""
+        if scope not in self._scopes:
+            table: dict[str, list[ast.AST]] = {}
+            outside: set[str] = set()
+            for node in _own_nodes(scope):
+                if isinstance(node, ast.Global | ast.Nonlocal):
+                    outside.update(node.names)
+                elif isinstance(node, ast.AnnAssign) and node.value is None:
+                    continue
+                elif not isinstance(self.parents.get(node), ast.comprehension):
+                    annotated = self.parents.get(node)
+                    if isinstance(annotated, ast.AnnAssign) and annotated.value is None:
+                        continue
+                    for name in _bound_names(node):
+                        table.setdefault(name, []).append(node)
+            self._scopes[scope] = {
+                name: nodes for name, nodes in table.items() if name not in outside
+            }
+        return self._scopes[scope]
+
+    def nearest_class(self, node: ast.AST) -> ast.ClassDef | None:
+        while node in self.parents:
+            node = self.parents[node]
+            if isinstance(node, ast.ClassDef):
+                return node
+        return None
+
+    def owner_class(self, base: ast.expr, at: ast.AST) -> ast.ClassDef | None:
+        """The class that ``self``, ``cls``, ``type(self)`` or a class name means."""
+        if isinstance(base, ast.Call) and _dotted(base.func) == "type" and base.args:
+            base = base.args[0]
+        elif isinstance(base, ast.Attribute) and base.attr == "__class__":
+            base = base.value
+        if not isinstance(base, ast.Name):
+            return None
+        if base.id in ("self", "cls"):
+            return self.nearest_class(at)
+        return self.classes.get(base.id)
+
+    def _one(self, nodes: list[ast.AST]) -> _Constant | None:
+        """A written whole number, when exactly one binding gives it."""
+        if len(nodes) != 1:
+            return None
+        assigned = _assigned(nodes[0], self.parents)
+        if assigned is None:
+            return None
+        number = _int_border(assigned[1])
+        return None if number is None else (number, assigned[0], assigned[1])
+
+    def _attribute(
+        self, owner: ast.ClassDef, name: str, seen: set[str]
+    ) -> _Constant | None:
+        nodes = [
+            *self.scope(owner).get(name, []),
+            *self.attributes.get(owner, {}).get(name, []),
+        ]
+        if nodes:
+            return self._one(nodes)
+        seen.add(owner.name)
+        for base in owner.bases:
+            parent = self.classes.get(_dotted(base))
+            if parent is not None and parent.name not in seen:
+                return self._attribute(parent, name, seen)
+        return None
+
+    def constant(self, node: ast.expr) -> _Constant | None:
+        """The written number a name or attribute stands for; None when unknown.
+
+        The nearest binding scope counts. A name bound more than once there, or bound
+        to anything but a written number, is unknown.
+        """
+        if isinstance(node, ast.Attribute):
+            owner = self.owner_class(node.value, node)
+            return None if owner is None else self._attribute(owner, node.attr, set())
+        if not isinstance(node, ast.Name):
+            return None
+        current: ast.AST = node
+        inside_function = False
+        while current in self.parents:
+            current = self.parents[current]
+            if isinstance(current, ast.Lambda | _Comprehension):
+                if _binds(current, node.id):
+                    return None
+                inside_function = True
+                continue
+            if isinstance(current, _FunctionNode):
+                inside_function = True
+            elif isinstance(current, ast.ClassDef):
+                if inside_function:
+                    continue
+            elif current is not self.tree:
+                continue
+            nodes = self.scope(current).get(node.id)
+            if nodes:
+                return None if node.id in self.rebound else self._one(nodes)
+        return None
+
+    def is_counter(self, target: ast.expr, statement: ast.AST) -> bool:
+        """Whether the assigned name is stepped: ``x += 1`` or ``x = f(x)``."""
+        if isinstance(target, ast.Attribute):
+            owner = self.owner_class(target.value, target)
+            if owner is None:
+                return False
+            nodes: list[ast.AST] = [
+                *self.scope(owner).get(target.attr, []),
+                *self.attributes.get(owner, {}).get(target.attr, []),
+            ]
+        elif isinstance(target, ast.Name):
+            scope = statement
+            while scope in self.parents:
+                scope = self.parents[scope]
+                if isinstance(scope, _FunctionNode | ast.ClassDef):
+                    break
+            nodes = self.scope(scope).get(target.id, [])
+        else:
             return False
-        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
-            bound = bound or node.id == name
-        elif isinstance(node, ast.arg):
-            bound = bound or node.arg == name
-        elif isinstance(node, ast.alias):
-            bound = bound or (node.asname or node.name.split(".")[0]) == name
-        elif isinstance(
-            node,
-            _FunctionNode
-            | ast.ClassDef
-            | ast.ExceptHandler
-            | ast.MatchAs
-            | ast.MatchStar,
-        ):
-            bound = bound or node.name == name
-        elif isinstance(node, ast.MatchMapping):
-            bound = bound or node.rest == name
-    return bound
-
-
-def _is_hidden(node: ast.AST, name: str, parents: Mapping[ast.AST, ast.AST]) -> bool:
-    """Whether a local name, parameter or comprehension target hides the constant."""
-    inside_function = False
-    while node in parents:
-        node = parents[node]
-        if isinstance(node, _FunctionNode | ast.Lambda | _Comprehension):
-            if _binds(node, name):
+        for node in nodes:
+            if isinstance(self.parents.get(node), ast.AugAssign):
                 return True
-            inside_function = True
-        elif isinstance(node, ast.ClassDef) and not inside_function:
-            if _binds(node, name):
+            assigned = _assigned(node, self.parents)
+            if assigned is not None and any(
+                isinstance(n, ast.Name | ast.Attribute)
+                and ast.unparse(n) == ast.unparse(node)
+                for n in ast.walk(assigned[1])
+            ):
                 return True
-    return False
+        return False
 
 
 def _name_parts(name: str) -> list[str]:
@@ -622,30 +785,34 @@ def _cut_hits(
     rules: ModelHardcodedLiteralRuleSet,
     parents: Mapping[ast.AST, ast.AST],
 ) -> Iterator[KeyedHit]:
-    """A finding per written border, and one on the line of each constant used as one."""
-    constants = _module_constants(tree)
-    seen_constants: set[str] = set()
+    """A finding per written border, and one on the line of each constant used as one.
 
-    def constant_name(border: ast.expr | None) -> str | None:
+    Only a slice that is read is a cut: a slice assigned to or deleted is not.
+    """
+    bindings = _Bindings(tree, parents)
+    seen_constants: set[ast.expr] = set()
+
+    def constant(border: ast.expr | None) -> tuple[str, _Constant] | None:
         if isinstance(border, ast.UnaryOp) and isinstance(border.op, ast.USub):
             border = border.operand
-        if (
-            isinstance(border, ast.Name)
-            and border.id in constants
-            and not _is_hidden(border, border.id, parents)
-        ):
-            return border.id
-        return None
+        if not isinstance(border, ast.Name | ast.Attribute):
+            return None
+        found = bindings.constant(border)
+        return None if found is None else (ast.unparse(border), found)
 
     def resolve(border: ast.expr | None) -> int | None:
-        name = constant_name(border)
-        if name is None:
+        named = constant(border)
+        if named is None:
             return _int_border(border)
         sign = -1 if isinstance(border, ast.UnaryOp) else 1
-        return sign * constants[name][0]
+        return sign * named[1][0]
 
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice)):
+        if not (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.slice, ast.Slice)
+            and isinstance(node.ctx, ast.Load)
+        ):
             continue
         borders: tuple[tuple[Literal["lower", "upper"], ast.expr | None], ...] = (
             ("lower", node.slice.lower),
@@ -665,10 +832,10 @@ def _cut_hits(
                 continue
             matched = f"cut [{value}:]" if side == "lower" else f"cut [:{value}]"
             yield border.lineno, "O", matched, _place_key(border, parents)
-            name = constant_name(border)
-            if name is not None and name not in seen_constants:
-                seen_constants.add(name)
-                number, statement, written = constants[name]
+            named = constant(border)
+            if named is not None and named[1][2] not in seen_constants:
+                name, (number, statement, written) = named
+                seen_constants.add(written)
                 yield (
                     written.lineno,
                     "O",
@@ -683,41 +850,91 @@ def _is_counted_name(name: str, rules: ModelHardcodedLiteralRuleSet) -> bool:
     return any(f"_{part}_" in joined for part in rules.o_default_name_parts)
 
 
+def _is_enum(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.ClassDef) and any(
+        _dotted(base).rsplit(".", 1)[-1].endswith(("Enum", "Flag", "Choices"))
+        for base in node.bases
+    )
+
+
+def _assignments(
+    node: ast.Assign | ast.AnnAssign, parents: Mapping[ast.AST, ast.AST]
+) -> Iterator[tuple[ast.expr, ast.expr]]:
+    """Each target of the statement with the expression it is given."""
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+    for target in targets:
+        if isinstance(target, ast.Tuple | ast.List):
+            elements = target.elts
+        else:
+            elements = [target]
+        for element in elements:
+            assigned = _assigned(element, parents)
+            if assigned is not None:
+                yield element, assigned[1]
+
+
 def _count_hits(
     tree: ast.Module,
     rules: ModelHardcodedLiteralRuleSet,
     parents: Mapping[ast.AST, ast.AST],
     named: Sequence[Hit],
 ) -> Iterator[KeyedHit]:
-    """Written defaults of a parameter or a ``Field`` under a count's name.
+    """Written numbers under a count's name, wherever the name stands.
 
-    A default that a name pattern already reports on the number's own line (``named``)
-    is that finding and is not counted twice.
+    A parameter or ``Field`` default, a call keyword, and an assignment to a name or an
+    attribute in any scope. Not an enum member, and not the start of a counter (a name
+    the same scope steps with ``+=`` or from its own value). A number that a name
+    pattern or the module budget rule already reports on its line (``named``) is not
+    counted twice.
     """
-    reported = {(line, matched) for line, family, matched in named if family == "O"}
+    reported = {(line, matched) for line, family, matched in named if family in "OB"}
+    bindings = _Bindings(tree, parents)
     for node in ast.walk(tree):
-        declared: list[tuple[str, ast.expr]] = []
+        # (matched-text prefix, name, number node)
+        declared: list[tuple[str, str, ast.expr]] = []
         if isinstance(node, ast.Assign | ast.AnnAssign):
             default = _field_default_node(node.value, rules)
             if default is not None:
-                declared = [(name, default) for name in _target_names(node)]
+                declared = [("default", name, default) for name in _target_names(node)]
+            elif not _is_enum(parents.get(node)):
+                for target, value in _assignments(node, parents):
+                    if bindings.is_counter(target, node):
+                        continue
+                    if isinstance(target, ast.Name):
+                        declared.append(("count", target.id, value))
+                    elif isinstance(target, ast.Attribute):
+                        declared.append(("count", target.attr, value))
         elif isinstance(node, ast.arguments):
-            declared = [(arg.arg, default) for arg, default in _defaults(node)]
-        for name, default in declared:
-            number = _number(default)
+            declared = [
+                ("default", arg.arg, default) for arg, default in _defaults(node)
+            ]
+        elif isinstance(node, ast.Call):
+            field = _dotted(node.func) in rules.o_field_calls
+            declared = [
+                ("count", kw.arg, kw.value)
+                for kw in node.keywords
+                if kw.arg and not (field and kw.arg in rules.o_constraint_keywords)
+            ]
+        for kind, name, written in declared:
+            number = _number(written)
             if (
-                number is not None
-                and number > rules.o_value_floor
-                and _is_counted_name(name, rules)
-                and (default.lineno, f"{name}={number}") not in reported
-                and (default.lineno, f"{name} = {number}") not in reported
+                number is None
+                or number <= rules.o_value_floor
+                or not _is_counted_name(name, rules)
             ):
-                yield (
-                    default.lineno,
-                    "O",
-                    f"default {name}={number}",
-                    _place_key(default, parents),
-                )
+                continue
+            line = written.lineno
+            if (line, f"{name}={number}") in reported or (
+                line,
+                f"{name} = {number}",
+            ) in reported:
+                continue
+            yield (
+                written.lineno,
+                "O",
+                f"{kind} {name}={number}",
+                _place_key(written, parents),
+            )
 
 
 def _defaults(node: ast.arguments) -> list[tuple[ast.arg, ast.expr]]:
@@ -1018,9 +1235,12 @@ def scan_keyed(
             if "O" in rules.families():
                 parents = _parent_map(tree)
                 hits = list(hits)
-                placed = [
-                    *_cut_hits(tree, rules, parents),
-                    *_count_hits(tree, rules, parents, hits),
+                placed = list(_cut_hits(tree, rules, parents))
+                borders = {(hit[0], hit[3]) for hit in placed}
+                placed += [
+                    hit
+                    for hit in _count_hits(tree, rules, parents, hits)
+                    if not (hit[2].startswith("count ") and (hit[0], hit[3]) in borders)
                 ]
     else:
         hits = _text_hits(path, text, rules)

@@ -51,9 +51,6 @@ def test_written_count_parameter_and_field_default_are_refused(name: str) -> Non
 @pytest.mark.parametrize(
     "source",
     [
-        "publisher_count=1\n",
-        "run(rows=20)\n",
-        "rows = 20\n",
         "def f(browser=20, account=20, lasting=20, topic=20):\n    pass\n",
         "def f(rows=None, count=0):\n    pass\n",
         "def f(rows=settings.rows):\n    pass\n",
@@ -159,3 +156,72 @@ def test_written_count_renamed_field_is_refused_over_the_whole_tree(
     assert "existing:" in capsys.readouterr().out
     assert check_all() == 1
     assert f"{SOURCE_PATH}:3: [O in SOURCE]" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("ROW_COUNT = 500\n", [(1, "O")]),
+        ("PASS_MARK = 80\n", [(1, "O")]),
+        ("PASS_MARK: float = 0.8\n", [(1, "O")]),
+        ("rows = 20\n", [(1, "O")]),
+        ("class C:\n    ITEM_COUNT = 500\n", [(2, "O")]),
+        ("def f():\n    page = 3\n    return page\n", [(2, "O")]),
+        (
+            "class C:\n    def __init__(self):\n        self.row_count = 500\n",
+            [(3, "O")],
+        ),
+        ("A, PASS_MARK = 1, 80\n", [(1, "O")]),
+        ("run(rows=20)\n", [(1, "O")]),
+        ("run(pass_mark=80)\n", [(1, "O")]),
+        ("publisher_count=1\n", [(1, "O")]),
+        ("run(\n    top=5,\n)\n", [(2, "O")]),
+    ],
+)
+def test_written_count_as_constant_or_keyword_is_refused(
+    source: str, expected: list[tuple[int, str]]
+) -> None:
+    assert places(source) == expected
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "ROW_COUNT = load_store_setting('row_count')\n",
+        "run(rows=settings.rows)\n",
+        "run(rows=0, first=True)\n",
+        # A name that only holds the letters of such a word.
+        "ARROW_WIDTH_CLASS = 3\nBROWSER_ID = 3\nCOUNTRY_CODE = 44\n",
+        "TOPIC_ROWS_TABLE = 'row_counts'\n",
+        # An enum value.
+        "class Kind(IntEnum):\n    ROWS = 1\n    PASS_MARK = 2\n",
+        "class Kind(int, enum.Enum):\n    COUNT = 2\n",
+        # A counter, changed later, is no written limit.
+        "def f(xs):\n    count = 1\n    for x in xs:\n        count += 1\n    return count\n",
+        "page = 1\npage = next_page(page)\n",
+        "class C:\n    def __init__(self):\n        self.count = 1\n\n"
+        "    def add(self):\n        self.count += 1\n",
+    ],
+)
+def test_written_count_leaves_read_values_names_and_counters_alone(
+    source: str,
+) -> None:
+    assert findings(source) == []
+
+
+def test_written_count_changed_constant_value_is_refused() -> None:
+    assert refused("ROW_COUNT = 500\n", "ROW_COUNT = 5000\n") == [(1, "O")]
+    assert refused("run(rows=20)\n", "run(rows=8000)\n") == [(1, "O")]
+
+
+def test_written_count_constant_used_as_a_cut_is_one_finding_on_its_line() -> None:
+    source = "ROW_COUNT = 500\n\n\ndef f(x):\n    return x[:ROW_COUNT]\n"
+    assert places(source) == [(1, "O"), (5, "O")]
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["MAX_ROWS = 500\n", "run(timeout=5)\n", "run(page_size=20)\n"],
+)
+def test_written_count_name_of_todays_rule_stays_one_finding(source: str) -> None:
+    assert len(places(source)) == 1

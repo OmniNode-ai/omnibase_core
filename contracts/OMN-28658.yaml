@@ -6,9 +6,9 @@ ticket_id: OMN-28658
 title: "The shared code check refuses new hard-coded cuts, counts and pass marks in every main repository"
 summary: >-
   The hardcoded_model_config check of omnibase_core now refuses a new cut of a text or a list by a written
-  number and a new written row, item or page count or pass mark, and admits a grown list only for findings
-  it reports on the base revision. What stands in omnibase_core today is in its list. The other five repositories
-  are not changed here.
+  number, also through a named constant of a module, class or function, and a new written row, item or
+  page count or pass mark, and admits a grown list only for findings it reports on the base revision.
+  What stands in omnibase_core today is in its list. The other five repositories are not changed here.
 delivers: [AC1, AC2]
 is_seam_ticket: false
 interface_change: false
@@ -18,15 +18,11 @@ context:
     dod-omn28658-text-cut:
       - label: AC1
         criterion_hash: sha256:f5449cfb4a13b965457572cdd028eeb0fd6e89593e82a75621e90a599b21a5e1
-        proposed_by: lane=q-rsd-textcut-0230
-        accepted_by: lane=q-rsd-textcutreader-0530
-        accepted_at: '2026-12-28T09:38:00Z'
+        proposed_by: lane=q-rsd-textcutfix2-1000
     dod-omn28658-written-count:
       - label: AC2
         criterion_hash: sha256:903ef7b64d0ba5a555b823fd81d2008fe933e1c0d8ff8f330768e0e9dc8d6a60
-        proposed_by: lane=q-rsd-textcut-0230
-        accepted_by: lane=q-rsd-textcutreader-0530
-        accepted_at: '2026-12-28T09:38:00Z'
+        proposed_by: lane=q-rsd-textcutfix2-1000
 requirements:
   - id: req-omn28658-refuse-cuts-and-counts
     statement: The shared check refuses a new written cut and a new written count, and what stands today

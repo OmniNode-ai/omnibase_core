@@ -56,18 +56,21 @@ validation:
       description: >-
         An operational number (timeout, limit, retry or attempt count, interval, delay, lease, threshold,
         batch or buffer size, concurrency, port, TTL, bound or sleep) is a literal in code or a workflow,
-        as an assignment, a keyword, a parameter default or a Field default. So is a cut: a slice whose
-        upper border is a written number, or whose lower border is a negative written number, also through
-        a module constant (the constant's line is a finding too). Not a cut: a border of 1 where it is
-        a position (compared, tested, or with a text method called on it); a value whose name or producing
-        call says identifier or time (a list of identifiers is a cut); a slice compared with a written
-        value of exactly that length; x[:N] and x[N:] of one name kept together in one tuple of two that
-        is assigned or returned; a negative upper border. Cuts and written counts are keyed by the chain
-        of headers above the number and the statement or header that holds it. Known limit: two numbers
-        that both stand on the list and change places between equal statements under equal headers are
-        not seen. Not seen at all: whether what is cut is a result or a decoration, a computed border,
-        a constant of another module, and shell or YAML cuts other than the text patterns name. No remark
-        in the code switches the rule off.
+        as an assignment, a keyword, a parameter default or a Field default. So is a cut: a slice that
+        is read whose upper border is a written number, or whose lower border is a negative written number,
+        also through a named constant of a module, class or function (the constant's line is a finding
+        too). A name bound more than once is unknown and not followed. So is a written number under a
+        count's name, as a default, a keyword or an assignment; not an enum member or the start of a counter.
+        Not a cut: a border of 1 where it is a position (compared, tested, or with a text method called
+        on it); a value whose name or producing call says identifier or time (a list of identifiers is
+        a cut); a slice compared with a written value of exactly that length; x[:N] and x[N:] of one name
+        kept together in one tuple of two that is assigned or returned; a negative upper border. Cuts
+        and written counts are keyed by the chain of headers above the number and the statement or header
+        that holds it. Known limit: two numbers that both stand on the list and change places between
+        equal statements under equal headers are not seen. Not seen at all: whether what is cut is a result
+        or a decoration, a computed border, a constant of another module or object, a count written as
+        a dictionary key, and shell or YAML cuts other than the text patterns name. No remark in the code
+        switches the rule off.
       severity: error
       enabled: true
       parameters:
@@ -161,7 +164,7 @@ validation:
         value_key_calls:
           - get
           - getattr
-        # OMN-28658 AC2: whole name parts that make a written parameter or Field default a count or a
+        # OMN-28658 AC2: whole name parts that make a written number under the name a count or a
         # pass mark: the words the ticket's plan names, never matched inside another word.
         default_name_parts:
           - rows

@@ -293,3 +293,116 @@ def test_text_cut_growth_needs_a_finding_at_the_base_not_an_equal_line(
     capsys.readouterr()
     assert check_all("HEAD") == 1
     assert "1 added baseline entr" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (_fn("n = 300", "return x[:n]", args="x"), [(2, "O"), (3, "O")]),
+        (_fn("if a:", "    n = 300", "    return x[:n]"), [(3, "O"), (4, "O")]),
+        (
+            "class C:\n    N = 300\n\n    def f(self, x):\n        return x[:self.N]\n",
+            [(2, "O"), (5, "O")],
+        ),
+        (
+            "class C:\n    N = 300\n\n    @classmethod\n    def f(cls, x):\n"
+            "        return x[:cls.N]\n",
+            [(2, "O"), (6, "O")],
+        ),
+        (
+            "class C:\n    N = 300\n\n\ndef f(x):\n    return x[-C.N:]\n",
+            [(2, "O"), (6, "O")],
+        ),
+        (
+            "class C:\n    N = 300\n    SHOWN = TEXT[:N]\n",
+            [(2, "O"), (3, "O")],
+        ),
+        (
+            "class B:\n    N = 300\n\n\nclass C(B):\n    def f(self, x):\n"
+            "        return x[:type(self).N]\n",
+            [(2, "O"), (7, "O")],
+        ),
+        (
+            "class C:\n    def __init__(self):\n        self.width = 300\n\n"
+            "    def f(self, x):\n        return x[:self.width]\n",
+            [(3, "O"), (6, "O")],
+        ),
+        (
+            _fn("n = 300", "def g(x):", "    return x[:n]", "return g"),
+            [(2, "O"), (4, "O")],
+        ),
+        ("if FAST:\n    N = 300\n" + _fn("return x[:N]"), [(2, "O"), (4, "O")]),
+        ("A, N = 1, 300\n" + _fn("return x[:N]"), [(1, "O"), (3, "O")]),
+        ("N = 20\n" + _fn("N = 300", "return x[:N]"), [(3, "O"), (4, "O")]),
+    ],
+)
+def test_text_cut_through_a_constant_in_any_place_is_refused(
+    source: str, expected: list[tuple[int, str]]
+) -> None:
+    assert places(source) == expected
+
+
+def test_text_cut_nearest_constant_is_the_one_judged() -> None:
+    source = "N = 20\n" + _fn("N = 300", "return x[:N]")
+    assert sorted(f.matched_text for f in findings(source)) == [
+        "cut [:300]",
+        "cut border N = 300",
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        _fn("n = load_store_setting('shown_chars')", "return x[:n]", args="x"),
+        "class C:\n    N = load_store_setting('n')\n\n    def f(self, x):\n"
+        "        return x[:self.N]\n",
+        # A class constant used for something that is no cut.
+        "class C:\n    N = 300\n\n    def f(self, x):\n        return range(self.N), x[self.N]\n",
+        # An identifier width, in a class and in a function.
+        "class C:\n    WIDTH = 12\n\n    def f(self, sha):\n        return sha[:self.WIDTH]\n",
+        _fn("width = 12", "return head_sha[:width]", args="head_sha"),
+        # A local name that is not a written number hides the constant.
+        "N = 300\n" + _fn("N = read()", "return x[:N]"),
+        # A method does not see a class body name without self.
+        "class C:\n    N = 300\n\n    def f(self, x, N):\n        return x[:N]\n",
+        # A constant changed later is not followed.
+        "N = 300\nN = read()\n" + _fn("return x[:N]"),
+        "N = 300\nN += step\n" + _fn("return x[:N]"),
+        "N = 300\nN = 500\n" + _fn("return x[:N]"),
+        "N = 300\n" + _fn("global N", "N = read()") + "def g(x):\n    return x[:N]\n",
+        _fn("n = 300", "for row in rows:", "    n += 1", "return x[:n]"),
+        "class C:\n    N = 300\n\n    def g(self):\n        self.N = read()\n\n"
+        "    def f(self, x):\n        return x[:self.N]\n",
+        "class C:\n    N = 300\n\n\nC.N = read()\n\n\ndef f(x):\n    return x[:C.N]\n",
+        # Another object's attribute is not this module's constant.
+        "class C:\n    N = 300\n\n\ndef f(x, cfg):\n    return x[:cfg.N]\n",
+    ],
+)
+def test_text_cut_through_a_name_that_is_no_written_constant_passes(
+    source: str,
+) -> None:
+    assert findings(source) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        _fn("return t[:300], t[900:]"),
+        _fn("a, b = t[:300], t[900:]"),
+    ],
+)
+def test_text_cut_unequal_borders_of_a_split_are_refused(source: str) -> None:
+    assert places(source) == [(2, "O")]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        _fn("x[:300] = rows"),
+        _fn("del x[:300]"),
+        _fn("del x[-300:]"),
+        _fn("x[:300] += rows"),
+    ],
+)
+def test_text_cut_slice_assignment_and_deletion_are_no_cut(source: str) -> None:
+    assert findings(source) == []

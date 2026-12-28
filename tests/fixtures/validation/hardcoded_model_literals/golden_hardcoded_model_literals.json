@@ -8,7 +8,7 @@
       "validator_id": "hardcoded_model_literals",
       "severity": "FAIL",
       "location": "src/pkg/violation_literal_budget_constant.py:3",
-      "message": "literal_budget_constant: OUTPUT_ITEMS_BOUND = 12",
+      "message": "literal_budget_constant: OUTPUT_BOUND = 12",
       "remediation": null,
       "evidence": {},
       "rule_id": "literal_budget_constant"
