@@ -18,6 +18,10 @@ context:
       - label: AC5
         criterion_hash: sha256:0193cf6c77edb1b8eeb80843645794f95bb51eaf827bc902c3c9c216fb666af8
         proposed_by: lane=canonratchet-1715
+    dod-omn28642-omnibase_core-integration-proof:
+      - label: AC5
+        criterion_hash: sha256:0193cf6c77edb1b8eeb80843645794f95bb51eaf827bc902c3c9c216fb666af8
+        proposed_by: lane=canoncore-0240
 requirements:
   - id: req-omn28642-wiring
     statement: omnibase_core runs the shared check in a job its required summary needs.
@@ -48,9 +52,11 @@ dod_evidence:
           0 --no-cov -p no:randomly -k 'hook_suite_job or read_first'
         cwd: .
   - id: dod-omn28642-omnibase_core-integration-proof
-    description: The wiring test at the pushed revision on a lab worker. It binds no criterion.
+    description: The wiring test at the pushed revision on a lab worker.
     source: manual
     execution_scope: local_done_gate
+    binds_ac:
+      - AC5
     checks:
       - check_type: command
         check_value: uv run onex lab-work run --bus-lane dev --repo OmniNode-ai/omnibase_core --sha "$(git
