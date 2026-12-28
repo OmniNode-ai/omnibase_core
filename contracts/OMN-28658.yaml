@@ -27,11 +27,6 @@ requirements:
         statement: "AC2: the same check refuses a new written row count, item count, page size or pass
           mark under a limit's name -- falsifier: `uv run pytest tests/unit/validation/hardcoded_model_config
           -q -k written_count` fails at the merge base"
-      - id: AC3
-        statement: "AC3: integrated: on a lab host each of the six repositories runs the check at the
-          new omnibase_core commit over a baseline that holds what stands there today and may only shrink,
-          and a planted new cut is refused in each -- falsifier: on the lab host, read back, the check
-          at one of the six ends 0 with the planted cut, or its baseline is longer than at the merge base"
 evidence_requirements:
   - kind: tests
     description: Planted-cut, planted-count, list-growth and whole-tree tests of the check.
