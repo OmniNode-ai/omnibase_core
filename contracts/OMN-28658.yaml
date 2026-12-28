@@ -19,10 +19,14 @@ context:
       - label: AC1
         criterion_hash: sha256:f5449cfb4a13b965457572cdd028eeb0fd6e89593e82a75621e90a599b21a5e1
         proposed_by: lane=q-rsd-textcutfix2-1000
+        accepted_by: lane=q-rsd-textcutreader3-1900
+        accepted_at: '2026-12-28T19:54:00Z'
     dod-omn28658-written-count:
       - label: AC2
         criterion_hash: sha256:903ef7b64d0ba5a555b823fd81d2008fe933e1c0d8ff8f330768e0e9dc8d6a60
         proposed_by: lane=q-rsd-textcutfix2-1000
+        accepted_by: lane=q-rsd-textcutreader3-1900
+        accepted_at: '2026-12-28T19:54:00Z'
 requirements:
   - id: req-omn28658-refuse-cuts-and-counts
     statement: The shared check refuses a new written cut and a new written count, and what stands today
