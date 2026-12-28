@@ -121,7 +121,7 @@ class ModelHardcodedModelConfigFinding(BaseModel):
     family: LiteralFamily = Field(description="Detector family")
     path_class: LiteralPathClass = Field(description="Path class the file fell in")
     matched_text: str = Field(description="First matched text on the line")
-    content_sha1: str = Field(description="sha1 of the stripped line text")
+    content_sha1: str = Field(description="sha1 of its line or place key")
 
 
 class ModelHardcodedModelConfigScanResult(BaseModel):
@@ -144,7 +144,7 @@ class ModelHardcodedModelConfigBaselineEntry(BaseModel):
     path: str = Field(description="Repository-relative path")
     family: LiteralFamily = Field(description="Detector family")
     content_sha1: str = Field(
-        pattern=r"^[0-9a-f]{40}$", description="sha1 of the stripped line text"
+        pattern=r"^[0-9a-f]{40}$", description="sha1 of its line or place key"
     )
 
     def key(self) -> tuple[str, str, str]:

@@ -26,6 +26,23 @@ organisation, the registry repository names, the lab host names) are arguments o
   and passes; the default belongs in the contract and the override in the settings store.
 * ``A``: a generic loopback, any-address or container-gateway host literal.
 
+Two further kinds of family O (OMN-28658), Python only:
+
+* a cut: a slice whose upper border is a written number or whose lower border is a negative
+  written number, also through a module constant bound to a number (that constant's line is a
+  finding too). :func:`border_is_finding` states the exemptions.
+* a written count: a parameter default or a ``Field`` default under a name the row's
+  ``default_name_parts`` list (rows, page size, pass mark and the like).
+
+Such a finding is keyed by the chain of headers above its number and by the smallest simple
+statement, signature or header that holds it, written back from the syntax tree, never by the
+line: a changed number, cut value or owner makes a new key; line breaks, moves inside one arm and
+edits of other statements do not. Known limit: two numbers that both stand on the list and change
+places between two statements with the same text and the same chain of headers are not seen.
+Not seen at all: whether what is cut is a result or a decoration, a border computed by an
+expression, a constant imported from another module, and a cut made by a shell or YAML command
+other than those the row's text patterns name.
+
 Python is judged on its syntax tree, so a comment is not there and a docstring is prose.
 Other text forms are judged line by line with comments removed.
 """
@@ -34,9 +51,10 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from omnibase_core.enums.enum_core_error_code import EnumCoreErrorCode
 from omnibase_core.errors.model_onex_error import ModelOnexError
@@ -66,6 +84,11 @@ if TYPE_CHECKING:
     from omnibase_core.validation.hardcoded_model_config.models import LiteralFamily
 
 Hit = tuple[int, "LiteralFamily", str]
+# A hit and, for the two kinds keyed by their place in the tree, the key text (else None).
+KeyedHit = tuple[int, "LiteralFamily", str, str | None]
+
+_FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
+_Comprehension = ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp
 
 _FAMILY_KEY = "family"
 _REMEDIATION_KEY = "remediation"
@@ -136,6 +159,10 @@ def load_rule_set(
         o_constraint_keywords=rule_strings(o, "constraint_keywords"),
         o_text_patterns=rule_strings(o, "text_patterns"),
         o_slash_text_patterns=rule_strings(o, "slash_text_patterns"),
+        o_identifier_name_parts=rule_strings(o, "identifier_name_parts"),
+        o_value_passthrough_calls=rule_strings(o, "value_passthrough_calls"),
+        o_value_key_calls=rule_strings(o, "value_key_calls"),
+        o_default_name_parts=rule_strings(o, "default_name_parts"),
         g_hosts=rule_strings(g, "hosts"),
         g_scheme_patterns=rule_strings(g, "scheme_patterns"),
         g_placeholder_pattern=rule_string(g, "placeholder_pattern"),
@@ -188,10 +215,10 @@ def _callee_last(node: ast.Call) -> str:
     return _dotted(node.func).rsplit(".", 1)[-1]
 
 
-def _field_default(
+def _field_default_node(
     node: ast.AST | None, rules: ModelHardcodedLiteralRuleSet
-) -> float | None:
-    """The number a ``Field(default=N)`` or ``Field(N)`` call declares, or None."""
+) -> ast.expr | None:
+    """The default a ``Field(default=N)`` or ``Field(N)`` call declares, or None."""
     if not isinstance(node, ast.Call):
         return None
     callee = _dotted(node.func)
@@ -199,9 +226,9 @@ def _field_default(
         return None
     for kw in node.keywords:
         if kw.arg == "default":
-            return _number(kw.value)
+            return kw.value
     if node.args and callee.rsplit(".", 1)[-1] == "Field":
-        return _number(node.args[0])
+        return node.args[0]
     return None
 
 
@@ -292,6 +319,421 @@ def _first_match(patterns: Iterable[re.Pattern[str]], text: str) -> str | None:
     return None
 
 
+def border_is_finding(
+    *,
+    side: Literal["lower", "upper"],
+    value: int,
+    position_use: bool,
+    identifier_value: bool,
+    format_width: bool,
+) -> bool:
+    """Whether one written slice border is a finding (family O)."""
+    if identifier_value or format_width:
+        return False
+    if abs(value) == 1 and position_use:
+        return False
+    if side == "upper":
+        return value >= 0
+    return value < 0
+
+
+def _int_border(node: ast.expr | None) -> int | None:
+    """A written whole number, signed, or None."""
+    sign = 1
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        node, sign = node.operand, -1
+    if isinstance(node, ast.Constant) and type(node.value) is int:
+        return sign * node.value
+    return None
+
+
+def _module_constants(tree: ast.Module) -> dict[str, tuple[int, ast.stmt, ast.expr]]:
+    """Module-level names last bound to a written whole number: value, statement, node."""
+    constants: dict[str, tuple[int, ast.stmt, ast.expr]] = {}
+    for statement in tree.body:
+        if not isinstance(statement, ast.Assign | ast.AnnAssign):
+            continue
+        value = statement.value
+        if value is None:
+            continue
+        number = _int_border(value)
+        for name in _target_names(statement):
+            if number is None:
+                constants.pop(name, None)
+            else:
+                constants[name] = (number, statement, value)
+    return constants
+
+
+def _parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
+    return {
+        child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
+    }
+
+
+def _own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
+    """The nodes of one scope; a nested definition is yielded and not entered."""
+    pending = list(ast.iter_child_nodes(scope))
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, _FunctionNode | ast.ClassDef | ast.Lambda):
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def _binds(scope: ast.AST, name: str) -> bool:
+    """Whether ``scope`` itself binds ``name``, so that it hides a module constant."""
+    if isinstance(scope, _Comprehension):
+        return any(
+            isinstance(node, ast.Name) and node.id == name
+            for generator in scope.generators
+            for node in ast.walk(generator.target)
+        )
+    bound = False
+    for node in _own_nodes(scope):
+        if isinstance(node, ast.Global) and name in node.names:
+            return False
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            bound = bound or node.id == name
+        elif isinstance(node, ast.arg):
+            bound = bound or node.arg == name
+        elif isinstance(node, ast.alias):
+            bound = bound or (node.asname or node.name.split(".")[0]) == name
+        elif isinstance(
+            node,
+            _FunctionNode
+            | ast.ClassDef
+            | ast.ExceptHandler
+            | ast.MatchAs
+            | ast.MatchStar,
+        ):
+            bound = bound or node.name == name
+        elif isinstance(node, ast.MatchMapping):
+            bound = bound or node.rest == name
+    return bound
+
+
+def _is_hidden(node: ast.AST, name: str, parents: Mapping[ast.AST, ast.AST]) -> bool:
+    """Whether a local name, parameter or comprehension target hides the constant."""
+    inside_function = False
+    while node in parents:
+        node = parents[node]
+        if isinstance(node, _FunctionNode | ast.Lambda | _Comprehension):
+            if _binds(node, name):
+                return True
+            inside_function = True
+        elif isinstance(node, ast.ClassDef) and not inside_function:
+            if _binds(node, name):
+                return True
+    return False
+
+
+def _name_parts(name: str) -> list[str]:
+    """``head_sha`` and ``headSha`` are both ``["head", "sha"]``."""
+    return [p.lower() for p in re.split(r"_+|(?<=[a-z0-9])(?=[A-Z])", name) if p]
+
+
+def _value_name(node: ast.expr, rules: ModelHardcodedLiteralRuleSet) -> str | None:
+    """The own name of a cut value, or the name of the call that produced it."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    if isinstance(node, ast.BoolOp):
+        return _value_name(node.values[0], rules)
+    if isinstance(node, ast.Subscript):
+        return _string(node.slice) or _value_name(node.value, rules)
+    if not isinstance(node, ast.Call):
+        return None
+    callee = _callee_last(node)
+    if callee in rules.o_value_key_calls:
+        keys = (text for arg in node.args if (text := _string(arg)) is not None)
+        return next(keys, None)
+    if callee in rules.o_value_passthrough_calls:
+        if isinstance(node.func, ast.Attribute):
+            return _value_name(node.func.value, rules)
+        return _value_name(node.args[0], rules) if node.args else None
+    return callee
+
+
+def _is_identifier(node: ast.expr, rules: ModelHardcodedLiteralRuleSet) -> bool:
+    """Whether the last part of the value's name says identifier or time."""
+    name = _value_name(node, rules)
+    parts = _name_parts(name) if name else []
+    return bool(parts) and parts[-1] in rules.o_identifier_name_parts
+
+
+def _is_position_use(node: ast.expr, parents: Mapping[ast.AST, ast.AST]) -> bool:
+    """Compared, tested as a condition, or with a text method called on it."""
+    parent = parents.get(node)
+    if isinstance(parent, ast.Compare):
+        return True
+    if isinstance(parent, ast.Attribute) and hasattr(str, parent.attr):
+        call = parents.get(parent)
+        return isinstance(call, ast.Call) and call.func is parent
+    current: ast.AST = node
+    while isinstance(parent, ast.BoolOp | ast.UnaryOp):
+        if isinstance(parent, ast.UnaryOp):
+            return isinstance(parent.op, ast.Not)
+        current, parent = parent, parents.get(parent)
+    if isinstance(parent, ast.If | ast.While | ast.IfExp | ast.Assert):
+        return parent.test is current
+    return isinstance(parent, ast.comprehension) and current in parent.ifs
+
+
+def _is_format_width(
+    node: ast.Subscript,
+    width: int,
+    parents: Mapping[ast.AST, ast.AST],
+    resolve: Callable[[ast.expr | None], int | None],
+) -> bool:
+    """A border that belongs to a format, shown by the code around the slice.
+
+    Either the slice is compared with a written text, list or tuple of exactly that
+    length, or ``x[:N]`` and ``x[N:]`` of one name stay together in one tuple of two
+    that is assigned to two names or returned.
+    """
+    parent = parents.get(node)
+    if isinstance(parent, ast.Compare):
+        if not all(isinstance(op, ast.Eq | ast.NotEq) for op in parent.ops):
+            return False
+        for other in (parent.left, *parent.comparators):
+            text = _string(other)
+            if text is not None and len(text) == abs(width):
+                return True
+            if isinstance(other, ast.List | ast.Tuple) and len(other.elts) == abs(
+                width
+            ):
+                return True
+        return False
+    if not (isinstance(parent, ast.Tuple) and len(parent.elts) == 2):
+        return False
+    head, rest = parent.elts
+    cut = node.slice
+    if not (
+        head is node
+        and isinstance(cut, ast.Slice)
+        and cut.lower is None
+        and isinstance(rest, ast.Subscript)
+        and isinstance(rest.slice, ast.Slice)
+        and rest.slice.upper is None
+        and resolve(rest.slice.lower) == width
+        and isinstance(node.value, ast.Name | ast.Attribute)
+        and ast.dump(node.value) == ast.dump(rest.value)
+    ):
+        return False
+    owner = parents.get(parent)
+    if isinstance(owner, ast.Return):
+        return True
+    if not (isinstance(owner, ast.Assign) and len(owner.targets) == 1):
+        return False
+    target = owner.targets[0]
+    return (
+        isinstance(target, ast.Tuple | ast.List)
+        and len(target.elts) == 2
+        and all(isinstance(element, ast.Name) for element in target.elts)
+    )
+
+
+def _arm(parent: ast.AST, child: ast.AST) -> str | None:
+    """The body of ``parent`` that holds ``child``; None when its header does."""
+    for field in ("body", "orelse", "finalbody", "handlers", "cases"):
+        block = getattr(parent, field, None)
+        if isinstance(block, list) and child in block:
+            return field
+    return None
+
+
+def _header(node: ast.AST, held: ast.AST) -> str:
+    """The header of a compound node, never its body."""
+    if isinstance(node, _FunctionNode):
+        decorator = next((d for d in node.decorator_list if d is held), None)
+        if decorator is not None:
+            return f"@{ast.unparse(decorator)} def {node.name}"
+        returns = f" -> {ast.unparse(node.returns)}" if node.returns else ""
+        return f"def {node.name}({ast.unparse(node.args)}){returns}"
+    if isinstance(node, ast.ClassDef):
+        inside = ", ".join(ast.unparse(n) for n in (*node.bases, *node.keywords))
+        decorators = "".join(f"@{ast.unparse(d)} " for d in node.decorator_list)
+        return f"{decorators}class {node.name}({inside})"
+    if isinstance(node, ast.If | ast.While):
+        keyword = "if" if isinstance(node, ast.If) else "while"
+        return f"{keyword} {ast.unparse(node.test)}"
+    if isinstance(node, ast.For | ast.AsyncFor):
+        return f"for {ast.unparse(node.target)} in {ast.unparse(node.iter)}"
+    if isinstance(node, ast.With | ast.AsyncWith):
+        return f"with {', '.join(ast.unparse(item) for item in node.items)}"
+    if isinstance(node, ast.Match):
+        return f"match {ast.unparse(node.subject)}"
+    if isinstance(node, ast.match_case):
+        guard = f" if {ast.unparse(node.guard)}" if node.guard else ""
+        return f"case {ast.unparse(node.pattern)}{guard}"
+    if isinstance(node, ast.ExceptHandler):
+        caught = ast.unparse(node.type) if node.type else ""
+        return f"except {caught} as {node.name}"
+    return "try"
+
+
+_Compound = (
+    _FunctionNode,
+    ast.ClassDef,
+    ast.If,
+    ast.While,
+    ast.For,
+    ast.AsyncFor,
+    ast.With,
+    ast.AsyncWith,
+    ast.Try,
+    ast.TryStar,
+    ast.Match,
+    ast.match_case,
+    ast.ExceptHandler,
+)
+
+
+def _place_key(node: ast.AST, parents: Mapping[ast.AST, ast.AST]) -> str:
+    """The chain of headers above ``node``, then the simple statement or header of it."""
+    path = [node]
+    while path[-1] in parents:
+        path.append(parents[path[-1]])
+    path.reverse()
+    chain: list[str] = []
+    for owner, child in pairwise(path[1:]):
+        if not isinstance(owner, _Compound):
+            if isinstance(owner, ast.stmt):
+                return "\n".join((*chain, ast.unparse(owner)))
+            continue
+        arm = _arm(owner, child)
+        if arm is None:
+            return "\n".join((*chain, _header(owner, child)))
+        if isinstance(owner, _FunctionNode):
+            chain.append(f"def {owner.name}")
+        elif isinstance(owner, ast.ClassDef):
+            chain.append(f"class {owner.name}")
+        elif arm in ("handlers", "cases"):
+            chain.append(_header(owner, child))
+        else:
+            chain.append(f"{_header(owner, child)} [{arm}]")
+    return "\n".join((*chain, ast.unparse(path[-1])))
+
+
+def _cut_hits(
+    tree: ast.Module,
+    rules: ModelHardcodedLiteralRuleSet,
+    parents: Mapping[ast.AST, ast.AST],
+) -> Iterator[KeyedHit]:
+    """A finding per written border, and one on the line of each constant used as one."""
+    constants = _module_constants(tree)
+    seen_constants: set[str] = set()
+
+    def constant_name(border: ast.expr | None) -> str | None:
+        if isinstance(border, ast.UnaryOp) and isinstance(border.op, ast.USub):
+            border = border.operand
+        if (
+            isinstance(border, ast.Name)
+            and border.id in constants
+            and not _is_hidden(border, border.id, parents)
+        ):
+            return border.id
+        return None
+
+    def resolve(border: ast.expr | None) -> int | None:
+        name = constant_name(border)
+        if name is None:
+            return _int_border(border)
+        sign = -1 if isinstance(border, ast.UnaryOp) else 1
+        return sign * constants[name][0]
+
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice)):
+            continue
+        borders: tuple[tuple[Literal["lower", "upper"], ast.expr | None], ...] = (
+            ("lower", node.slice.lower),
+            ("upper", node.slice.upper),
+        )
+        for side, border in borders:
+            value = resolve(border)
+            if border is None or value is None:
+                continue
+            if not border_is_finding(
+                side=side,
+                value=value,
+                position_use=_is_position_use(node, parents),
+                identifier_value=_is_identifier(node.value, rules),
+                format_width=_is_format_width(node, value, parents, resolve),
+            ):
+                continue
+            matched = f"cut [{value}:]" if side == "lower" else f"cut [:{value}]"
+            yield border.lineno, "O", matched, _place_key(border, parents)
+            name = constant_name(border)
+            if name is not None and name not in seen_constants:
+                seen_constants.add(name)
+                number, statement, written = constants[name]
+                yield (
+                    written.lineno,
+                    "O",
+                    f"cut border {name} = {number}",
+                    _place_key(statement, parents),
+                )
+
+
+def _is_counted_name(name: str, rules: ModelHardcodedLiteralRuleSet) -> bool:
+    """Whether whole parts of ``name`` are one of the row's ``default_name_parts``."""
+    joined = f"_{'_'.join(_name_parts(name))}_"
+    return any(f"_{part}_" in joined for part in rules.o_default_name_parts)
+
+
+def _count_hits(
+    tree: ast.Module,
+    rules: ModelHardcodedLiteralRuleSet,
+    parents: Mapping[ast.AST, ast.AST],
+    named: Sequence[Hit],
+) -> Iterator[KeyedHit]:
+    """Written defaults of a parameter or a ``Field`` under a count's name.
+
+    A default that a name pattern already reports on the number's own line (``named``)
+    is that finding and is not counted twice.
+    """
+    reported = {(line, matched) for line, family, matched in named if family == "O"}
+    for node in ast.walk(tree):
+        declared: list[tuple[str, ast.expr]] = []
+        if isinstance(node, ast.Assign | ast.AnnAssign):
+            default = _field_default_node(node.value, rules)
+            if default is not None:
+                declared = [(name, default) for name in _target_names(node)]
+        elif isinstance(node, ast.arguments):
+            declared = [(arg.arg, default) for arg, default in _defaults(node)]
+        for name, default in declared:
+            number = _number(default)
+            if (
+                number is not None
+                and number > rules.o_value_floor
+                and _is_counted_name(name, rules)
+                and (default.lineno, f"{name}={number}") not in reported
+                and (default.lineno, f"{name} = {number}") not in reported
+            ):
+                yield (
+                    default.lineno,
+                    "O",
+                    f"default {name}={number}",
+                    _place_key(default, parents),
+                )
+
+
+def _defaults(node: ast.arguments) -> list[tuple[ast.arg, ast.expr]]:
+    positional = [*node.posonlyargs, *node.args]
+    defaults = node.defaults
+    pairs = list(
+        zip(positional[len(positional) - len(defaults) :], defaults, strict=True)
+    )
+    pairs += [
+        (arg, default)
+        for arg, default in zip(node.kwonlyargs, node.kw_defaults, strict=True)
+        if default is not None
+    ]
+    return pairs
+
+
 def _python_hits(
     tree: ast.Module, rules: ModelHardcodedLiteralRuleSet
 ) -> Iterator[Hit]:
@@ -312,7 +754,9 @@ def _python_hits(
             for name in _target_names(node):
                 number = _number(value)
                 declared = (
-                    number if number is not None else _field_default(value, rules)
+                    number
+                    if number is not None
+                    else _number(_field_default_node(value, rules))
                 )
                 if (
                     "O" in families
@@ -373,19 +817,7 @@ def _python_hits(
             ):
                 yield line, "F", callee
         elif isinstance(node, ast.arguments):
-            positional = [*node.posonlyargs, *node.args]
-            defaults = node.defaults
-            pairs = list(
-                zip(
-                    positional[len(positional) - len(defaults) :], defaults, strict=True
-                )
-            )
-            pairs += [
-                (arg, default)
-                for arg, default in zip(node.kwonlyargs, node.kw_defaults, strict=True)
-                if default is not None
-            ]
-            for arg, default in pairs:
+            for arg, default in _defaults(node):
                 number = _number(default)
                 text = _string(default)
                 if (
@@ -560,13 +992,14 @@ def _resource_hits(
             yield n, "K", f"{key}: {value}"
 
 
-def scan_literals(
+def scan_keyed(
     path: str, text: str, rules: ModelHardcodedLiteralRuleSet
-) -> list[Hit]:
-    """Every ``(line, family, matched text)`` hit of the enabled families, in line order.
+) -> list[KeyedHit]:
+    """Every ``(line, family, matched text, key text)`` hit, in line order.
 
-    One hit per family per line, because the baseline is keyed by line content, and a line
-    judged ``O`` is not also judged ``B``.
+    A hit whose key text is None is keyed by its line: one per family per line, and a line
+    judged ``O`` is not also judged ``B``. A cut or a written count carries its own key
+    text and is never merged with another hit.
     """
     posix = path.replace("\\", "/").removeprefix("./")
     if not rules.families() or any(
@@ -574,6 +1007,7 @@ def scan_literals(
     ):
         return []
     hits: Iterable[Hit]
+    placed: list[KeyedHit] = []
     if file_suffix(path) in rules.python_suffixes:
         try:
             tree = ast.parse(text)
@@ -581,6 +1015,13 @@ def scan_literals(
             hits = _text_hits(path, text, rules)
         else:
             hits = _python_hits(tree, rules)
+            if "O" in rules.families():
+                parents = _parent_map(tree)
+                hits = list(hits)
+                placed = [
+                    *_cut_hits(tree, rules, parents),
+                    *_count_hits(tree, rules, parents, hits),
+                ]
     else:
         hits = _text_hits(path, text, rules)
     if "K" in rules.families():
@@ -590,11 +1031,55 @@ def scan_literals(
         seen.setdefault((hit[0], hit[1]), hit)
     # One finding per line for the numeric families: a line O already judges is not also B.
     operational = {line for line, family in seen if family == "O"}
-    return [
-        seen[key]
+    by_line: list[KeyedHit] = [
+        (*seen[key], None)
         for key in sorted(seen)
         if not (key[1] == "B" and key[0] in operational)
     ]
+    return sorted([*by_line, *placed], key=lambda hit: (hit[0], hit[1]))
+
+
+def scan_literals(
+    path: str, text: str, rules: ModelHardcodedLiteralRuleSet
+) -> list[Hit]:
+    """Every ``(line, family, matched text)`` hit of :func:`scan_keyed`."""
+    return [
+        (line, family, matched)
+        for line, family, matched, _key in scan_keyed(path, text, rules)
+    ]
+
+
+def merge_line_hits(
+    line_hits: Mapping[tuple[int, LiteralFamily], str],
+    path: str,
+    text: str,
+    rules: ModelHardcodedLiteralRuleSet | None,
+    families: set[LiteralFamily],
+    order: Mapping[str, int],
+) -> list[tuple[int, LiteralFamily, str, str]]:
+    """Join a caller's one-per-line hits with the literal hits of ``text``.
+
+    Returns ``(line, family, matched, key text)`` in line and family order. A hit keyed
+    by its line is one per line and family, the caller's first; a cut or a written count
+    stands beside them under its own key text.
+    """
+    merged: dict[tuple[int, LiteralFamily], str] = dict(line_hits)
+    placed: list[tuple[int, LiteralFamily, str, str]] = []
+    for line, family, matched, key in scan_keyed(path, text, rules) if rules else ():
+        if family not in families:
+            continue
+        if key is None:
+            merged.setdefault((line, family), matched)
+        else:
+            placed.append((line, family, matched, key))
+    lines = text.splitlines()
+    whole: list[tuple[int, LiteralFamily, str, str]] = [
+        (number, family, matched, lines[number - 1])
+        for (number, family), matched in merged.items()
+    ]
+    joined: list[tuple[int, LiteralFamily, str, str]] = [*whole, *placed]
+    joined.sort(key=lambda hit: (hit[0], order[hit[1]]))
+    return joined
 
 
 def check_text(
@@ -619,4 +1104,13 @@ def check_text(
     )
 
 
-__all__ = ["Hit", "check_text", "load_rule_set", "scan_literals"]
+__all__ = [
+    "Hit",
+    "KeyedHit",
+    "border_is_finding",
+    "check_text",
+    "load_rule_set",
+    "merge_line_hits",
+    "scan_keyed",
+    "scan_literals",
+]

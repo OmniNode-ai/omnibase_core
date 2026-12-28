@@ -20,9 +20,9 @@ Ratchet contract, with ``--baseline <file>``:
   run and is named, so the baseline shrinks as the values are removed;
 * a retired lab value (family R) can never be baselined, on write or on read;
 * ``--base <ref>`` also fails when the baseline carries an entry that the same
-  file at ``<ref>`` did not: entries only leave. The one admitted growth is a
-  line that already stood in its file at ``<ref>``, which a tightened policy
-  now reports (OMN-21147); a line the change itself adds never enters.
+  file at ``<ref>`` did not: entries only leave. The one admitted growth is what
+  this check reports on the file as it stood at ``<ref>`` (OMN-21147, OMN-28658);
+  what the change itself adds never enters. No list at ``<ref>`` counts as empty.
 
 There is no suppression marker, no skip flag and no advisory mode.
 
@@ -276,24 +276,22 @@ def _run(args: argparse.Namespace) -> int:
             raise _InputError("--base needs --baseline <file>")
         base_raw = read_baseline_at_ref(args.base, args.baseline)
         if base_raw is None:
+            print(f"NOTE: {args.baseline} does not exist at {args.base}.")
+        source = f"{args.base}:{args.baseline}"
+        listed = _parse_baseline(base_raw or "schema_version: 1", source)
+        reclassified, grown = split_growth(
+            args.base,
+            added_entries(listed, baseline),
+            baseline,
+            read_file_at_ref,
+            handler,
+        )
+        for entry in reclassified:
             print(
-                f"NOTE: {args.baseline} does not exist at {args.base}; this change "
-                "introduces it, so there is no earlier baseline to shrink from."
+                f"NOTE: {entry.path}: baseline entry family={entry.family} "
+                f"content_sha1={entry.content_sha1} names a finding that existed "
+                f"at {args.base}; a tightened check reports it now."
             )
-        else:
-            base_entries = _parse_baseline(base_raw, f"{args.base}:{args.baseline}")
-            reclassified, grown = split_growth(
-                args.base,
-                added_entries(base_entries, baseline),
-                baseline,
-                read_file_at_ref,
-            )
-            for entry in reclassified:
-                print(
-                    f"NOTE: {entry.path}: baseline entry family={entry.family} "
-                    f"content_sha1={entry.content_sha1} names a line that existed "
-                    f"at {args.base}; a tightened policy reports it now."
-                )
 
     for finding in existing:
         print("existing: ", end="")
