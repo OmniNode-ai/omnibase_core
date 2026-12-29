@@ -40,6 +40,7 @@ CALLER_INPUTS = {
     "compare-with-occ",
     "shadow",
     "check-timeout-seconds",
+    "node-version",
     "factory-task-tickets",
     "dod-verify-overlay",
     "postgres-connect-window-seconds",

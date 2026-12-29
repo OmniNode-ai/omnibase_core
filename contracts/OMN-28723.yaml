@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-28723
+title: The shared evidence gate sets up Node when the calling repository asks for it
+summary: receipt-gate.yml takes an optional node-version input and sets up that Node.js version before
+  the contract checks run. An empty value sets up none. The run on a lab runner is not part of this change.
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+delivers:
+  - AC1
+context:
+  ac_binding_provenance:
+    dod-omn28723-node-setup:
+      - label: AC1
+        criterion_hash: sha256:3556a07791225681049009f7eb5697535222d71e25fba3e2a6b2eb33f6eb1963
+        proposed_by: lane=q-webgate28723-0638
+requirements:
+  - id: req-omn28723-node-setup
+    statement: The shared evidence gate sets up Node when the calling repository asks for it.
+    acceptance:
+      - id: AC1
+        statement: 'AC1: isolated: the shared evidence gate sets up Node when the calling repository asks
+          for it, so a check that runs a Node command can run'
+evidence_requirements:
+  - kind: tests
+    description: The gate declares the input and the guarded setup step ahead of the steps that run checks.
+    command: uv run pytest tests/unit/ci/test_receipt_gate_node_setup.py -q --no-cov
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn28723-node-setup
+    description: The gate declares node-version and sets Node up, only when asked, before the head step
+      and the must-fail control.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/ci/test_receipt_gate_node_setup.py -q --no-cov
+        cwd: .

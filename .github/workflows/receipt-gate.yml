@@ -60,6 +60,10 @@
 #                   number of seconds from 1 to 900 (OMN-21166). Empty, the
 #                   default, keeps the verifier's own 30 s. Browser checks
 #                   need more than that.
+#   node-version:   the Node.js version the dod_verify checks run with
+#                   (OMN-28723). Empty, the default, sets up no Node. Name it
+#                   when a contract check runs a Node command. Only Node is set
+#                   up; no dependencies are installed.
 #   run-dod-verify: whether the dod-verify job runs (default: true). False skips
 #                   that job and leaves verify unchanged, so it is only for a
 #                   caller whose evidence verdict comes from another call of
@@ -111,6 +115,11 @@ on:
         default: ""
       check-timeout-seconds:
         description: "Seconds each dod_verify check may run, 1 to 900; empty keeps the verifier default of 30 (OMN-21166)."
+        type: string
+        required: false
+        default: ""
+      node-version:
+        description: "Node.js version set up before the dod_verify checks run (OMN-28723); empty sets up none."
         type: string
         required: false
         default: ""
@@ -1567,6 +1576,18 @@ jobs:
       # Missing or conflicting pins leave the sibling absent; node_dod_verify
       # owns the refusal. Credentials exist only in each git process's env
       # (the equivalent of persist-credentials: false), using the default token.
+      # OMN-28723: a runner need not carry Node, so a check that runs a Node
+      # command gets the version its caller names, for the head step and the
+      # must-fail control alike.
+      - name: Set up Node
+        id: setup_node
+        continue-on-error: ${{ inputs.shadow == 'true' }}
+        if: steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure' && inputs.node-version != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+
       - name: Provision the contracts' declared sibling checkouts
         id: sibling_checkouts
         continue-on-error: ${{ inputs.shadow == 'true' }}
@@ -2885,7 +2906,7 @@ jobs:
             {
               new_path=verified
               refused_step=none
-              for step_id in bot_exempt same_repo tickets parent_only head_checkout setup_python install_uv check_timeout verifier writer_pin_only version_only pg_tools pg_env sibling_checkouts scope head_verify merge_base base_control; do
+              for step_id in bot_exempt same_repo tickets parent_only head_checkout setup_python install_uv check_timeout verifier writer_pin_only version_only pg_tools pg_env setup_node sibling_checkouts scope head_verify merge_base base_control; do
                 if [ "$(jq -r --arg id "$step_id" '.[$id].outcome // empty' <<< "$STEPS_JSON")" = failure ]; then
                   new_path=refused
                   refused_step="$step_id"
