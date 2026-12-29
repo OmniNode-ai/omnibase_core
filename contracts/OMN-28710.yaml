@@ -97,5 +97,5 @@ dod_evidence:
     checks:
       - check_type: command
         check_value: gh api "repos/OmniNode-ai/omnibase_core/contents/src/omnibase_core/models/security/model_secure_event_envelope_class.py?ref=$(git
-          rev-parse HEAD)" --jq .content | base64 -d | grep -q _log_verification_event
+          rev-parse HEAD)" --jq .content | base64 -d | grep -c _log_verification_event
         cwd: .
