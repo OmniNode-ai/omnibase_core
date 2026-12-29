@@ -1475,7 +1475,6 @@ def validate_pr_receipts(
     contracts_dir: Path,
     receipts_dir: Path,
     pr_title: str | None = None,
-    pr_author: str | None = None,
     current_repo: str | None = None,
     current_pr_number: int | None = None,
     pr_opened_at: datetime | None = None,
@@ -1493,7 +1492,6 @@ def validate_pr_receipts(
         contracts_dir: Directory containing OMN-<ticket-id>.yaml ticket contracts.
         receipts_dir: Directory tree containing ModelDodReceipt YAML files.
         pr_title: Optional PR title; used as fallback ticket extraction source.
-        pr_author: GitHub login of the PR author.
         current_repo: Repository name (e.g. ``omnibase_core``).
         current_pr_number: PR number.
         pr_opened_at: UTC datetime when the PR was opened. Used to determine whether

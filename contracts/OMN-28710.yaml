@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-28710
+title: Options that were accepted and then ignored are enforced or removed
+summary: >-
+  verify_signatures enforces trusted_nodes and records a failure event for an unverified result. pr_author,
+  effect_recorder and workflow_context are removed. The lab runtime image criterion is not proved by this
+  change.
+is_seam_ticket: false
+interface_change: true
+interfaces_touched:
+  - public_api
+delivers:
+  - AC1
+  - AC2
+  - AC3
+context:
+  ac_binding_provenance:
+    dod-omn28710-trusted:
+      - label: AC1
+        criterion_hash: sha256:44feb3d209618130d2e2cdf68288ca0c29ce2cf86d7c226664b51319a45ee834
+        proposed_by: lane=q-sprint-omn-28710
+    dod-omn28710-failure-event:
+      - label: AC2
+        criterion_hash: sha256:403e45f138ccfecb619477728937957ebf40f7da4819c861b38ff92c57013ba0
+        proposed_by: lane=q-sprint-omn-28710
+    dod-omn28710-unread-options:
+      - label: AC3
+        criterion_hash: sha256:6a61ec910aa5002ee7c5b8830cc603b291e3eb1affbef2b9f6d24b1f3428b21a
+        proposed_by: lane=q-sprint-omn-28710
+requirements:
+  - id: req-omn28710-options
+    statement: No option is accepted and then ignored.
+    acceptance:
+      - id: AC1
+        statement: 'AC1: verify_signatures with trusted_nodes set refuses a chain that holds a signature
+          from a node outside the set, or the option no longer exists -- falsifier: uv run pytest tests/unit
+          -k verify_signatures_trusted_nodes'
+      - id: AC2
+        statement: 'AC2: verify_signatures records a failure event, never AUTHENTICATION_SUCCESS, when
+          the result is not verified -- falsifier: uv run pytest tests/unit -k verify_signatures_failure_event'
+      - id: AC3
+        statement: 'AC3: each of pr_author, effect_recorder and workflow_context is either read by the
+          code that accepts it or removed -- falsifier: rg shows the name accepted in one of the three
+          signatures with no read of it in the same module'
+evidence_requirements:
+  - kind: tests
+    description: The regression tests for the four options.
+    command: uv run --frozen pytest tests/unit/models/security/test_omn28710_verify_signatures_options.py
+      -q -n 0 --no-cov -p no:randomly
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn28710-trusted
+    description: Regression tests for AC1, red before the change.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/models/security/test_omn28710_verify_signatures_options.py
+          -q -n 0 --no-cov -p no:randomly -k verify_signatures_trusted_nodes
+        cwd: .
+  - id: dod-omn28710-failure-event
+    description: Regression tests for AC2, red before the change.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/models/security/test_omn28710_verify_signatures_options.py
+          -q -n 0 --no-cov -p no:randomly -k verify_signatures_failure_event
+        cwd: .
+  - id: dod-omn28710-unread-options
+    description: Regression tests for AC3, red before the change.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC3
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/models/security/test_omn28710_verify_signatures_options.py
+          -q -n 0 --no-cov -p no:randomly -k unread_option_is_not_accepted
+        cwd: .
+  - id: dod-deploy
+    description: >-
+      Deploy-gate evidence. The change is library code with no new node, topic, image or service. The
+      probe reads the pushed revision of the envelope module from the repository. It binds no criterion.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: command
+        check_value: gh api "repos/OmniNode-ai/omnibase_core/contents/src/omnibase_core/models/security/model_secure_event_envelope_class.py?ref=$(git
+          rev-parse HEAD)" --jq .content | base64 -d | grep -c _log_verification_event
+        cwd: .

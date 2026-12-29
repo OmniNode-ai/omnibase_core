@@ -9,8 +9,8 @@ for enforcing replay safety policies on non-deterministic effects.
 
 Design:
     The enforcer integrates with the replay injectors (InjectorTime, InjectorRNG,
-    InjectorUUID) and effect recorder (RecorderEffect) to classify effects and
-    apply enforcement policies based on the configured mode.
+    InjectorUUID) to classify effects and apply enforcement policies based on the
+    configured mode.
 
 Architecture:
     During pipeline execution, effects are classified as deterministic or
@@ -72,7 +72,6 @@ Related:
     - InjectorTime: Time injection for mocking
     - InjectorRNG: RNG injection for mocking
     - InjectorUUID: UUID injection for mocking
-    - RecorderEffect: Effect recording and replay
 
 .. versionadded:: 0.6.3
 """
@@ -106,7 +105,6 @@ if TYPE_CHECKING:
     from omnibase_core.services.replay.injector_rng import InjectorRNG
     from omnibase_core.services.replay.injector_time import InjectorTime
     from omnibase_core.services.replay.injector_uuid import InjectorUUID
-    from omnibase_core.services.replay.recorder_effect import RecorderEffect
 
 _logger = logging.getLogger(__name__)
 
@@ -179,7 +177,7 @@ class ServiceReplaySafetyEnforcer:
     """
     Runtime component for replay safety enforcement.
 
-    Integrates with replay injectors and effect recorder to classify effects
+    Integrates with replay injectors to classify effects
     and enforce policies based on the configured mode.
 
     Args:
@@ -187,7 +185,6 @@ class ServiceReplaySafetyEnforcer:
         time_injector: Optional time injector for TIME mocking.
         rng_injector: Optional RNG injector for RANDOM mocking.
         uuid_injector: Optional UUID injector for UUID mocking.
-        effect_recorder: Optional effect recorder for NETWORK/DATABASE replay.
         logger: Optional logger for warnings. Uses module logger if None.
         max_audit_entries: Optional maximum audit trail entries to retain.
             When exceeded, oldest entries are evicted (FIFO). None means
@@ -344,7 +341,6 @@ class ServiceReplaySafetyEnforcer:
         - :class:`InjectorTime`: Time injection for mocking.
         - :class:`InjectorRNG`: RNG injection for mocking.
         - :class:`InjectorUUID`: UUID injection for mocking.
-        - :class:`RecorderEffect`: Effect recording for network/database replay.
 
     .. versionadded:: 0.6.3
     """
@@ -355,7 +351,6 @@ class ServiceReplaySafetyEnforcer:
         time_injector: InjectorTime | None = None,
         rng_injector: InjectorRNG | None = None,
         uuid_injector: InjectorUUID | None = None,
-        effect_recorder: RecorderEffect | None = None,
         logger: ProtocolLoggerLike | None = None,
         max_audit_entries: int | None = None,
     ) -> None:
@@ -367,7 +362,6 @@ class ServiceReplaySafetyEnforcer:
             time_injector: Time injector for mocking time effects.
             rng_injector: RNG injector for mocking random effects.
             uuid_injector: UUID injector for mocking UUID effects.
-            effect_recorder: Effect recorder for network/db replay.
             logger: Logger for warnings. Uses module logger if None.
             max_audit_entries: Optional maximum audit trail entries to retain.
                 When exceeded, oldest entries are evicted (FIFO). None means
@@ -377,7 +371,6 @@ class ServiceReplaySafetyEnforcer:
         self._time_injector = time_injector
         self._rng_injector = rng_injector
         self._uuid_injector = uuid_injector
-        self._effect_recorder = effect_recorder
         self._logger = logger
         self._max_audit_entries = max_audit_entries
         self._audit_trail: list[ModelEnforcementDecision] = []

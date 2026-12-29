@@ -131,7 +131,6 @@ class TestSkipReceiptGateTokenFails:
             pr_body="[skip-receipt-gate: appr-001]",
             contracts_dir=_empty_dir(tmp_path, "contracts"),
             receipts_dir=_empty_dir(tmp_path, "receipts"),
-            pr_author="someone",
             current_repo="omnibase_core",
             current_pr_number=1,
         )
@@ -166,7 +165,6 @@ def test_registry_approval_cannot_bypass_receipt_gate(tmp_path: Path) -> None:
         pr_body="[skip-receipt-gate: appr-retirement-control]",
         contracts_dir=_empty_dir(tmp_path, "contracts"),
         receipts_dir=_empty_dir(tmp_path, "receipts"),
-        pr_author="pr-author",
         current_repo="omnibase_core",
         current_pr_number=1953,
     )
