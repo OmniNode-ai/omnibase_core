@@ -75,12 +75,22 @@ class ModelInferenceIntent(BaseModel):
     model: str
     system_prompt: str
     prompt: str
-    max_tokens: int
+    # OMN-18925: a producer that names no output limit leaves the key off the
+    # wire; a reader takes the selected route's limit.
+    max_tokens: int | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "Output-token limit of the call. Absent means the producer names none."
+        ),
+    )
     temperature: float = Field(default=0.3, ge=0.0, le=2.0)
+    # OMN-18925: no fixed upper bound, the call time follows from the model and
+    # its output limit. It stays a finite number.
     timeout_seconds: float = Field(
         default=30.0,
         ge=1.0,
-        le=600.0,
+        allow_inf_nan=False,
         description="Backend-owned timeout for the downstream inference call.",
     )
     correlation_id: UUID
@@ -358,6 +368,16 @@ class ModelInferenceResponseData(BaseModel):
         pattern=r"\S",
         exclude_if=lambda value: value is None,
         description="Provider-stated finish reason for this call; absent when the provider stated none.",
+    )
+    # OMN-18925: lets a run that succeeded name a model whose server sends nothing
+    # in parts; ``model_used`` on the same record names it.
+    streamed_nothing: bool | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "True when the answer was asked for in parts and no token arrived in "
+            "parts; False when at least one did. Absent means no claim."
+        ),
     )
     error_message: str = Field(
         default="",

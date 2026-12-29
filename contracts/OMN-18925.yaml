@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-18925
+title: The inference wire can name no output limit, a longer call time and a model that streamed nothing
+summary: >-
+  ModelInferenceIntent.max_tokens is optional and stays off the wire when unset. timeout_seconds has no
+  fixed upper bound and stays a finite number of at least one second. ModelInferenceResponseData gains
+  the optional field streamed_nothing. A producer that uses any of the three needs readers built on this
+  version first. The other criteria of the ticket are not proved by this change.
+is_seam_ticket: false
+interface_change: true
+interfaces_touched:
+  - public_api
+delivers:
+  - AC59
+requirements:
+  - id: req-omn18925-inference-wire
+    statement: The inference wire holds no required output limit and no fixed call time ceiling, and a
+      successful response can name a model that sent nothing in parts.
+    acceptance:
+      - id: AC59
+        statement: 'AC59: isolated: the delegation inference intent lets a producer name no output limit,
+          carries a call time above 600 seconds and refuses one that is not a finite number of at least
+          one second, and a successful inference response can say that no token arrived in parts from
+          the model it names -- falsifier: uv run pytest tests/unit/models/delegation/wire/test_omn18925_intent_limits_and_silent_model.py
+          -q in omnibase_core fails at the merge base and passes on the change'
+evidence_requirements:
+  - kind: tests
+    description: The wire tests for the three fields pass at the pushed head.
+    command: uv run pytest tests/unit/models/delegation/wire/test_omn18925_intent_limits_and_silent_model.py
+      -q -n 0 --no-cov -p no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn18925-inference-wire
+    description: The wire tests fail at the merge base and pass on the change.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC59
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/delegation/wire/test_omn18925_intent_limits_and_silent_model.py
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
