@@ -575,7 +575,14 @@ class ModelSecureEventEnvelope(ModelEventEnvelope[ModelOnexEvent]):
         self,
         trusted_nodes: set[str] | None = None,
     ) -> ModelSignatureVerificationResult:
-        """Verify all signatures in the chain."""
+        """Verify all signatures in the chain.
+
+        Args:
+            trusted_nodes: Node IDs allowed to sign, as strings. When set, a chain
+                holding a signature from any other node is not verified and has
+                status ``untrusted_signer``. An empty set trusts no node. When
+                None, signers are not restricted.
+        """
         from omnibase_core.models.security.model_chain_validation import (
             ModelChainValidation,
         )
@@ -589,7 +596,7 @@ class ModelSecureEventEnvelope(ModelEventEnvelope[ModelOnexEvent]):
         # Default status for no signatures
         if not self.signature_chain.signatures:
             chain_summary = self.signature_chain.get_chain_summary()
-            return ModelSignatureVerificationResult(
+            result = ModelSignatureVerificationResult(
                 status="no_signatures",
                 verified=False,
                 signature_count=0,
@@ -612,62 +619,20 @@ class ModelSecureEventEnvelope(ModelEventEnvelope[ModelOnexEvent]):
                 policy_validation=None,
                 verified_at=datetime.now(UTC).isoformat(),
             )
+            self._log_verification_event(result)
+            return result
 
-        # Validate content integrity first
-        if not self.validate_content_integrity():
-            chain_summary = self.signature_chain.get_chain_summary()
-            return ModelSignatureVerificationResult(
-                status="tampered",
-                verified=False,
-                signature_count=len(self.signature_chain.signatures),
-                verified_signatures=0,
-                chain_validation=ModelChainValidation(
-                    chain_id=UUID(str(chain_summary["chain_id"])),
-                    envelope_id=UUID(str(chain_summary["envelope_id"])),
-                    signature_count=(
-                        int(chain_summary["signature_count"])
-                        if isinstance(chain_summary["signature_count"], int)
-                        else 0
-                    ),
-                    unique_signers=(
-                        int(chain_summary["unique_signers"])
-                        if isinstance(chain_summary["unique_signers"], int)
-                        else 0
-                    ),
-                    operations=(
-                        chain_summary["operations"]
-                        if isinstance(chain_summary["operations"], list)
-                        else []
-                    ),
-                    algorithms=(
-                        chain_summary["algorithms"]
-                        if isinstance(chain_summary["algorithms"], list)
-                        else []
-                    ),
-                    has_complete_route=bool(chain_summary["has_complete_route"]),
-                    validation_status=str(chain_summary["validation_status"]),
-                    trust_level=str(chain_summary["trust_level"]),
-                    created_at=str(chain_summary["created_at"]),
-                    last_modified=str(chain_summary["last_modified"]),
-                    chain_hash=str(chain_summary["chain_hash"]),
-                    compliance_frameworks=(
-                        chain_summary["compliance_frameworks"]
-                        if isinstance(chain_summary["compliance_frameworks"], list)
-                        else []
-                    ),
-                ),
-                policy_validation=None,
-                verified_at=datetime.now(UTC).isoformat(),
-            )
-
-        # Validate signature chain
-        chain_status = self.signature_chain.validate_chain_integrity()
+        # Validate content integrity first; a tampered envelope skips chain validation
+        tampered = not self.validate_content_integrity()
+        chain_status = (
+            False if tampered else self.signature_chain.validate_chain_integrity()
+        )
         chain_summary = self.signature_chain.get_chain_summary()
         verified_signatures = getattr(self.signature_chain, "verified_signatures", 0)
 
         # Apply trust policy if present
         policy_validation = None
-        if self.trust_policy:
+        if self.trust_policy and not tampered:
             policy_result = self.trust_policy.validate_signature_chain(
                 self.signature_chain,
                 context=None,  # ModelRuleCondition expected, not ModelPolicyContext
@@ -681,9 +646,20 @@ class ModelSecureEventEnvelope(ModelEventEnvelope[ModelOnexEvent]):
                     warnings=policy_result.warnings,
                 )
 
+        untrusted_signer = trusted_nodes is not None and any(
+            str(signature.node_id) not in trusted_nodes
+            for signature in self.signature_chain.signatures
+        )
+        if tampered:
+            status = "tampered"
+        elif untrusted_signer:
+            status = "untrusted_signer"
+        else:
+            status = "valid" if chain_status else "invalid"
+
         result = ModelSignatureVerificationResult(
-            status="valid" if chain_status else "invalid",
-            verified=chain_status,
+            status=status,
+            verified=chain_status and not untrusted_signer,
             signature_count=len(self.signature_chain.signatures),
             verified_signatures=verified_signatures,
             chain_validation=ModelChainValidation(
@@ -725,16 +701,24 @@ class ModelSecureEventEnvelope(ModelEventEnvelope[ModelOnexEvent]):
             verified_at=datetime.now(UTC).isoformat(),
         )
 
-        # Log verification event
+        self._log_verification_event(result)
+
+        return result
+
+    def _log_verification_event(self, result: ModelSignatureVerificationResult) -> None:
+        """Record the authentication outcome of a signature verification."""
         self.log_security_event(
-            EnumSecurityEventType.AUTHENTICATION_SUCCESS,
-            status=result.status,
+            EnumSecurityEventType.AUTHENTICATION_SUCCESS
+            if result.verified
+            else EnumSecurityEventType.AUTHENTICATION_FAILED,
+            status=EnumSecurityEventStatus.SUCCESS
+            if result.verified
+            else EnumSecurityEventStatus.FAILED,
+            reason=result.status,
             verified=result.verified,
             signature_count=result.signature_count,
             verified_signatures=result.verified_signatures,
         )
-
-        return result
 
     def _get_policy_context(self) -> ModelPolicyContext:
         """Get context for policy evaluation."""
@@ -1165,12 +1149,12 @@ class ModelSecureEventEnvelope(ModelEventEnvelope[ModelOnexEvent]):
         self, event_type: EnumSecurityEventType, **kwargs: Any
     ) -> ModelSecurityEvent:
         """Build a closed audit event before any caller-visible state mutation."""
+        kwargs.setdefault("status", EnumSecurityEventStatus.SUCCESS)
         return ModelSecurityEvent(
             event_id=uuid4(),
             event_type=event_type,
             timestamp=datetime.now(UTC),
             envelope_id=self.envelope_id,
-            status=EnumSecurityEventStatus.SUCCESS,  # Required field
             **kwargs,
         )
 

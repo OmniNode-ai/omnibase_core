@@ -578,7 +578,6 @@ class TestReceiptGateOverride:
             pr_body="fix: emergency hotfix [skip-receipt-gate: appr-override-001]",
             contracts_dir=tmp_path / "contracts",
             receipts_dir=tmp_path / "receipts",
-            pr_author="worker-author",
             current_repo="omnibase_core",
             current_pr_number=1015,
         )

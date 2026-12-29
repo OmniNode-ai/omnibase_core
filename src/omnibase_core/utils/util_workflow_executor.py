@@ -131,7 +131,6 @@ from omnibase_core.models.workflow.execution.model_declarative_workflow_step_con
 from omnibase_core.models.workflow.execution.model_workflow_result_metadata import (
     ModelWorkflowResultMetadata,
 )
-from omnibase_core.types.typed_dict_workflow_context import TypedDictWorkflowContext
 from omnibase_core.validation.validator_reserved_enum import validate_execution_mode
 
 # Note: MAX_WORKFLOW_STEPS, MAX_STEP_PAYLOAD_SIZE_BYTES, MAX_TOTAL_PAYLOAD_SIZE_BYTES
@@ -672,7 +671,6 @@ async def _execute_sequential(
     Execute workflow steps sequentially.
 
     Steps are executed one at a time in topological order (respecting dependencies).
-    Each step's output is available to subsequent steps via workflow context.
 
     Args:
         workflow_definition: Workflow definition from YAML contract.
@@ -706,7 +704,6 @@ async def _execute_sequential(
     skipped_steps: list[str] = []  # v1.0.1 Fix 17: Track disabled steps
     all_actions: list[ModelAction] = []
     completed_step_ids: set[UUID] = set()
-    step_outputs: dict[UUID, object] = {}
     total_payload_size = 0  # Track total payload size (OMN-670: Security hardening)
 
     # v1.0.3 Fix 35: Track timeout state
@@ -776,14 +773,8 @@ async def _execute_sequential(
             continue
 
         try:
-            # Build workflow context from prior step outputs for data flow
-            workflow_context = _build_workflow_context(
-                workflow_id, completed_step_ids, step_outputs
-            )
-
-            # Create context with workflow context for inter-step data access
             context = WorkflowStepExecutionContext(
-                step, workflow_id, completed_step_ids, workflow_context
+                step, workflow_id, completed_step_ids
             )
 
             # Emit action for this step (returns tuple with payload size to avoid
@@ -820,10 +811,6 @@ async def _execute_sequential(
             context.completed_at = datetime.now()
             completed_steps.append(str(step.step_id))
             completed_step_ids.add(step.step_id)
-
-            # Store step output for subsequent steps (action payload serves as output)
-            # v1.0.4 Fix 47: step_outputs MUST be JSON-serializable (validated in _create_action_for_step)
-            step_outputs[step.step_id] = action.payload
 
         except ModelOnexError as e:
             # Handle expected ONEX errors
@@ -960,7 +947,6 @@ async def _execute_parallel(
     skipped_steps: list[str] = []  # v1.0.1 Fix 17: Track disabled steps
     all_actions: list[ModelAction] = []
     completed_step_ids: set[UUID] = set()
-    step_outputs: dict[UUID, object] = {}
     should_stop = False
     total_payload_size = 0  # Track total payload size (OMN-670: Security hardening)
 
@@ -983,7 +969,6 @@ async def _execute_parallel(
 
     async def execute_step(
         step: ModelWorkflowStep,
-        wave_context: TypedDictWorkflowContext,
     ) -> tuple[ModelWorkflowStep, ModelAction | None, int, Exception | None]:
         """
         Execute a single workflow step asynchronously.
@@ -1000,8 +985,6 @@ async def _execute_parallel(
         Args:
             step: The workflow step to execute, containing step metadata,
                 configuration, and dependency information.
-            wave_context: Workflow context with outputs from prior waves,
-                enabling data flow between steps across wave boundaries.
 
         Returns:
             A 4-tuple of (step, action, payload_size, error) where:
@@ -1021,14 +1004,12 @@ async def _execute_parallel(
             rather than re-raising. This is intentional for uniform error handling:
             - Allows batch processing of all results after wave execution completes
             - Caller is responsible for logging and handling returned errors
-            - wave_context provides read-only access to prior wave outputs
         """
         try:
-            # Create step execution context with workflow context for data access.
             # WorkflowStepExecutionContext is scaffolded for future use cases
-            # (prior wave outputs, step timing, error context).
+            # (step timing, error context).
             _context = WorkflowStepExecutionContext(
-                step, workflow_id, completed_step_ids, wave_context
+                step, workflow_id, completed_step_ids
             )
 
             # Create action for this step (returns tuple with payload size to avoid
@@ -1097,13 +1078,6 @@ async def _execute_parallel(
                 failed_steps.append(str(step.step_id))
             break
 
-        # Build workflow context for this wave from prior wave outputs
-        # Steps in the same wave cannot see each other's outputs (logically parallel,
-        # executed sequentially in v1.0 per Fix 57)
-        wave_context = _build_workflow_context(
-            workflow_id, completed_step_ids, step_outputs
-        )
-
         # v1.0.5 Fix 57: Execute steps SEQUENTIALLY within each wave
         # Parallel waves are represented logically as metadata only.
         # Actual concurrency is deferred to omnibase_infra in future versions.
@@ -1113,7 +1087,7 @@ async def _execute_parallel(
             tuple[ModelWorkflowStep, ModelAction | None, int, Exception | None]
         ] = []
         for step in ready_steps:
-            result = await execute_step(step, wave_context)
+            result = await execute_step(step)
             results.append(result)
 
         # v1.0.3 Fix 22: Partial Parallel-Wave Failure
@@ -1165,9 +1139,6 @@ async def _execute_parallel(
                 all_actions.append(action)
                 completed_steps.append(str(step.step_id))
                 completed_step_ids.add(step.step_id)
-                # Store step output for subsequent waves (action payload serves as output)
-                # v1.0.4 Fix 47: step_outputs MUST be JSON-serializable
-                step_outputs[step.step_id] = action.payload
             else:
                 # Step failed
                 failed_steps.append(str(step.step_id))
@@ -1280,80 +1251,6 @@ async def _execute_batch(
             update={"execution_mode": "batch", "batch_size": len(workflow_steps)}
         )
     return result
-
-
-def _build_workflow_context(
-    workflow_id: UUID,
-    completed_step_ids: set[UUID],
-    step_outputs: dict[UUID, object],
-) -> TypedDictWorkflowContext:
-    """
-    Build workflow execution context for subsequent steps.
-
-    Aggregates outputs from completed steps and provides workflow-level
-    metadata for step execution context. This context is passed to steps
-    during sequential/parallel execution to enable data flow between steps.
-
-    Args:
-        workflow_id: Unique workflow execution ID
-        completed_step_ids: Set of step IDs that have completed successfully
-        step_outputs: Dict mapping step IDs to their outputs
-
-    Returns:
-        TypedDictWorkflowContext with workflow metadata and step outputs containing:
-        - workflow_id: String representation of workflow ID
-        - completed_steps: List of completed step IDs as strings
-        - step_outputs: Dict of step outputs keyed by step ID strings
-        - step_count: Number of completed steps
-
-    Example:
-        Build context for a step that depends on previous outputs::
-
-            from uuid import uuid4
-
-            workflow_id = uuid4()
-            step1_id = uuid4()
-            step2_id = uuid4()
-
-            # After step1 and step2 complete
-            completed_step_ids = {step1_id, step2_id}
-            step_outputs = {
-                step1_id: {"data": [1, 2, 3]},
-                step2_id: {"processed": True},
-            }
-
-            # Build context for step3
-            context = _build_workflow_context(
-                workflow_id=workflow_id,
-                completed_step_ids=completed_step_ids,
-                step_outputs=step_outputs,
-            )
-
-            # context contains:
-            # {
-            #     "workflow_uuid_str": "<workflow UUID as string>",
-            #     "completed_steps": ["<step1 UUID>", "<step2 UUID>"],
-            #     "step_outputs": {
-            #         "<step1 UUID>": {"data": [1, 2, 3]},
-            #         "<step2 UUID>": {"processed": True},
-            #     },
-            #     "step_count": 2,
-            # }
-    """
-    # Convert step IDs to strings for JSON compatibility
-    completed_steps_list = [str(step_id) for step_id in completed_step_ids]
-
-    # Convert step outputs dict keys to strings for JSON compatibility
-    outputs_with_str_keys: dict[str, object] = {
-        str(step_id): output for step_id, output in step_outputs.items()
-    }
-
-    return TypedDictWorkflowContext(
-        workflow_uuid_str=str(workflow_id),
-        completed_steps=completed_steps_list,
-        step_outputs=outputs_with_str_keys,
-        step_count=len(completed_step_ids),
-    )
 
 
 def _json_default_for_workflow(obj: object) -> str:

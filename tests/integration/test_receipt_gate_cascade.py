@@ -431,7 +431,6 @@ class TestSkipTokenAdversarial:
             pr_body="[skip-receipt-gate: appr-platform-approved]",
             contracts_dir=tmp_path / "contracts",
             receipts_dir=tmp_path / "receipts",
-            pr_author="worker-A",
             current_repo="omnibase_core",
             current_pr_number=9001,
         )
@@ -454,7 +453,6 @@ class TestReplayDeterminism:
         pr_body: str,
         contracts_dir: Path,
         receipts_dir: Path,
-        pr_author: str | None = None,
         current_repo: str | None = None,
         current_pr_number: int | None = None,
     ) -> tuple[ModelReceiptGateResult, ModelReceiptGateResult]:
@@ -462,7 +460,6 @@ class TestReplayDeterminism:
             pr_body=pr_body,
             contracts_dir=contracts_dir,
             receipts_dir=receipts_dir,
-            pr_author=pr_author,
             current_repo=current_repo,
             current_pr_number=current_pr_number,
         )
@@ -470,7 +467,6 @@ class TestReplayDeterminism:
             pr_body=pr_body,
             contracts_dir=contracts_dir,
             receipts_dir=receipts_dir,
-            pr_author=pr_author,
             current_repo=current_repo,
             current_pr_number=current_pr_number,
         )
@@ -507,7 +503,6 @@ class TestReplayDeterminism:
             pr_body="[skip-receipt-gate: appr-det-token]",
             contracts_dir=tmp_path / "contracts",
             receipts_dir=tmp_path / "receipts",
-            pr_author="worker-A",
             current_repo="omnibase_core",
             current_pr_number=9001,
         )
@@ -635,7 +630,6 @@ class TestGateInvariants:
             pr_body="[skip-receipt-gate: appr-i5-test]",
             contracts_dir=tmp_path / "contracts",
             receipts_dir=tmp_path / "receipts",
-            pr_author="the-pr-author",
             current_repo="omnibase_core",
             current_pr_number=1000,
         )
@@ -750,7 +744,6 @@ class TestGateInvariants:
             pr_body="[skip-receipt-gate: appr-i10-test]",
             contracts_dir=tmp_path / "contracts",
             receipts_dir=tmp_path / "receipts",
-            pr_author="worker-A",
             current_repo="omnibase_core",
             current_pr_number=None,  # simulates 0 or 2+ PRs → cannot resolve to one
         )
