@@ -25,7 +25,7 @@ requirements:
 evidence_requirements:
   - kind: tests
     description: Origin, old-record byte, routed terminal and unrouted refusal tests of the record.
-    command: uv run pytest tests/unit -q -k raw_response_names_its_origin
+    command: uv run pytest tests/unit/models/delegation/wire -q -k raw_response_names_its_origin
 emergency_bypass:
   enabled: false
   justification: ""
@@ -33,13 +33,15 @@ emergency_bypass:
 dod_evidence:
   - id: dod-omn28794-raw-answer-origin
     description: The record names the reported id and model, keeps both absent otherwise, and old records
-      keep their bytes.
+      keep their bytes. The criterion's command selects these tests from all of tests/unit; this check
+      names their folder, so that it finishes inside the hosted time limit for one check.
     source: manual
     execution_scope: hosted_and_local
     binds_ac: [AC1]
     checks:
       - check_type: test_passes
-        check_value: uv run pytest tests/unit -q -k raw_response_names_its_origin
+        check_value: uv run pytest tests/unit/models/delegation/wire -q -k raw_response_names_its_origin
+          -n 0 -p no:randomly
         cwd: .
   - id: dod-omn28794-integration-proof
     description: Run the delegation wire model tests at the pushed revision on a lab worker. It binds
