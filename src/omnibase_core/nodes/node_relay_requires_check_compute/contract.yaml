@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+name: node_relay_requires_check_compute
+node_id: node_relay_requires_check_compute
+node_type: compute
+node_version: {major: 1, minor: 0, patch: 0}
+contract_version: {major: 1, minor: 0, patch: 0}
+tags: [validator_node]
+description: >
+  Judges the ledger rows a writer is about to append against the declared relay_requires rule: a relayed
+  message names exactly one declared effect and exactly one target. The rule itself is data the caller
+  supplies; a ledger writer calls evaluate_relay_requires in the handler module in its own process. No
+  I/O (OMN-28116).
+input_model: omnibase_core.models.nodes.relay_requires_check.model_relay_requires_check_input.ModelRelayRequiresCheckInput
+output_model: omnibase_core.models.nodes.relay_requires_check.model_relay_requires_check_output.ModelRelayRequiresCheckOutput
+handler_routing:
+  version: {major: 1, minor: 0, patch: 0}
+  default_handler: handler:NodeRelayRequiresCheckCompute
+descriptor:
+  node_archetype: compute
+  purity: pure
+  idempotent: true
+  timeout_ms: 30000
