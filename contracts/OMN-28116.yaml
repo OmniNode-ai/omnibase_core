@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2025 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: 1.0.0
+ticket_id: OMN-28116
+title: The relay_requires rule has an evaluator in omnibase_core
+summary: >-
+  A validator node judges relayed ledger messages against the declared relay_requires rule. It delivers
+  AC48 only and every other criterion of the ticket stays open. The consumer's rule file and dependency
+  pin are a separate change.
+is_seam_ticket: false
+interface_change: true
+interfaces_touched:
+  - public_api
+delivers:
+  - AC48
+requirements:
+  - id: req-omn28116-relay-requires
+    statement: The declared relay_requires rule has an evaluator.
+    acceptance:
+      - id: AC48
+        statement: 'AC48: isolated: omnibase_core holds the evaluator of the declared relay_requires rule,
+          so a relayed message row that does not name exactly one declared effect and exactly one target
+          is refused and one that does is admitted -- falsifier: uv run pytest tests/unit/nodes/node_relay_requires_check_compute
+          -q in omnibase_core fails at the merge base and passes on the change'
+evidence_requirements:
+  - kind: tests
+    description: The rule's admitted and refused rows.
+    command: uv run --frozen pytest tests/unit/nodes/node_relay_requires_check_compute -q -n 0 --no-cov
+      -p no:randomly
+emergency_bypass:
+  enabled: false
+  justification: ''
+  follow_up_ticket_id: ''
+dod_evidence:
+  - id: dod-omn28116-relay-requires
+    description: The rule's admitted and refused rows, red before the change.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC48
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/nodes/node_relay_requires_check_compute -q -n 0
+          --no-cov -p no:randomly
+        cwd: .
+  - id: dod-deploy
+    description: >-
+      Deploy-gate evidence. The change is library code with no new topic, image or service. The probe
+      reads the pushed revision of the handler from the repository. It binds no criterion.
+    source: manual
+    execution_scope: hosted_and_local
+    checks:
+      - check_type: command
+        check_value: gh api "repos/OmniNode-ai/omnibase_core/contents/src/omnibase_core/nodes/node_relay_requires_check_compute/handler.py?ref=$(git
+          rev-parse HEAD)" --jq .content | base64 -d | grep -c evaluate_relay_requires
+        cwd: .
