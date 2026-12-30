@@ -19,7 +19,7 @@ validation:
     vocabulary).
 
     O an operational number: a timeout, a millisecond or chunk size, an attempt or retry count,
-    a sleep. G a first-party repository URL, f-strings included. F a filesystem location in code.
+    a sleep, a cut of a text or a list by a written number, or a written row, item or page count. G a first-party repository URL, f-strings included. F a filesystem location in code.
     P a literal list of registry repository names. S a ruling stamp bound as a value. H a literal
     list of lab host names. B a numeric budget, cap, window or bound on a module-level constant.
     K a pod CPU, memory or ephemeral-storage quantity written in a manifest rather than rendered
@@ -56,7 +56,21 @@ validation:
       description: >-
         An operational number (timeout, limit, retry or attempt count, interval, delay, lease, threshold,
         batch or buffer size, concurrency, port, TTL, bound or sleep) is a literal in code or a workflow,
-        as an assignment, a keyword, a parameter default or a Field default.
+        as an assignment, a keyword, a parameter default or a Field default. So is a cut: a slice that
+        is read whose upper border is a written number, or whose lower border is a negative written number,
+        also through a named constant of a module, class or function (the constant's line is a finding
+        too). A name bound more than once is unknown and not followed. So is a written number under a
+        count's name, as a default, a keyword or an assignment; not an enum member or the start of a counter.
+        Not a cut: a border of 1 where it is a position (compared, tested, or with a text method called
+        on it); a value whose name or producing call says identifier or time (a list of identifiers is
+        a cut); a slice compared with a written value of exactly that length; x[:N] and x[N:] of one name
+        kept together in one tuple of two that is assigned or returned; a negative upper border. Cuts
+        and written counts are keyed by the chain of headers above the number and the statement or header
+        that holds it. Known limit: two numbers that both stand on the list and change places between
+        equal statements under equal headers are not seen. Not seen at all: whether what is cut is a result
+        or a decoration, a computed border, a constant of another module or object, a count written as
+        a dictionary key, and shell or YAML cuts other than the text patterns name. No remark in the code
+        switches the rule off.
       severity: error
       enabled: true
       parameters:
@@ -100,8 +114,80 @@ validation:
           - max_items
           - max_digits
           - decimal_places
+        # Last name part of a cut value that says identifier or time: a shortened identifier loses no
+        # result. Measured 2026-12-27 over src of the six repositories: the cuts whose value or producing
+        # call ends in one of these are digests, commit ids, row ids and time stamps; a plural is left
+        # out, because a list of identifiers cut for display loses entries.
+        identifier_name_parts:
+          - sha
+          - sha1
+          - sha256
+          - digest
+          - hash
+          - hex
+          - hexdigest
+          - uuid4
+          - id
+          - oid
+          - commit
+          - head
+          - tip
+          - revision
+          - ref
+          - canonical
+          - fingerprint
+          - checksum
+          - at
+          - ts
+          - stamp
+          - timestamp
+          - now
+          - date
+          - isoformat
+          - strftime
+        # Calls that hand on the same text, so the name is that of what they are given.
+        value_passthrough_calls:
+          - str
+          - repr
+          - strip
+          - lstrip
+          - rstrip
+          - lower
+          - upper
+          - casefold
+          - removeprefix
+          - removesuffix
+          - replace
+          - decode
+          - encode
+        # Calls whose text argument names what they read.
+        value_key_calls:
+          - get
+          - getattr
+        # OMN-28658 AC2: whole name parts that make a written number under the name a count or a
+        # pass mark: the words the ticket's plan names, never matched inside another word.
+        default_name_parts:
+          - rows
+          - items
+          - count
+          - page
+          - first
+          - last
+          - top
+          - pass_mark
+          - score_floor
+        # OMN-28658 AC2: the exact dictionary keys (and ``.get`` names) under which a written
+        # number is a limit; no pattern, so a measured fact such as ``count`` stays free.
+        default_key_names:
+          - per_page
+          - page_size
+          - top_k
+          - limit
         text_patterns:
           - '\bsleep\s+[0-9]+'
+          # A cut of a stream to a written number of bytes; "tail -c +N" skips and does not cut.
+          - '\bhead\s+-c\s*[0-9]+'
+          - '\btail\s+-c\s*[0-9]+'
           - 'attempt\s*<=?\s*[0-9]+'
           - '(?i)_TIMEOUT[A-Z_]*\s*[:=]\s*["'']?[0-9]+'
         slash_text_patterns:

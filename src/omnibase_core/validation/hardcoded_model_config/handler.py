@@ -33,7 +33,7 @@ Families (the policy decides which apply to a path):
 
 No inline suppression marker is honoured; the policy file is the whole
 allowlist. Several matches of one family on one line are one finding, because
-the baseline is keyed by line content.
+the baseline is keyed by line content (a cut or a written count: by its place).
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ from typing import Final, get_args
 from omnibase_core.models.validation.model_hardcoded_literal_rule_set import (
     ModelHardcodedLiteralRuleSet,
 )
-from omnibase_core.validation.checker_hardcoded_model_literals import scan_literals
+from omnibase_core.validation.checker_hardcoded_model_literals import merge_line_hits
 from omnibase_core.validation.checker_hardcoded_model_tier import scan_tier_engine
 from omnibase_core.validation.checker_hardcoded_model_views import (
     file_suffix,
@@ -268,12 +268,7 @@ def scan(
                 ):
                     record(n, "L", _EXAMPLE_MARK)
 
-    if literal_rules is not None:
-        for line_no, family, matched in scan_literals(path, text, literal_rules):
-            if family in families:
-                record(line_no, family, matched)
-
-    ordered = sorted(hits.items(), key=lambda kv: (kv[0][0], _FAMILY_ORDER[kv[0][1]]))
+    ordered = merge_line_hits(hits, path, text, literal_rules, families, _FAMILY_ORDER)
     return [
         ModelHardcodedModelConfigFinding(
             path=_normalise(path),
@@ -281,9 +276,9 @@ def scan(
             family=family,
             path_class=path_class.name,
             matched_text=matched,
-            content_sha1=content_sha1(lines[line_no - 1]),
+            content_sha1=content_sha1(key),
         )
-        for (line_no, family), matched in ordered
+        for line_no, family, matched, key in ordered
     ]
 
 

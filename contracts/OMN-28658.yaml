@@ -1,0 +1,93 @@
+---
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+schema_version: "1.0.0"
+ticket_id: OMN-28658
+title: "The shared code check refuses new hard-coded cuts, counts and pass marks in every main repository"
+summary: >-
+  The hardcoded_model_config check of omnibase_core now refuses a new cut of a text or a list by a written
+  number, also through a named constant of a module, class or function, and a new written row, item or
+  page count or pass mark, and admits a grown list only for findings it reports on the base revision.
+  What stands in omnibase_core today is in its list. The other five repositories are not changed here.
+delivers: [AC1, AC2]
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn28658-text-cut:
+      - label: AC1
+        criterion_hash: sha256:f5449cfb4a13b965457572cdd028eeb0fd6e89593e82a75621e90a599b21a5e1
+        proposed_by: lane=q-rsd-textcutfix2-1000
+        accepted_by: lane=q-rsd-textcutreader3-1900
+        accepted_at: '2026-12-28T19:54:00Z'
+    dod-omn28658-written-count:
+      - label: AC2
+        criterion_hash: sha256:903ef7b64d0ba5a555b823fd81d2008fe933e1c0d8ff8f330768e0e9dc8d6a60
+        proposed_by: lane=q-rsd-textcutfix2-1000
+        accepted_by: lane=q-rsd-textcutreader3-1900
+        accepted_at: '2026-12-28T19:54:00Z'
+requirements:
+  - id: req-omn28658-refuse-cuts-and-counts
+    statement: The shared check refuses a new written cut and a new written count, and what stands today
+      is listed.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the omnibase_core check refuses a new cut of text by a written number (a slice
+          bound of 50 or more, in code or through a named constant), and accepts one whose bound is read
+          from the settings store -- falsifier: `uv run pytest tests/unit/validation/hardcoded_model_config
+          -q -k text_cut` fails at the merge base"
+      - id: AC2
+        statement: "AC2: the same check refuses a new written row count, item count, page size or pass
+          mark under a limit's name -- falsifier: `uv run pytest tests/unit/validation/hardcoded_model_config
+          -q -k written_count` fails at the merge base"
+evidence_requirements:
+  - kind: tests
+    description: Planted-cut, planted-count, list-growth and whole-tree tests of the check.
+    command: uv run pytest tests/unit/validation/hardcoded_model_config -q
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28658-text-cut
+    description: A new cut by a written number is refused, also through a constant; a read bound passes.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config -q -k text_cut -n 0 -p
+          no:randomly
+        cwd: .
+  - id: dod-omn28658-written-count
+    description: A new written row, item or page count or pass mark under a limit's name is refused.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config -q -k written_count -n
+          0 -p no:randomly
+        cwd: .
+  - id: dod-omn28658-written-forms
+    description: A border or count that can be worked out from the source of its own file is refused,
+      in computed, defaulted, imported and dictionary-key form; a value read at run time passes.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC1, AC2]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/validation/hardcoded_model_config/test_text_cut_written.py
+          tests/unit/validation/hardcoded_model_config/test_written_count_written.py -q -n 0 -p no:randomly
+        cwd: .
+  - id: dod-omn28658-integration-proof
+    description: Run the check's tests at the pushed revision on a lab worker. It binds no criterion.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: 'env PYTHONDONTWRITEBYTECODE=1 onex lab-work run --bus-lane dev --repo OmniNode-ai/omnibase_core
+          --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-28658 --kind test -- env PYTHONDONTWRITEBYTECODE=1
+          uv run --frozen pytest tests/unit/validation/hardcoded_model_config -q -n 0 -p no:randomly'
+        cwd: .

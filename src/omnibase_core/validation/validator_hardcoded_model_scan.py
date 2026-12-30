@@ -26,7 +26,7 @@ from omnibase_core.validation.checker_hardcoded_model_literals import load_rule_
 from omnibase_core.validation.checker_hardcoded_model_views import file_suffix
 from omnibase_core.validation.hardcoded_model_config.handler import (
     HandlerHardcodedModelConfigCompute,
-    content_sha1,
+    finding_key,
 )
 from omnibase_core.validation.hardcoded_model_config.models import (
     ModelHardcodedModelConfigBaselineEntry,
@@ -265,24 +265,32 @@ def split_growth(
     grown: list[ModelHardcodedModelConfigBaselineEntry],
     head: list[ModelHardcodedModelConfigBaselineEntry],
     read_file: Callable[[str, str], str | None],
+    handler: HandlerHardcodedModelConfigCompute,
 ) -> tuple[
     list[ModelHardcodedModelConfigBaselineEntry],
     list[ModelHardcodedModelConfigBaselineEntry],
 ]:
-    """Split grown entries into (lines that already stood at ``ref``, new lines).
+    """Split grown entries into (findings that already stood at ``ref``, new ones).
 
-    A grown entry is pre-existing only while its file at ``ref`` holds at least
-    as many lines with its content hash as the head baseline lists for its key,
-    so a copy of an old line that the change adds is still new.
+    A grown entry is pre-existing only while ``handler``, run over its file as it
+    stood at ``ref``, reports at least as many findings of its key as the head
+    baseline lists, so a copy, or a changed number beside an equal line, is still new.
     """
     head_counts = Counter(e.key() for e in head)
-    at_ref: dict[str, Counter[str]] = {}
+    at_ref: dict[str, Counter[tuple[str, str, str]]] = {}
     old: list[ModelHardcodedModelConfigBaselineEntry] = []
     new: list[ModelHardcodedModelConfigBaselineEntry] = []
     for entry in grown:
         if entry.path not in at_ref:
-            text = read_file(ref, entry.path) or ""
-            at_ref[entry.path] = Counter(content_sha1(ln) for ln in text.splitlines())
-        held = at_ref[entry.path][entry.content_sha1]
+            text = read_file(ref, entry.path)
+            found = (
+                ()
+                if text is None
+                else handler.handle(
+                    ModelHardcodedModelConfigScanInput(path=entry.path, content=text)
+                ).findings
+            )
+            at_ref[entry.path] = Counter(finding_key(f) for f in found)
+        held = at_ref[entry.path][entry.key()]
         (old if held >= head_counts[entry.key()] else new).append(entry)
     return old, new

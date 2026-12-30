@@ -29,6 +29,11 @@ class ModelHardcodedLiteralRuleSet:
     o_constraint_keywords: tuple[str, ...]
     o_text_patterns: tuple[str, ...]
     o_slash_text_patterns: tuple[str, ...]
+    o_identifier_name_parts: tuple[str, ...]
+    o_value_passthrough_calls: tuple[str, ...]
+    o_value_key_calls: tuple[str, ...]
+    o_default_name_parts: tuple[str, ...]
+    o_default_key_names: tuple[str, ...]
     g_hosts: tuple[str, ...]
     g_scheme_patterns: tuple[str, ...]
     g_placeholder_pattern: str

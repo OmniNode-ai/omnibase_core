@@ -8,7 +8,7 @@
       "validator_id": "hardcoded_model_literals",
       "severity": "FAIL",
       "location": "src/pkg/violation_literal_budget_constant.py:3",
-      "message": "literal_budget_constant: OUTPUT_ITEMS_BOUND = 12",
+      "message": "literal_budget_constant: OUTPUT_BOUND = 12",
       "remediation": null,
       "evidence": {},
       "rule_id": "literal_budget_constant"
@@ -106,6 +106,15 @@
     {
       "validator_id": "hardcoded_model_literals",
       "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_count.py:3",
+      "message": "literal_operational_number: default rows=20",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
       "location": "src/pkg/violation_literal_operational_number_default.ts:3",
       "message": "literal_operational_number: process.env.PORT ?? 5",
       "remediation": null,
@@ -126,6 +135,15 @@
       "severity": "FAIL",
       "location": "src/pkg/violation_literal_operational_number_fraction.py:3",
       "message": "literal_operational_number: MAX_LOAD_PER_CORE = 0.75",
+      "remediation": null,
+      "evidence": {},
+      "rule_id": "literal_operational_number"
+    },
+    {
+      "validator_id": "hardcoded_model_literals",
+      "severity": "FAIL",
+      "location": "src/pkg/violation_literal_operational_number_key.py:4",
+      "message": "literal_operational_number: count per_page=100",
       "remediation": null,
       "evidence": {},
       "rule_id": "literal_operational_number"
@@ -213,10 +231,10 @@
     }
   ],
   "metrics": {
-    "total": 23,
+    "total": 25,
     "pass_count": 0,
     "warn_count": 0,
-    "fail_count": 23,
+    "fail_count": 25,
     "error_count": 0,
     "skip_count": 0,
     "not_applicable_count": 0,
