@@ -13,6 +13,7 @@ bound, a hash and a byte count always, and nothing on the wire when unset.
 from __future__ import annotations
 
 import hashlib
+import json
 from uuid import uuid4
 
 import pytest
@@ -149,13 +150,14 @@ def test_uppercase_sha256_is_refused() -> None:
 
 
 @pytest.mark.unit
-def test_the_carrier_has_exactly_four_fields_and_forbids_extras() -> None:
-    """Only the message content and its identity: no headers, no body fields."""
+def test_the_carrier_allows_only_content_identity_and_provider_origin() -> None:
     assert set(ModelDelegationRawResponse.model_fields) == {
         "source_field",
         "sha256",
         "utf8_bytes",
         "text",
+        "provider_response_id",
+        "provider_reported_model",
     }
     raw = "abc"
     with pytest.raises(ValidationError):
@@ -168,6 +170,169 @@ def test_the_carrier_has_exactly_four_fields_and_forbids_extras() -> None:
                 "headers": {},
             }
         )
+
+
+def _old_wire(raw: str, *, retained: bool = True) -> str:
+    """The exact JSON a record written before OMN-28794 holds."""
+    text = json.dumps(raw, ensure_ascii=False) if retained else "null"
+    return (
+        f'{{"source_field":"{_SOURCE}","sha256":"{_sha(raw)}",'
+        f'"utf8_bytes":{len(raw.encode("utf-8"))},"text":{text}}}'
+    )
+
+
+def _old_evidence_wire(carrier: str) -> str:
+    return (
+        '{"conveyed":true,"validated":false,"output_shape":"json",'
+        f'"contract_sha256":"{_CONTRACT_SHA}","channel":"messages[0].content",'
+        f'"raw_response":{carrier}}}'
+    )
+
+
+_OLD_RECORDS = [
+    pytest.param("résumé ✓", True, id="with-text"),
+    pytest.param("x" * (MAX_RAW_RESPONSE_UTF8_BYTES + 1), False, id="over-bound"),
+]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("raw", "retained"), _OLD_RECORDS)
+def test_raw_response_names_its_origin_and_old_records_keep_their_bytes(
+    raw: str, retained: bool
+) -> None:
+    old = _old_wire(raw, retained=retained)
+    nested = _old_evidence_wire(old)
+
+    carrier = ModelDelegationRawResponse.model_validate_json(old)
+    assert carrier.provider_response_id is None
+    assert carrier.provider_reported_model is None
+    assert carrier.model_dump() == json.loads(old)
+    assert carrier.model_dump_json() == old
+    assert (
+        ModelDelegationRawResponse.from_provider_content(
+            raw, source_field=_SOURCE
+        ).model_dump_json()
+        == old
+    )
+    evidence = ModelDelegationContractEvidence.model_validate_json(nested)
+    assert evidence.model_dump() == json.loads(nested)
+    assert evidence.model_dump_json() == nested
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("raw", "retained"), _OLD_RECORDS)
+def test_raw_response_names_its_origin_without_rewriting_a_first_version_terminal(
+    raw: str, retained: bool
+) -> None:
+    nested = _old_evidence_wire(_old_wire(raw, retained=retained))
+    terminal = ModelDelegationResult(
+        correlation_id=uuid4(),
+        task_type="document",
+        model_used="qwen",
+        endpoint_url="http://model.local/v1",
+        content="answer",
+        quality_passed=False,
+        latency_ms=12,
+        fallback_to_claude=False,
+        response_contract_evidence=ModelDelegationContractEvidence.model_validate_json(
+            nested
+        ),
+    )
+
+    written = terminal.model_dump_json()
+
+    assert f'"response_contract_evidence":{nested}' in written
+    assert (
+        ModelDelegationResult.model_validate_json(written).model_dump_json() == written
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param("résumé ✓", id="with-text"),
+        pytest.param("x" * (MAX_RAW_RESPONSE_UTF8_BYTES + 1), id="over-bound"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("response_id", "reported_model"),
+    [
+        ("resp-7", "provider/model-v2"),
+        ("resp-7", None),
+        (None, "provider/model-v2"),
+        (" resp-7 ", " provider/model-v2 "),
+        ("r" * 100_000, "m" * 100_000),
+        (None, None),
+    ],
+    ids=["both", "id-only", "model-only", "padded", "very-long", "neither"],
+)
+def test_raw_response_names_its_origin_apart_from_the_content_identity(
+    raw: str, response_id: str | None, reported_model: str | None
+) -> None:
+    plain = ModelDelegationRawResponse.from_provider_content(raw, source_field=_SOURCE)
+    carrier = ModelDelegationRawResponse.model_validate(
+        {
+            **plain.model_dump(),
+            "provider_response_id": response_id,
+            "provider_reported_model": reported_model,
+        }
+    )
+    expected = plain.model_dump()
+    if response_id is not None:
+        expected["provider_response_id"] = response_id
+    if reported_model is not None:
+        expected["provider_reported_model"] = reported_model
+
+    assert carrier.sha256 == _sha(raw)
+    assert carrier.utf8_bytes == len(raw.encode("utf-8"))
+    assert carrier.model_dump() == expected
+    assert carrier.model_dump_json() == carrier.model_dump_json()
+    evidence = _evidence(raw_response=carrier)
+    assert evidence.model_dump()["raw_response"] == expected
+    assert evidence.model_dump(mode="json")["raw_response"] == expected
+    written = evidence.model_dump_json()
+    assert json.loads(written)["raw_response"] == expected
+    restored = ModelDelegationContractEvidence.model_validate_json(written)
+    assert restored.raw_response == carrier
+    assert restored.model_dump_json() == written
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("field", ["provider_response_id", "provider_reported_model"])
+@pytest.mark.parametrize(
+    "unreported",
+    [None, "", " \t\n", b"coercible", 123, 0.5, False, ["resp-7"], {"id": "resp-7"}],
+    ids=[
+        "null",
+        "empty",
+        "spaces",
+        "bytes",
+        "int",
+        "float",
+        "bool",
+        "list",
+        "object",
+    ],
+)
+def test_raw_response_names_its_origin_only_from_a_nonblank_string(
+    field: str, unreported: object
+) -> None:
+    plain = ModelDelegationRawResponse.from_provider_content(
+        "abc", source_field=_SOURCE
+    )
+    other = (
+        "provider_reported_model"
+        if field == "provider_response_id"
+        else "provider_response_id"
+    )
+
+    carrier = ModelDelegationRawResponse.model_validate(
+        {**plain.model_dump(), field: unreported, other: "reported"}
+    )
+
+    assert getattr(carrier, field) is None
+    assert carrier.model_dump() == {**plain.model_dump(), other: "reported"}
 
 
 @pytest.mark.unit

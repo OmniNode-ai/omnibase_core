@@ -6,6 +6,7 @@
 V2 replaces the nullable terminal shape with three mutually exclusive terminal
 states.  Each state is a complete immutable transport record, so consumers do
 not have to infer whether routing or quality evaluation occurred from nulls.
+Only routed states may carry optional response-contract evidence (OMN-28794).
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ from omnibase_core.enums.enum_delegation_unrouted_reason import (
 )
 from omnibase_core.enums.enum_quality_score_comparison import (
     EnumQualityScoreComparison,
+)
+from omnibase_core.models.delegation.wire.model_delegation_contract_evidence import (
+    ModelDelegationContractEvidence,
 )
 
 
@@ -159,6 +163,11 @@ class ModelDelegationTerminalCompletedV2(_ModelDelegationTerminalCommonV2):
     quality_passed: Literal[True]
     quality_bar_evaluation: ModelQualityBarEvaluation
     failed_acceptance_criteria: tuple[str, ...]
+    response_contract_evidence: ModelDelegationContractEvidence | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Observed response-contract evidence, when available.",
+    )
 
     @field_validator("backend_ref")
     @classmethod
@@ -213,6 +222,11 @@ class ModelDelegationTerminalFailedRoutedV2(_ModelDelegationTerminalCommonV2):
     failed_acceptance_criteria: tuple[str, ...]
     terminal_failure_reason: str = Field(..., min_length=1)
     routed_failure_cause: TypeDelegationRoutedFailureCause
+    response_contract_evidence: ModelDelegationContractEvidence | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Observed response-contract evidence, when available.",
+    )
 
     @field_validator("backend_ref")
     @classmethod

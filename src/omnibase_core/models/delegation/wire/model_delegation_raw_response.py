@@ -10,11 +10,10 @@ both to decide whether extraction was required, and before this carrier only
 the extracted text left the runtime. For a JSON deliverable that made text
 after the value unobservable.
 
-What is kept is exactly one provider field, the message content the runtime
-extracts from, and its identity. Nothing else from the provider body, and never
-a request header, a credential or the request payload. The content is model
-output; any text the caller put in the prompt it echoes is already in the
-caller's own request.
+Alongside the message content and its digest, the carrier can record the
+provider's own response ID and reported model (OMN-28794). No other body
+fields, request headers, credentials or request payloads are retained. The
+content may echo text from the caller's prompt.
 
 The text is bounded. A response over :data:`MAX_RAW_RESPONSE_UTF8_BYTES` keeps
 its hash and length and drops the text, and a reader must treat that as "not
@@ -24,14 +23,25 @@ retained" rather than as evidence either way.
 from __future__ import annotations
 
 import hashlib
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 #: Upper bound on the retained text, in UTF-8 bytes. A delegation terminal also
 #: carries the prompt and the extracted answer, and the whole event must fit a
 #: broker message; 64 KiB keeps a typical answer whole with room to spare.
 MAX_RAW_RESPONSE_UTF8_BYTES: int = 65536
+
+#: A name the provider assigned, kept as reported. It is the provider's opaque
+#: string, not an identifier of ours.
+ProviderReportedText = Annotated[str, StringConstraints(min_length=1)]
 
 
 class ModelDelegationRawResponse(BaseModel):
@@ -59,6 +69,24 @@ class ModelDelegationRawResponse(BaseModel):
             "exceeds MAX_RAW_RESPONSE_UTF8_BYTES."
         ),
     )
+    provider_response_id: ProviderReportedText | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Response ID returned by the provider, when supplied.",
+    )
+    provider_reported_model: ProviderReportedText | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Model identifier returned by the provider, when supplied.",
+    )
+
+    @field_validator("provider_response_id", "provider_reported_model", mode="before")
+    @classmethod
+    def _unreported_origin_is_absent(cls, value: object) -> str | None:
+        """Return the value unchanged when it is a non-blank string, else None."""
+        if not isinstance(value, str) or not value.strip():
+            return None
+        return value
 
     @property
     def retained(self) -> bool:

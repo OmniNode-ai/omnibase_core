@@ -5,18 +5,22 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any, get_type_hints
 from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
 
+from omnibase_core.enums.enum_delegation_output_shape import EnumDelegationOutputShape
 from omnibase_core.models.delegation.wire import (
     EnumDelegationRoutingDisposition,
     EnumDelegationTerminalFailureCause,
     EnumDelegationTerminalOutcome,
     EnumDelegationUnroutedReason,
     EnumQualityScoreComparison,
+    ModelDelegationContractEvidence,
+    ModelDelegationRawResponse,
     ModelDelegationTerminalCompletedV2,
     ModelDelegationTerminalFailedRoutedV2,
     ModelDelegationTerminalFailedUnroutedV2,
@@ -143,13 +147,100 @@ def test_unrouted_terminal_round_trips() -> None:
 
 
 @pytest.mark.unit
-def test_every_concrete_field_is_required_without_defaults() -> None:
-    for model in (
-        ModelDelegationTerminalCompletedV2,
-        ModelDelegationTerminalFailedRoutedV2,
-        ModelDelegationTerminalFailedUnroutedV2,
+def test_only_routed_response_contract_evidence_is_optional() -> None:
+    for model, optional in (
+        (ModelDelegationTerminalCompletedV2, {"response_contract_evidence"}),
+        (ModelDelegationTerminalFailedRoutedV2, {"response_contract_evidence"}),
+        (ModelDelegationTerminalFailedUnroutedV2, set()),
     ):
-        assert all(field.is_required() for field in model.model_fields.values())
+        assert {
+            name
+            for name, field in model.model_fields.items()
+            if not field.is_required()
+        } == optional
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("model", "payload"),
+    [
+        (ModelDelegationTerminalCompletedV2, _completed_payload()),
+        (ModelDelegationTerminalFailedRoutedV2, _routed_failure_payload()),
+    ],
+)
+def test_raw_response_names_its_origin_inside_both_routed_terminals(
+    model: type[
+        ModelDelegationTerminalCompletedV2 | ModelDelegationTerminalFailedRoutedV2
+    ],
+    payload: dict[str, Any],
+) -> None:
+    legacy = json.dumps(payload, separators=(",", ":"))
+    terminal = model.model_validate_json(legacy)
+    assert terminal.model_dump_json() == legacy
+    assert "response_contract_evidence" not in terminal.model_dump()
+
+    evidence = ModelDelegationContractEvidence(
+        conveyed=True,
+        validated=payload["quality_passed"],
+        output_shape=EnumDelegationOutputShape.PLAIN_TEXT,
+        contract_sha256="a" * 64,
+        channel="messages[0].content",
+        raw_response=ModelDelegationRawResponse.model_validate(
+            {
+                **ModelDelegationRawResponse.from_provider_content(
+                    "raw answer\n", source_field="choices[0].message.content"
+                ).model_dump(),
+                "provider_response_id": "resp-7",
+                "provider_reported_model": "provider/model-v2",
+            }
+        ),
+    )
+    observed = model.model_validate({**payload, "response_contract_evidence": evidence})
+    restored = model.model_validate_json(observed.model_dump_json())
+    assert restored.response_contract_evidence == evidence
+    assert restored.model_dump(mode="json")["response_contract_evidence"] == (
+        evidence.model_dump(mode="json")
+    )
+    cleared = model.model_validate({**payload, "response_contract_evidence": None})
+    assert cleared.model_dump_json() == legacy
+
+    unnamed = ModelDelegationContractEvidence.model_validate(
+        {
+            **evidence.model_dump(),
+            "raw_response": ModelDelegationRawResponse.from_provider_content(
+                "raw answer\n", source_field="choices[0].message.content"
+            ),
+        }
+    )
+    written = model.model_validate(
+        {**payload, "response_contract_evidence": unnamed}
+    ).model_dump_json()
+    assert "provider_re" not in written
+    assert model.model_validate_json(written).model_dump_json() == written
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "block",
+    [
+        None,
+        {
+            "conveyed": True,
+            "validated": False,
+            "output_shape": "plain_text",
+            "contract_sha256": "a" * 64,
+            "channel": "messages[0].content",
+        },
+    ],
+    ids=["null", "populated"],
+)
+def test_raw_response_names_its_origin_never_on_an_unrouted_failure(
+    block: dict[str, Any] | None,
+) -> None:
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        ModelDelegationTerminalFailedUnroutedV2.model_validate(
+            {**_unrouted_payload(), "response_contract_evidence": block}
+        )
 
 
 @pytest.mark.unit
