@@ -788,3 +788,15 @@ def test_release_changelog_retains_version_0_47_101_in_root_readme() -> None:
     assert "### Included Since v0.47.100" in readme
     assert "- feat: refuse python -m targets that run nothing (#2487)" in readme
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_102_in_root_readme() -> None:
+    """Keep the 0.47.102 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.102 (2026-12-30)" in readme
+    assert "### Included Since v0.47.101" in readme
+    assert (
+        "- feat: the inference wire can name no output limit, a longer call time and a silent model (#2500)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
