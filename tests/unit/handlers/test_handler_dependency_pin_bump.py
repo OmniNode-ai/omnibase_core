@@ -184,6 +184,75 @@ def test_uses_configured_pyproject_and_case_insensitive_git_url(
     )
 
 
+def _bump_companion(tmp_path: Path, content: str) -> tuple[str, tuple[Path, ...]]:
+    """Bump a consumer whose one companion workflow holds ``content``."""
+    manifest = tmp_path / "companions.yaml"
+    manifest.write_text(
+        "version: 1\nrepos:\n  - name: consumer\n    owner: OmniNode-ai\n"
+        "    dependency_pin:\n      companions: [ci.yml]\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        f'[tool.uv.sources]\nomnibase-core = {{ git = "{GIT_URL}", tag = "{OLD_TAG}" }}\n',
+        encoding="utf-8",
+    )
+    workflow = tmp_path / "ci.yml"
+    workflow.write_bytes(content.encode("utf-8"))
+    result = HandlerDependencyPinBump().handle(
+        ModelDependencyPinBumpRequest(
+            manifest=manifest,
+            repo="consumer",
+            repo_root=tmp_path,
+            dependency_tag=NEW_TAG,
+        )
+    )
+    return workflow.read_bytes().decode("utf-8"), result.changed_paths
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "      omnibase-core-ref: {tag}",
+        "      omnibase-core-ref:   {tag}",
+        "\tomnibase-core-ref:\t{tag}",
+        '      omnibase-core-ref: "{tag}"',
+        "      omnibase-core-ref: '{tag}'",
+        "      omnibase-core-ref: {tag} # moves with the pin",
+    ],
+)
+def test_core_ref_input_moves_with_the_pin(
+    tmp_path: Path, line: str, newline: str
+) -> None:
+    """The input that names the validator's ref follows the consumer's core tag."""
+    content = f"    with:{newline}{line.format(tag=OLD_TAG)}{newline}"
+    text, changed = _bump_companion(tmp_path, content)
+    assert text == content.replace(OLD_TAG, NEW_TAG)
+    assert tmp_path / "ci.yml" in changed
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "      # omnibase-core-ref: {tag}",
+        "      omnibase-core-ref: 97c5d1c2802acbdd13940c1a4ab1b07cf4fb7418",
+        "      omnibase-core-ref: ${{{{ github.sha }}}}",
+        "      omnibase-core-ref: {tag}-rc1",
+        "      omnibase-core-ref: {tag}.1",
+        "      target-ref: {tag}",
+        "      not-omnibase-core-ref: {tag}",
+        "      run: echo omnibase-core-ref: {tag}",
+        "      omnibase-core-ref: \"{tag}'",
+        "      omnibase-core-ref:{tag}",
+    ],
+)
+def test_other_values_and_keys_are_left_alone(tmp_path: Path, line: str) -> None:
+    content = f"    with:\n{line.format(tag=OLD_TAG)}\n"
+    text, changed = _bump_companion(tmp_path, content)
+    assert text == content
+    assert tmp_path / "ci.yml" not in changed
+
+
 def test_real_manifest_dependency_opt_ins() -> None:
     """OMN-17427: no consumer is opted in, so no core-only dependency bump is emitted.
 

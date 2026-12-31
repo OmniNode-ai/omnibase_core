@@ -20,7 +20,8 @@
 #         pre_commit: repo-relative hook config (default: .pre-commit-config.yaml); every
 #                     dev-tag rev of a policy hook repository moves to the new tag
 #         companions: repo-relative files whose omnibase_core dev tag references
-#                     (workflow `uses: .../omnibase_core/...@<dev tag>`) move with the pin
+#                     (workflow `uses: .../omnibase_core/...@<dev tag>` and the
+#                     `omnibase-core-ref:` input) move with the pin
 #       notes: optional human context
 #
 # omnidash, omniweb, omninode_infra and omnimarket are deliberately excluded from
