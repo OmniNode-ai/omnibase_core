@@ -289,7 +289,7 @@ def test_scope_step_sits_between_the_sibling_checkouts_and_the_head_run() -> Non
     assert '"$RUNNER_TEMP/dod/scope/head-$ticket.yaml"' in _step("head_verify")["run"]
     assert '"$RUNNER_TEMP/dod/scope/base-$ticket.yaml"' in _step("base_control")["run"]
     summary = next(step for step in _steps() if step["name"] == "Summarise")["run"]
-    assert "sibling_checkouts scope head_verify" in summary
+    assert "sibling_checkouts scope git_merge_tree head_verify" in summary
 
 
 @pytest.mark.skipif(TOOLS_MISSING, reason="bash, git and jq are required")
