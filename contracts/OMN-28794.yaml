@@ -1,0 +1,64 @@
+---
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+schema_version: "1.0.0"
+ticket_id: OMN-28794
+title: "The raw answer record can name the response id and the model the reply reported"
+summary: >-
+  ModelDelegationRawResponse gains two optional fields, the response id and the model name the reply itself
+  reported. Both are absent when the reply had none, and a record without them is written with the same
+  bytes as before. The two routed second-version terminals can carry the response-contract evidence that
+  holds the record. No producer sends the new fields yet.
+delivers: [AC1]
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn28794-raw-answer-origin:
+      - label: AC1
+        criterion_hash: sha256:9ef8f8157aa25f9e2331de8fad7249c666affa4e196748887a9b76801d2f3eb7
+        proposed_by: lane=q-rsd-coreorigin-1950
+        accepted_by: lane=q-rsd-coreoriginread-2125
+        accepted_at: '2026-12-31T02:20:00Z'
+requirements:
+  - id: req-omn28794-raw-answer-origin
+    statement: The stored raw answer can name what the server itself reported about the reply.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the raw answer record of omnibase_core carries the response id and the model
+          name the reply itself reported, both absent when the reply had none, and a record written before
+          reads and writes back the same bytes -- falsifier: `uv run pytest tests/unit -q -k raw_response_names_its_origin`
+          fails at the merge base"
+evidence_requirements:
+  - kind: tests
+    description: Origin, old-record byte, routed terminal and unrouted refusal tests of the record.
+    command: uv run pytest tests/unit/models/delegation/wire -q -k raw_response_names_its_origin
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28794-raw-answer-origin
+    description: The record names the reported id and model, keeps both absent otherwise, and old records
+      keep their bytes. The criterion's command selects these tests from all of tests/unit; this check
+      names their folder, so that it finishes inside the hosted time limit for one check.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC1]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/models/delegation/wire -q -k raw_response_names_its_origin
+          -n 0 -p no:randomly
+        cwd: .
+  - id: dod-omn28794-integration-proof
+    description: Run the delegation wire model tests at the pushed revision on a lab worker. It binds
+      no criterion.
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: 'env PYTHONDONTWRITEBYTECODE=1 onex lab-work run --bus-lane dev --repo OmniNode-ai/omnibase_core
+          --sha "$(git rev-parse HEAD)" --lane dod-integration-proof-28794 --kind test -- env PYTHONDONTWRITEBYTECODE=1
+          uv run --frozen pytest tests/unit/models/delegation -q -n 0 -p no:randomly'
+        cwd: .
