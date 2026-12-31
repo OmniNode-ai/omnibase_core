@@ -2065,6 +2065,141 @@ jobs:
           sys.exit(1 if failed else 0)
           PY
 
+      # OMN-25600: a caller's bound test may run 'git merge-tree --write-tree', the mode added in
+      # Git 2.38. The self-hosted Ubuntu 22.04 runner image ships 2.34.1 and has neither root nor
+      # passwordless sudo, so an old git is replaced by one extracted under RUNNER_TEMP: the
+      # git-core PPA's package, or conda-forge's git. Both verdict steps below, and the checks they
+      # run, inherit it through GITHUB_PATH and GIT_EXEC_PATH.
+      - name: Ensure git supports 'merge-tree --write-tree' (>= 2.38)
+        id: git_merge_tree
+        continue-on-error: ${{ inputs.shadow == 'true' }}
+        if: runner.os == 'Linux' && steps.bot_exempt.outputs.exempt != 'true' && steps.same_repo.outcome != 'failure' && steps.tickets.outcome != 'failure' && steps.parent_only.outcome != 'failure' && steps.writer_pin_only.outputs.exempt != 'true' && steps.version_only.outputs.exempt != 'true' && steps.check_timeout.outcome != 'failure'
+        run: |
+          set -euo pipefail
+          ver="$(git --version | awk '{print $3}')"
+          need="2.38.0"
+          # lowest of {need, ver} under version sort == need  <=>  ver >= need
+          if [ "$(printf '%s\n' "$need" "$ver" | sort -V | head -n1)" = "$need" ]; then
+            echo "git $ver already supports --write-tree"
+            exit 0
+          fi
+          echo "git $ver predates $need; installing a portable git into a local prefix (no root/sudo)"
+
+          prefix="${RUNNER_TEMP:-/tmp}/portable-git"
+          apt_root="$prefix/apt-root"
+          pkg_root="$prefix/pkg-root"
+          mkdir -p "$apt_root/lists/partial" "$apt_root/cache/archives/partial" "$apt_root/sources" "$pkg_root"
+
+          # [trusted=yes]: this fetches into a private, per-job directory for local extraction
+          # only -- it is never installed system-wide, so the usual apt trust chain (which
+          # needs a keyring this unprivileged step has no path to provision) buys no safety
+          # margin here, only a hard failure.
+          cat > "$apt_root/sources/git-core.list" <<'SOURCES'
+          deb [trusted=yes] https://ppa.launchpadcontent.net/git-core/ppa/ubuntu jammy main
+          SOURCES
+
+          apt_opts=(
+            -o "Dir::Etc::sourcelist=$apt_root/sources/git-core.list"
+            -o "Dir::Etc::sourceparts=/dev/null"
+            -o "Dir::State::lists=$apt_root/lists"
+            -o "Dir::Cache=$apt_root/cache"
+            -o "Dir::State::status=/var/lib/dpkg/status"
+            -o "Acquire::Retries=3"
+            -o "Acquire::https::Timeout=30"
+          )
+          download_dir="$prefix/debs"
+          mkdir -p "$download_dir"
+          # apt-get update only warns on an unreachable source, and the download is what fails, so the
+          # pair is retried.
+          for attempt in 1 2 3; do
+            if apt-get "${apt_opts[@]}" update && (cd "$download_dir" && apt-get "${apt_opts[@]}" download git); then
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "git-core PPA fetch attempt $attempt failed; retrying in $((attempt * 30))s"
+              sleep "$((attempt * 30))"
+            fi
+          done
+
+          shopt -s nullglob
+          debs=("$download_dir"/*.deb)
+          shopt -u nullglob
+          if [ "${#debs[@]}" -gt 0 ]; then
+            for deb in "${debs[@]}"; do
+              dpkg -x "$deb" "$pkg_root"
+            done
+            git_rel="pkg-root/usr/bin/git"
+            exec_rel="pkg-root/usr/lib/git-core"
+          else
+            # The PPA has answered 503 to every attempt before. The fallback is conda-forge's git, which is
+            # relocatable and needs no root, installed by a micromamba release pinned by version and
+            # checksum. Bump both deliberately.
+            echo "::warning::the git-core PPA produced no git .deb; falling back to conda-forge's git"
+            micromamba_version="2.0.5-0"
+            conda_git_version="2.47.1"
+            case "$(uname -m)" in
+              x86_64) platform=linux-64; sha=cdf5a2e18d213617b6c5c32d8763b4e8fc05f8173b4f4017997683cb984357eb ;;
+              aarch64) platform=linux-aarch64; sha=319a95b8a816989caf1fa80b7a6fde7225732882e656b151a019a21f395fcdf9 ;;
+              *) echo "::error::no pinned micromamba for $(uname -m); cannot upgrade git without root"; exit 1 ;;
+            esac
+            mamba="$prefix/micromamba"
+            curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 120 \
+              "https://github.com/mamba-org/micromamba-releases/releases/download/${micromamba_version}/micromamba-${platform}" \
+              -o "$mamba"
+            echo "$sha  $mamba" | sha256sum -c -
+            chmod +x "$mamba"
+            conda_env="$prefix/conda-env"
+            installed=""
+            for attempt in 1 2 3; do
+              rm -rf "$conda_env"
+              if MAMBA_ROOT_PREFIX="$prefix/mamba-root" "$mamba" create -y -q -p "$conda_env" \
+                  -c conda-forge --override-channels "git=$conda_git_version"; then
+                installed=1
+                break
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                echo "conda-forge git fetch attempt $attempt failed; retrying in $((attempt * 30))s"
+                sleep "$((attempt * 30))"
+              fi
+            done
+            if [ -z "$installed" ]; then
+              echo "::error::neither the git-core PPA nor conda-forge produced git (network reachability); cannot upgrade git without root"
+              exit 1
+            fi
+            git_rel="conda-env/bin/git"
+            exec_rel="conda-env/libexec/git-core"
+          fi
+
+          new_git="$prefix/$git_rel"
+          if [ ! -x "$new_git" ]; then
+            echo "::error::portable git found no $git_rel under $prefix"
+            exit 1
+          fi
+          newver="$("$new_git" --version | awk '{print $3}')"
+          if [ "$(printf '%s\n' "$need" "$newver" | sort -V | head -n1)" != "$need" ]; then
+            echo "::error::extracted git $newver still predates $need"
+            exit 1
+          fi
+
+          mkdir -p "$prefix/bin"
+          # Test fixtures clear GIT_*, and GIT_EXEC_PATH can be set to the selected bin directory. A
+          # symlink then runs the system's older helpers; bind every invocation to this package instead.
+          cat > "$prefix/bin/git.new" <<PORTABLE_GIT
+          #!/bin/sh
+          git_root=\$(CDPATH= cd -- "\$(dirname -- "\$0")/.." && pwd) || exit 1
+          export GIT_EXEC_PATH="\$git_root/$exec_rel"
+          exec "\$git_root/$git_rel" "\$@"
+          PORTABLE_GIT
+          chmod +x "$prefix/bin/git.new"
+          mv -f "$prefix/bin/git.new" "$prefix/bin/git"
+          {
+            echo "$prefix/bin"
+          } >> "$GITHUB_PATH"
+          {
+            echo "GIT_EXEC_PATH=$prefix/$exec_rel"
+          } >> "$GITHUB_ENV"
+          echo "portable git installed: $newver at $new_git (exec-path $prefix/$exec_rel)"
+
       - name: Verify the contract at the PR head
         id: head_verify
         continue-on-error: ${{ inputs.shadow == 'true' }}
@@ -2885,7 +3020,7 @@ jobs:
             {
               new_path=verified
               refused_step=none
-              for step_id in bot_exempt same_repo tickets parent_only head_checkout setup_python install_uv check_timeout verifier writer_pin_only version_only pg_tools pg_env sibling_checkouts scope head_verify merge_base base_control; do
+              for step_id in bot_exempt same_repo tickets parent_only head_checkout setup_python install_uv check_timeout verifier writer_pin_only version_only pg_tools pg_env sibling_checkouts scope git_merge_tree head_verify merge_base base_control; do
                 if [ "$(jq -r --arg id "$step_id" '.[$id].outcome // empty' <<< "$STEPS_JSON")" = failure ]; then
                   new_path=refused
                   refused_step="$step_id"
