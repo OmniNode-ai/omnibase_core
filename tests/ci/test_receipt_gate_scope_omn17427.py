@@ -265,9 +265,10 @@ def _criteria(contract: dict[str, Any]) -> list[str]:
 
 def test_scope_step_sits_between_the_sibling_checkouts_and_the_head_run() -> None:
     ids = [step.get("id") for step in _steps()]
-    assert ids[ids.index("scope") - 1 : ids.index("scope") + 2] == [
+    assert ids[ids.index("scope") - 1 : ids.index("scope") + 3] == [
         "sibling_checkouts",
         "scope",
+        "git_merge_tree",
         "head_verify",
     ]
     step = _step("scope")
