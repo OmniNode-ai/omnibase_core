@@ -45,6 +45,7 @@ emergency_bypass:
   enabled: false
   justification: ''
   follow_up_ticket_id: ''
+delivers: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]
 dod_evidence:
   - id: dod-omn23758-ac1-brief-required
     description: "a 1.1.0 contract without business_brief is refused"
