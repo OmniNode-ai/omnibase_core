@@ -13,6 +13,14 @@ delivers: [AC1]
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+context:
+  ac_binding_provenance:
+    dod-omn28794-raw-answer-origin:
+      - label: AC1
+        criterion_hash: sha256:9ef8f8157aa25f9e2331de8fad7249c666affa4e196748887a9b76801d2f3eb7
+        proposed_by: lane=q-rsd-coreorigin-1950
+        accepted_by: lane=q-rsd-coreoriginread-2125
+        accepted_at: '2026-12-31T02:20:00Z'
 requirements:
   - id: req-omn28794-raw-answer-origin
     statement: The stored raw answer can name what the server itself reported about the reply.
