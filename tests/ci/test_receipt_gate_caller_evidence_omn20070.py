@@ -62,6 +62,8 @@ def test_inputs_preserve_existing_defaults_and_expose_caller_verifier() -> None:
         "dod-verify-overlay": "",
         "factory-task-tickets": "",
         "check-timeout-seconds": "",
+        # OMN-28723: empty sets up no Node.
+        "node-version": "",
         # OMN-20543: how long the job retries its Postgres service.
         "postgres-connect-window-seconds": "15",
         "postgres-connect-attempt-seconds": "3",
@@ -122,6 +124,7 @@ def test_caller_steps_run_in_order_without_an_occ_checkout() -> None:
         "Derive the version-only diff verdict at the head (OMN-13912)",
         PG_TOOLS_STEP,
         PG_ENV_STEP,
+        "Set up Node",
         "Provision the contracts' declared sibling checkouts",
         "Scope each cited contract to what this pull request adds or changes",
         HEAD_STEP,
