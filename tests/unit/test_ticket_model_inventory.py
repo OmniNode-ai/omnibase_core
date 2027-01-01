@@ -16,7 +16,8 @@ returns ``is_ticket_complete`` (``INVENTORY_COMPLETION_CALLERS``) or is named as
 another policy (``OTHER_IS_DONE``).
 
 Ticket creation and closure paths are listed with their model and predicate. The
-paths in ``src/omnibase_core`` and ``scripts/`` are scanned (``CORE_PATHS``). The
+paths in ``src/omnibase_core``, ``scripts/`` and ``.github/`` are scanned
+(``CORE_PATHS``: Python by syntax tree, shell and YAML line by line). The
 paths in other repositories (``EXTERNAL_PATHS``) cannot be scanned from here: they
 are a reading of each default branch at the revision named beside ``EXTERNAL_REPOSITORIES``,
 and no test in this file notices a path added there afterwards. A path whose
@@ -177,19 +178,38 @@ CORE_PATHS: TicketPaths = {
         "nodes/node_sprint_roll_apply_effect/runtime_sprint_roll_apply.py",
         "field_write",
     ): ("ModelSprintRollWrite", "none: project, milestone and due date"),
+    ("omnibase_core", "workflows/todo-audit-on-merge.yml", "create"): (
+        "raw GraphQL input",
+        "none",
+    ),
 }
 
 # The other repositories' rows were read on 2027-01-01 at these revisions:
-# omnimarket 27bc165cd98c, omnibase_infra aff92c066157, omniclaude 2127ff446270.
+# omnimarket 2b771e32ad39, omnibase_infra aff92c066157, omniclaude 2127ff446270,
+# omnidash 0ad865276901, omniintelligence f4b6489cd186, omnimemory 845a58be78f9,
+# omnibase_spi a698d75012e6.
 EXTERNAL_REPOSITORIES: frozenset[str] = frozenset(
-    {"omnimarket", "omnibase_infra", "omniclaude"}
+    {
+        "omnimarket",
+        "omnibase_infra",
+        "omniclaude",
+        "omnidash",
+        "omniintelligence",
+        "omnimemory",
+        "omnibase_spi",
+    }
 )
+_TODO_AUDIT = ".github/workflows/todo-audit-on-merge.yml"
 
 _MARKET = "src/omnimarket/nodes/"
 _INFRA = "src/omnibase_infra/"
 _HOOKS = "plugins/onex/"
 
 EXTERNAL_PATHS: TicketPaths = {
+    **{
+        (repo, _TODO_AUDIT, "create"): ("raw GraphQL input", "none")
+        for repo in EXTERNAL_REPOSITORIES
+    },
     (
         "omnimarket",
         _MARKET + "node_create_ticket/handlers/handler_create_ticket.py",
@@ -315,6 +335,20 @@ def _docstring_ids(tree: ast.Module) -> set[int]:
 def scan_paths(root: Path) -> set[tuple[str, str]]:
     """Return (relative path, marker kind) for every ticket path marker under ``root``."""
     found: set[tuple[str, str]] = set()
+    for path in sorted(root.rglob("*")):
+        # A validator's own contract names the token it refuses; it is not a path.
+        if path.name.endswith(".validation.yaml"):
+            continue
+        if path.suffix not in {".sh", ".yml", ".yaml"}:
+            continue
+        rel = path.relative_to(root).as_posix()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith("#"):
+                found.update(
+                    (rel, kind)
+                    for marker, kind in MUTATION_MARKERS.items()
+                    if marker in line
+                )
     for path in sorted(root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         rel = path.relative_to(root).as_posix()
@@ -468,8 +502,13 @@ def test_every_path_listed() -> None:
 
 @pytest.mark.unit
 def test_every_path_listed_for_creation_and_closure() -> None:
-    """Every creation or closure path the scan finds in core and scripts is listed."""
-    found = scan_paths(SRC_ROOT) | scan_paths(SRC_ROOT.parents[1] / "scripts")
+    """Every creation or closure path the scan finds in core is listed."""
+    repo_root = SRC_ROOT.parents[1]
+    found = (
+        scan_paths(SRC_ROOT)
+        | scan_paths(repo_root / "scripts")
+        | scan_paths(repo_root / ".github")
+    )
     assert path_problems(found, CORE_PATHS) == []
     closers = {
         (rel, "")
@@ -477,7 +516,9 @@ def test_every_path_listed_for_creation_and_closure() -> None:
         if kind == "close" and predicate == "is_ticket_complete"
     }
     assert closers == {(rel, "") for rel, _ in INVENTORY_COMPLETION_CALLERS}
-    assert obsolete_paths(CORE_PATHS) == []
+    assert obsolete_paths(CORE_PATHS) == [
+        "omnibase_core:workflows/todo-audit-on-merge.yml:create"
+    ]
 
 
 @pytest.mark.unit
@@ -519,6 +560,18 @@ def test_every_path_listed_fails_on_a_planted_path(
     problems = path_problems(scan_paths(tmp_path), {})
 
     assert problems == [f"unlisted {kind} path: nodes/node_other/handler.py"]
+
+
+@pytest.mark.unit
+def test_every_path_listed_fails_on_a_planted_workflow(tmp_path: Path) -> None:
+    """A direct create in a workflow or shell script is reported; a comment is not."""
+    mutation = "mutation { issueCreate(input: $i) { success } }"
+    _write(tmp_path, "workflows/other.yml", f"run: |\n  curl -d '{mutation}'\n")
+    _write(tmp_path, "notes.sh", f"# {mutation}\n")
+
+    problems = path_problems(scan_paths(tmp_path), {})
+
+    assert problems == ["unlisted create path: workflows/other.yml"]
 
 
 @pytest.mark.unit

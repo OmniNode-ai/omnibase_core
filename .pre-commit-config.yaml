@@ -85,7 +85,7 @@ repos:
         name: Ticket model inventory ratchet (OMN-22969)
         entry: uv run --frozen pytest tests/unit/test_ticket_model_inventory.py -q -n 0 --reruns 0
         language: system
-        files: ^(src/omnibase_core/|scripts/|tests/unit/test_ticket_model_inventory\.py|\.pre-commit-config\.yaml$)
+        files: ^(src/omnibase_core/|scripts/|\.github/|tests/unit/test_ticket_model_inventory\.py|\.pre-commit-config\.yaml$)
         pass_filenames: false
         require_serial: true
         stages: [pre-commit]

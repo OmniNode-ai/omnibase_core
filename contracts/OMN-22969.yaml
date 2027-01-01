@@ -88,9 +88,9 @@ dod_evidence:
       - AC1
   - id: dod-omn22969-path-inventory
     description: "The inventory lists each ticket creation and closure path with its model and predicate,
-      scans core and scripts for unlisted paths, and flags the listed paths in other repositories that
-      use no canonical predicate. Rows for other repositories are a reading at pinned revisions, not a
-      scan. Fails at the merge base, where no test of these names exists."
+      scans core source, scripts and workflows for unlisted paths, and flags the listed paths in other
+      repositories that use no canonical predicate. Rows for other repositories are a reading at pinned
+      revisions, not a scan. Fails at the merge base, where no test of these names exists."
     source: manual
     checks:
       - check_type: test_passes
