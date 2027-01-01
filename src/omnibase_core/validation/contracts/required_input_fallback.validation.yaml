@@ -33,8 +33,20 @@ validation:
         contract_file: contract.yaml
         get_methods:
           - get
+          - pop
+          - setdefault
         getattr_names:
           - getattr
+        empty_values:
+          - '[]'
+          - '{}'
+          - '()'
+          - list()
+          - dict()
+          - set()
+          - tuple()
+          - str()
+          - frozenset()
         comment_prefix: '# '
         annotation_marker: 'failopen-ok'
         reason: the contract requires this input and the code answers its absence with a made-up default

@@ -5,7 +5,7 @@
 
 A node contract whose ``io_operations`` declare an external read must carry a top-level
 ``unread_outcome`` mapping naming what a failed or absent read yields and the test that holds the
-handler to that declaration; an external read whose unread outcome is undeclared is a fail-open --
+handler to that declaration (a function the named file defines, not a spelling of its name); an external read whose unread outcome is undeclared is a fail-open --
 the unread input silently becomes a value the caller never chose. Facts in (one contract's path and
 source, plus a resolver that returns a named test file's source or ``None`` when the file does not
 exist), ``ModelValidationIssue`` out. The read types, the key names, the test separator, the
@@ -18,7 +18,7 @@ file read, no clock, no environment.
 
 from __future__ import annotations
 
-import re
+import ast
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -94,15 +94,14 @@ def check_unread_outcome_declared(
     if operations is not None and not isinstance(operations, list):
         finding(f"{io_key} is not a list")
         return tuple(issues)
-    declares_external_read = False
-    for entry in operations or ():
+    entries = operations or []
+    for entry in entries:
         if not isinstance(entry, Mapping):
             finding(f"an {io_key} entry is not a mapping")
-            continue
-        operation = entry.get(op_type_key)
-        if isinstance(operation, str) and operation in read_types:
-            declares_external_read = True
-    if not declares_external_read:
+    if not any(
+        isinstance(e, Mapping) and str(e.get(op_type_key)) in read_types
+        for e in entries
+    ):
         return tuple(issues)
 
     outcome = contract.get(outcome_key)
@@ -112,36 +111,40 @@ def check_unread_outcome_declared(
     returns = outcome.get(returns_key)
     if not isinstance(returns, str) or not returns.strip():
         finding(f"{outcome_key} carries no non-empty {returns_key}")
-    named = _named_test(outcome.get(test_key), separator)
-    if named is None:
+    test = outcome.get(test_key)
+    test_file, _, test_function = (test if isinstance(test, str) else "").rpartition(
+        separator
+    )
+    if not test_file or not test_function:
         finding(
             f"{outcome_key} carries no {test_key} of the form "
             f"<repo-relative file>{separator}<function>"
         )
         return tuple(issues)
-    test_file, test_function = named
     test_source = resolve_test(test_file)
     if test_source is None:
         finding(f"the {test_key} file {test_file} does not exist")
-    elif f"def {test_function}" not in test_source:
-        finding(f"the {test_key} file {test_file} defines no function {test_function}")
+    else:
+        try:
+            body = list(ast.walk(ast.parse(test_source)))
+        except (SyntaxError, ValueError):
+            body = []
+        if not any(
+            isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and n.name == test_function
+            for n in body
+        ):
+            finding(
+                f"the {test_key} file {test_file} defines no function {test_function}"
+            )
     return tuple(sorted(issues, key=lambda i: i.line_number or 0))
 
 
 def _io_line(lines: list[str], io_key: str) -> int:
     """The 1-based line ``io_key:`` stands on (first match at the start of a line), else 1."""
-    pattern = re.compile(rf"^{re.escape(io_key)}:")
-    return next((n for n, line in enumerate(lines, 1) if pattern.match(line)), 1)
-
-
-def _named_test(test: object, separator: str) -> tuple[str, str] | None:
-    """(file, function) from ``<file><separator><function>``; ``None`` when missing or malformed."""
-    if not isinstance(test, str):
-        return None
-    file, _, function = test.rpartition(separator)
-    if not file or not function:
-        return None
-    return (file, function)
+    return next(
+        (n for n, line in enumerate(lines, 1) if line.startswith(f"{io_key}:")), 1
+    )
 
 
 __all__ = ["RULE_UNREAD_OUTCOME_DECLARED", "check_unread_outcome_declared"]

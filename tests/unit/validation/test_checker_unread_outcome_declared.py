@@ -157,6 +157,45 @@ def test_unread_outcome_declared_a_missing_test_function_is_refused_where_the_fi
     assert [i.message for i in issues if "defines no function" in i.message]
 
 
+@pytest.mark.parametrize(
+    "test_source",
+    [
+        f"def {_TEST_FUNCTION}_for_another_case() -> None:\n    pass\n",
+        f"# def {_TEST_FUNCTION}() -> None:\n",
+        f'NOTE = "def {_TEST_FUNCTION}()"\n',
+        f"def {_TEST_FUNCTION}( -> None:\n",
+    ],
+    ids=["name_prefix", "commented_out", "inside_a_string", "file_does_not_parse"],
+)
+def test_unread_outcome_declared_a_test_that_is_only_spelled_in_the_file_is_refused(
+    test_source: str,
+) -> None:
+    issues = check_unread_outcome_declared(
+        _FIXTURE_PATH, _source(_CONTROL), lambda _: test_source, _rules()
+    )
+    assert [i.line_number for i in issues] == [4]
+    assert str(_TEST_FILE) in issues[0].message
+
+
+@pytest.mark.parametrize(
+    "test_source",
+    [
+        f"async def {_TEST_FUNCTION}() -> None:\n    pass\n",
+        f"class TestReader:\n    def {_TEST_FUNCTION}(self) -> None:\n        pass\n",
+    ],
+    ids=["async_function", "method"],
+)
+def test_unread_outcome_declared_admits_an_async_test_and_a_test_method(
+    test_source: str,
+) -> None:
+    assert (
+        check_unread_outcome_declared(
+            _FIXTURE_PATH, _source(_CONTROL), lambda _: test_source, _rules()
+        )
+        == ()
+    )
+
+
 def test_unread_outcome_declared_message_carries_the_reason_the_finding_and_remediation() -> (
     None
 ):

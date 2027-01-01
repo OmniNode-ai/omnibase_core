@@ -8,6 +8,10 @@ summary: "Three generic-format core validators start as shrink-only ratchets: a 
   that declares an external read without declaring what a failed read returns and a test that exercises
   it, and a node nothing calls and nothing feeds. The cases in the tree sit in per-file baselines; a new
   one is refused."
+delivers:
+  - AC1
+  - AC2
+  - AC3
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []

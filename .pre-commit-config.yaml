@@ -1185,7 +1185,7 @@ repos:
         require_serial: true
         stages: [pre-commit]
 
-      # OMN-24538 (root 7, fail-open): A handler of a node whose contract declares an input required must not default that input or answer an unreadable input with a literal: a get with a default, a three-argument getattr, an or over a literal and an except that returns a literal are refused.
+      # OMN-24538 (root 7, fail-open): A handler of a node whose contract declares an input required must not default that input or answer an unreadable input with a literal: a get, pop or setdefault with a default, a three-argument getattr, an or or a conditional over a literal and an except that returns a literal are refused.
       # No case sat in this tree before the refusal, so there is no baseline file: a new one is refused outright.
       - id: required-input-fallback
         name: A required input is never answered with a made-up default (OMN-24538)

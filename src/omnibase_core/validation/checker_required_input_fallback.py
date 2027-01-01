@@ -4,9 +4,11 @@
 """Pure checker for ``required_input_fallback`` (OMN-24538, fail-open ratchets).
 
 A node whose contract declares an input ``required`` must not answer that input's absence with a
-made-up value: a ``get`` with a default, a three-argument ``getattr``, an ``or`` over a literal, or
-an ``except`` whose body returns a literal all let the handler carry on as if the input had
-arrived. Facts in (one module's path and source, plus the input names the node's contract marks
+made-up value: a ``get`` with a default (positional or by keyword), a three-argument ``getattr``, an
+``or`` over a literal, a conditional that falls back to a literal when the input is missing, or an
+``except`` whose body returns a literal all let the handler carry on as if the input had arrived.
+A made-up value is a constant, an empty container, an empty ``list``/``dict``/``set``/``tuple``/
+``str``/``frozenset`` call, or a negated number. Facts in (one module's path and source, plus the input names the node's contract marks
 required), ``ModelValidationIssue`` out. The contract file name, the ``get`` and ``getattr``
 method names, the annotation marker and the reason and remediation texts are ``parameters`` of the
 ``required_input_fallback`` rule row of ``contracts/required_input_fallback.validation.yaml``; an
@@ -18,7 +20,7 @@ parse, or a contract text that does not parse as a mapping, raises instead of be
 from __future__ import annotations
 
 import ast
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 import yaml
@@ -32,7 +34,6 @@ from omnibase_core.models.contracts.subcontracts.model_validator_rule import (
 from omnibase_core.utils.util_safe_yaml_loader import load_yaml_mapping_no_duplicates
 from omnibase_core.validation.checker_detector_common import (
     detector_issue,
-    dotted_name,
     is_annotated,
 )
 from omnibase_core.validation.checker_rule_parameters import rule_string, rule_strings
@@ -62,74 +63,75 @@ def required_inputs(contract_text: str) -> tuple[str, ...]:
             ),
             error_code=EnumCoreErrorCode.VALIDATION_ERROR,
         ) from exc
-    found: list[str] = []
-    _collect(loaded, found)
-    return tuple(dict.fromkeys(found))
+    return tuple(dict.fromkeys(_collect(loaded)))
 
 
-def _collect(node: object, found: list[str]) -> None:
-    """Gather the ``required: true`` entry names of every ``inputs`` mapping under ``node``."""
+def _collect(node: object) -> Iterator[str]:
+    """Yield the ``required: true`` entry names of every ``inputs`` mapping under ``node``."""
     if isinstance(node, Mapping):
-        for key, value in node.items():
-            if key == _INPUTS_KEY and isinstance(value, Mapping):
-                for name, spec in value.items():
-                    if (
-                        isinstance(name, str)
-                        and isinstance(spec, Mapping)
-                        and spec.get(_REQUIRED_KEY) is True
-                    ):
-                        found.append(name)
-            _collect(value, found)
-    elif isinstance(node, list):
-        for item in node:
-            _collect(item, found)
+        inputs = node.get(_INPUTS_KEY)
+        if isinstance(inputs, Mapping):
+            yield from (
+                str(name)
+                for name, spec in inputs.items()
+                if isinstance(spec, Mapping) and spec.get(_REQUIRED_KEY) is True
+            )
+        node = list(node.values())
+    if isinstance(node, list):
+        for child in node:
+            yield from _collect(child)
 
 
-def _required_name(node: ast.expr, names: frozenset[str]) -> str | None:
-    """The required input a plain ``x.name`` or ``x["name"]`` access reads, if it is one."""
+def _read_name(
+    node: ast.expr | None, names: frozenset[str], get_methods: frozenset[str]
+) -> str | None:
+    """The required input ``x.name``, ``x["name"]`` or ``x.get("name")`` reads, if it is one."""
+    key: object = None
     if isinstance(node, ast.Attribute):
-        return node.attr if node.attr in names else None
-    if isinstance(node, ast.Subscript):
-        index = node.slice
-        if (
-            isinstance(index, ast.Constant)
-            and isinstance(index.value, str)
-            and index.value in names
-        ):
-            return index.value
-    return None
+        key = node.attr
+    elif isinstance(node, ast.Subscript):
+        key = getattr(node.slice, "value", None)
+    elif isinstance(node, ast.Call) and len(node.args) == 1:
+        if getattr(node.func, "attr", None) in get_methods:
+            key = getattr(node.args[0], "value", None)
+    return key if isinstance(key, str) and key in names else None
 
 
-def _default_literal(node: ast.expr) -> bool:
-    """Whether ``node`` is a constant or an empty container: a made-up answer, not a computed one."""
-    if isinstance(node, ast.Constant):
-        return True
-    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-        return not node.elts
-    return isinstance(node, ast.Dict) and not node.keys
+def _made_up(node: ast.expr, empty_values: frozenset[str]) -> bool:
+    """Whether ``node`` is a made-up answer, not a computed one: a constant, a negated constant or
+    one of the ``empty_values`` spellings (an empty container or a constructor with no argument)."""
+    if isinstance(getattr(node, "op", None), ast.USub):
+        node = getattr(node, "operand", node)
+    return isinstance(node, ast.Constant) or ast.unparse(node) in empty_values
 
 
-def _literal_return(line: ast.Return | None) -> bool:
-    """Whether ``line`` returns a constant or a container of constants (``return None`` counts)."""
-    if line is None or line.value is None:
-        return False
-    if isinstance(line.value, ast.Constant):
-        return True
-    if isinstance(line.value, (ast.List, ast.Tuple, ast.Set)):
-        return all(isinstance(e, ast.Constant) for e in line.value.elts)
-    if isinstance(line.value, ast.Dict):
+def _literal_return(line: ast.Return, empty_values: frozenset[str]) -> bool:
+    """Whether ``line`` returns a made-up value or a container of constants."""
+    value = line.value
+    if isinstance(value, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
         return all(
-            isinstance(k, ast.Constant) and isinstance(v, ast.Constant)
-            for k, v in zip(line.value.keys, line.value.values, strict=True)
+            isinstance(part, (ast.Constant, ast.expr_context))
+            for part in ast.iter_child_nodes(value)
         )
-    return False
+    return value is not None and _made_up(value, empty_values)
 
 
-def _exception_label(handler: ast.ExceptHandler) -> str:
-    """The handler's caught exception as text, or ``bare`` for a handler that names none."""
-    if handler.type is None:
-        return "bare"
-    return dotted_name(handler.type) or "<exception>"
+def _fallbacks(
+    node: ast.BoolOp | ast.IfExp, names: frozenset[str], get_methods: frozenset[str]
+) -> list[ast.expr]:
+    """What an ``or`` or a conditional answers when the required input it reads is missing."""
+    if isinstance(node, ast.BoolOp):
+        read = isinstance(node.op, ast.Or) and _read_name(
+            node.values[0], names, get_methods
+        )
+        return node.values[1:] if read else []
+    tested, value, fallback = node.test, node.body, node.orelse
+    if isinstance(tested, ast.Compare) and ast.unparse(tested.comparators[0]) == "None":
+        if isinstance(tested.ops[0], ast.Is):
+            value, fallback = fallback, value
+        tested = tested.left
+    same = ast.dump(tested) == ast.dump(value)
+    return [fallback] if same and _read_name(value, names, get_methods) else []
 
 
 def check_required_input_fallback(
@@ -150,6 +152,7 @@ def check_required_input_fallback(
     get_methods = frozenset(rule_strings(row, "get_methods"))
     getattr_names = frozenset(rule_strings(row, "getattr_names"))
     marker = rule_string(row, "comment_prefix") + rule_string(row, "annotation_marker")
+    empty_values = frozenset(rule_strings(row, "empty_values"))
     reason = rule_string(row, "reason")
     remediation = rule_string(row, "remediation")
     rule_string(row, "contract_file")  # a missing contract_file fails at load
@@ -181,57 +184,32 @@ def check_required_input_fallback(
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            func = node.func
-            if (
-                isinstance(func, ast.Attribute)
-                and func.attr in get_methods
-                and len(node.args) >= 2
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-                and node.args[0].value in names
-            ):
-                name = node.args[0].value
-                receiver = dotted_name(func.value) or "<receiver>"
-                refuse(node.lineno, f'{receiver}.{func.attr}("{name}", ...)')
-            elif (
-                isinstance(func, ast.Name)
-                and func.id in getattr_names
-                and len(node.args) == 3
-                and isinstance(node.args[1], ast.Constant)
-                and isinstance(node.args[1].value, str)
-                and node.args[1].value in names
-            ):
-                refuse(node.lineno, f'{func.id}(..., "{node.args[1].value}", ...)')
-        elif isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
-            or_name = _required_name(node.values[0], names)
-            if or_name is None or not any(
-                _default_literal(value) for value in node.values[1:]
-            ):
-                continue
-            access = node.values[0]
-            receiver = dotted_name(
-                access.value
-                if isinstance(access, (ast.Attribute, ast.Subscript))
-                else access
-            )
-            receiver = receiver or "<receiver>"
-            if isinstance(access, ast.Attribute):
-                shown = f"{receiver}.{or_name}"
-            else:
-                shown = f'{receiver}["{or_name}"]'
-            refuse(node.lineno, f"{shown} or a literal default")
+            func, args = node.func, node.args
+            index, shown = None, ""
+            if isinstance(func, ast.Attribute) and func.attr in get_methods:
+                if len(args) + len(node.keywords) >= 2:
+                    index, shown = 0, f"{ast.unparse(func)}("
+            elif isinstance(func, ast.Name) and func.id in getattr_names:
+                if len(args) == 3:
+                    index, shown = 1, f"{func.id}(..., "
+            if index is not None:
+                key = str(getattr(args[index], "value", None))
+                if key in names:
+                    refuse(node.lineno, f'{shown}"{key}", ...)')
+        elif isinstance(node, (ast.BoolOp, ast.IfExp)):
+            answers = _fallbacks(node, names, get_methods)
+            if any(_made_up(answer, empty_values) for answer in answers):
+                refuse(node.lineno, f"{ast.unparse(node)}: a literal default")
         elif isinstance(node, ast.ExceptHandler):
             body = [n for stmt in node.body for n in ast.walk(stmt)]
-            returned = next(
-                (n for n in body if isinstance(n, ast.Return) and _literal_return(n)),
-                None,
-            )
-            if returned is None or any(isinstance(n, ast.Raise) for n in body):
-                continue
-            refuse(
-                returned.lineno,
-                f"except {_exception_label(node)} returns a literal default",
-            )
+            returns = [
+                n
+                for n in body
+                if isinstance(n, ast.Return) and _literal_return(n, empty_values)
+            ]
+            if returns and not any(isinstance(n, ast.Raise) for n in body):
+                caught = ast.unparse(node.type) if node.type else "bare"
+                refuse(returns[0].lineno, f"except {caught} returns a literal default")
     return tuple(sorted(issues, key=lambda i: i.line_number or 0))
 
 
