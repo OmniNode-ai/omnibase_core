@@ -4,7 +4,8 @@
 
 OMN-20295. A model call
 must sit inside the sanctioned delegation node packages named in
-``policy.yaml``. Everywhere else it is refused, whatever words it uses.
+``policy.yaml``. Everywhere else it is refused, whatever words it uses, unless
+``policy.yaml`` names that one file, symbol, sink and count as an exemption.
 
 The gates-and-delegation readiness audit of 2026-10-01 found
 that the earlier gates matched banned literals: a crush shell-out, or a direct
@@ -47,6 +48,10 @@ against a ``delegation_events`` run.
 
 from __future__ import annotations
 
+import ast
+from collections import Counter
+
+from omnibase_core.enums.enum_direct_model_call_kind import EnumDirectModelCallKind
 from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_baseline_entry import (
     ModelDirectModelCallBaselineEntry,
 )
@@ -55,6 +60,9 @@ from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_
 )
 from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_check_output import (
     ModelDirectModelCallCheckOutput,
+)
+from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_finding import (
+    ModelDirectModelCallFinding,
 )
 from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_scan_input import (
     ModelDirectModelCallScanInput,
@@ -67,6 +75,16 @@ from omnibase_core.nodes.node_direct_model_call_check_compute._baseline import (
 from omnibase_core.nodes.node_direct_model_call_check_compute._scan import scan
 
 __all__ = ["HandlerDirectModelCallCompute"]
+
+# Command lines of a model CLI that send no prompt, each matched word for word:
+# they read the CLI's own login state. Anything added, removed or computed, and
+# any standard input, leaves the exec a model call.
+_PROMPTLESS_ARGVS = frozenset({("codex", "login", "status")})
+# What a promptless exec may pass besides the literal command line. ``stdin``
+# must be present and be ``subprocess.DEVNULL``; ``input`` is never allowed.
+_PROMPTLESS_KEYWORDS = frozenset(
+    {"capture_output", "check", "cwd", "env", "stdin", "text", "timeout"}
+)
 
 
 class HandlerDirectModelCallCompute:
@@ -84,13 +102,37 @@ class HandlerDirectModelCallCompute:
         Raises SyntaxError for a Python file that does not parse: the gate fails
         closed rather than skip it.
         """
-        findings = scan(
+        scanned = scan(
             request.policy,
             ModelDirectModelCallScanInput(repo=request.repo, files=request.files),
         )
+        scanned = self._without_promptless_execs(scanned, request)
+        # Named sites leave only after the call graph is built, so a caller of
+        # a named site in another file is still judged.
+        budget: Counter[tuple[str, str, str, str]] = Counter()
+        for exemption in request.policy.exemptions.get(request.repo, ()):
+            site = (
+                exemption.path,
+                exemption.kind.value,
+                exemption.symbol,
+                exemption.target,
+            )
+            budget[site] += exemption.count
+        judged: list[ModelDirectModelCallFinding] = []
+        for finding in scanned:
+            if budget[finding.key()] > 0:
+                budget[finding.key()] -= 1
+            else:
+                judged.append(finding)
+        findings = tuple(judged)
+        exempted = len(scanned) - len(findings)
         comparison = compare_with_baseline(findings, request.baseline, request.today)
         problems = entry_problems(request.policy, request.baseline)
         notes: list[str] = []
+        if exempted:
+            notes.append(
+                f"NOTE: {exempted} site(s) are named exemptions in policy.yaml."
+            )
         grown: list[ModelDirectModelCallBaselineEntry] = []
         if request.base_ref is not None:
             if request.base_baseline is not None:
@@ -128,3 +170,75 @@ class HandlerDirectModelCallCompute:
                 or problems
             ),
         )
+
+    def _without_promptless_execs(
+        self,
+        scanned: tuple[ModelDirectModelCallFinding, ...],
+        request: ModelDirectModelCallCheckInput,
+    ) -> tuple[ModelDirectModelCallFinding, ...]:
+        """Drop the exec findings whose own line is a command that takes no prompt.
+
+        Read from the syntax, not from resolved values: only ``subprocess.run``
+        of a literal list with ``stdin=subprocess.DEVNULL``. A variable, a splat,
+        a wrapper function or ``input`` stays a finding, and so does every caller
+        of the function in another file.
+        """
+        sources = {f.path: f.content for f in request.files if f.path.endswith(".py")}
+        budget: Counter[tuple[str, int, str]] = Counter()
+        for path in {f.path for f in scanned} & sources.keys():
+            statements = [
+                n for n in ast.walk(ast.parse(sources[path])) if isinstance(n, ast.stmt)
+            ]
+            per_line = Counter(n.lineno for n in statements)
+            for statement in statements:
+                # The command is the whole of its line: sites are judged by line,
+                # so a second statement or a nested call there keeps the finding.
+                if per_line[statement.lineno] != 1 or not isinstance(
+                    statement, ast.Expr | ast.Assign | ast.Return
+                ):
+                    continue
+                node = statement.value
+                if not (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "run"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "subprocess"
+                    and len(node.args) == 1
+                    and isinstance(node.args[0], ast.List)
+                ):
+                    continue
+                words = tuple(
+                    e.value
+                    for e in node.args[0].elts
+                    if isinstance(e, ast.Constant) and isinstance(e.value, str)
+                )
+                keywords = {kw.arg: kw.value for kw in node.keywords}
+                stdin = keywords.get("stdin")
+                if (
+                    len(words) == len(node.args[0].elts)
+                    and words in _PROMPTLESS_ARGVS
+                    and keywords.keys() <= _PROMPTLESS_KEYWORDS
+                    and not any(
+                        isinstance(inner, ast.Call)
+                        for value in keywords.values()
+                        if value is not None
+                        for inner in ast.walk(value)
+                    )
+                    and isinstance(stdin, ast.Attribute)
+                    and stdin.attr == "DEVNULL"
+                    and isinstance(stdin.value, ast.Name)
+                    and stdin.value.id == "subprocess"
+                ):
+                    budget[(path, node.lineno, words[0])] += 1
+        kept: list[ModelDirectModelCallFinding] = []
+        # Not testable: the CLI_EXEC condition below. The login call's own
+        # cli_exec finding sorts ahead of the other kinds that can carry the same
+        # target and uses the line's budget first. It stays as a guard.
+        for finding in scanned:
+            site = (finding.path, finding.line, finding.target)
+            if finding.kind is EnumDirectModelCallKind.CLI_EXEC and budget[site] > 0:
+                budget[site] -= 1
+            else:
+                kept.append(finding)
+        return tuple(kept)

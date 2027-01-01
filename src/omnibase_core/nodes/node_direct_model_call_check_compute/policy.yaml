@@ -151,3 +151,327 @@ payload_model_companions:
 
 required_ticket_by_target:
   crush: OMN-20290
+
+# Named exemptions. Each names ONE repository, file, symbol and sink, with the
+# number of sites it covers. There is no folder and no wildcard form. A second
+# call in a named symbol, another symbol in a named file and a caller of a
+# named function from elsewhere are all still refused.
+#
+#   stubbed_test       a test whose endpoint is a local stub, a fake transport,
+#                      unset or deliberately unreachable. A test that reaches a
+#                      real model is never named here.
+#                      Under tests/ it is the only reason admitted.
+#   outside_product    a benchmark, experiment or operator script. Never a file
+#                      under src/ or plugins/.
+#   delegation         code that is itself part of delegation.
+#   read_only_address  reads a health or model list address and sends no prompt.
+exemptions:
+  omnimarket:
+    - path: benchmarks/delegation_false_pass_growth/grade.sh
+      kind: cli_exec
+      symbol: <script>
+      target: claude
+      count: 1
+      reason: outside_product
+    - path: benchmarks/delegation_false_pass_growth/rate_third.py
+      kind: http
+      symbol: one
+      target: http
+      count: 1
+      reason: outside_product
+    - path: experiments/adk_eval/track_a_adk/app/agent.py
+      kind: sdk_import
+      symbol: <module>
+      target: google.genai
+      count: 1
+      reason: outside_product
+    - path: experiments/adk_eval/track_a_adk/app/run_agent.py
+      kind: sdk_import
+      symbol: <module>
+      target: google.genai
+      count: 1
+      reason: outside_product
+    - path: scripts/ci/record_delegation_ladder_fixtures.py
+      kind: http
+      symbol: _complete
+      target: http
+      count: 1
+      reason: outside_product
+    - path: src/omnimarket/nodes/node_environment_health_scanner/handlers/handler_environment_health_scanner.py
+      kind: call_via
+      symbol: NodeEnvironmentHealthScanner.handle
+      target: src/omnimarket/nodes/node_environment_health_scanner/handlers/prober_model_endpoints.py::probe_model_endpoints
+      count: 1
+      reason: read_only_address
+    - path: src/omnimarket/nodes/node_environment_health_scanner/handlers/prober_model_endpoints.py
+      kind: http
+      symbol: probe_model_endpoints
+      target: http
+      count: 1
+      reason: read_only_address
+    - path: tests/test_golden_chain_environment_health_scanner.py
+      kind: call_via
+      symbol: test_probe_model_endpoints_mock_success
+      target: src/omnimarket/nodes/node_environment_health_scanner/handlers/prober_model_endpoints.py::probe_model_endpoints
+      count: 1
+      reason: stubbed_test
+    - path: tests/test_golden_chain_environment_health_scanner.py
+      kind: call_via
+      symbol: test_probe_model_endpoints_no_specs
+      target: src/omnimarket/nodes/node_environment_health_scanner/handlers/prober_model_endpoints.py::probe_model_endpoints
+      count: 1
+      reason: stubbed_test
+    - path: tests/test_golden_chain_environment_health_scanner.py
+      kind: call_via
+      symbol: test_probe_model_endpoints_unreachable
+      target: src/omnimarket/nodes/node_environment_health_scanner/handlers/prober_model_endpoints.py::probe_model_endpoints
+      count: 1
+      reason: stubbed_test
+    - path: tests/test_omn19454_install_canary.py
+      kind: http
+      symbol: test_stub_round_trip
+      target: http
+      count: 2
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_bogus_skill_subprocess_failure
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_claude_not_in_path_returns_failure
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_dry_run_skips_subprocess
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_empty_skill_returns_failure
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_file_not_found_halt_on_failure_false_continues
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_file_not_found_halt_on_failure_true_halts
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_non_skill_mode_is_skipped
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_success_path
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_timeout_returns_failure
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/nodes/node_overnight/test_dispatch_items_executor.py
+      kind: call_via
+      symbol: test_execute_dispatch_items_uses_phase_spec_timeout
+      target: src/omnimarket/nodes/node_overnight/handlers/handler_overnight.py::_execute_dispatch_items
+      count: 1
+      reason: stubbed_test
+  omnibase_infra:
+    - path: scripts/caia-watchdog.sh
+      kind: cli_exec
+      symbol: <script>
+      target: claude
+      count: 2
+      reason: outside_product
+    - path: scripts/check_llm_endpoints.sh
+      kind: http
+      symbol: _probe
+      target: http
+      count: 1
+      reason: read_only_address
+    - path: scripts/ci/c13_customer_local_probe.py
+      kind: http
+      symbol: observe_live
+      target: http
+      count: 4
+      reason: read_only_address
+    - path: scripts/ci/c13_customer_local_probe.py
+      kind: http
+      symbol: served_model_ids
+      target: http
+      count: 1
+      reason: read_only_address
+    - path: scripts/ci/c13_customer_local_probe.py
+      kind: http
+      symbol: tokens_predicted
+      target: http
+      count: 1
+      reason: read_only_address
+    - path: scripts/edge_delegation_worker/cli.py
+      kind: call_via
+      symbol: _amain
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_worker_loop
+      count: 1
+      reason: delegation
+    - path: scripts/edge_delegation_worker/local_model_bridge.py
+      kind: http
+      symbol: run_chat_completion
+      target: http
+      count: 1
+      reason: delegation
+    - path: scripts/edge_delegation_worker/worker_cycle.py
+      kind: call_via
+      symbol: run_single_cycle
+      target: scripts/edge_delegation_worker/local_model_bridge.py::run_chat_completion
+      count: 1
+      reason: delegation
+    - path: tests/ci/test_c13_customer_local_probe_omn19179.py
+      kind: call_via
+      symbol: test_a_public_model_host_exits_could_not_run
+      target: scripts/ci/c13_customer_local_probe.py::main
+      count: 1
+      reason: stubbed_test
+    - path: tests/ci/test_c13_customer_local_probe_omn19179.py
+      kind: call_via
+      symbol: test_exit_codes_distinguish_pass_fail_and_could_not_run
+      target: scripts/ci/c13_customer_local_probe.py::main
+      count: 3
+      reason: stubbed_test
+    - path: tests/unit/runtime/test_dogfood_delegation_fault_provider_omn18931.py
+      kind: http
+      symbol: test_fault_provider_serves_the_declared_http_status
+      target: http
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_local_model_bridge.py
+      kind: call_via
+      symbol: test_run_chat_completion_4xx_raises_request_rejected
+      target: scripts/edge_delegation_worker/local_model_bridge.py::run_chat_completion
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_local_model_bridge.py
+      kind: call_via
+      symbol: test_run_chat_completion_5xx_raises_protocol_error
+      target: scripts/edge_delegation_worker/local_model_bridge.py::run_chat_completion
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_local_model_bridge.py
+      kind: call_via
+      symbol: test_run_chat_completion_missing_choices_fails_closed
+      target: scripts/edge_delegation_worker/local_model_bridge.py::run_chat_completion
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_local_model_bridge.py
+      kind: call_via
+      symbol: test_run_chat_completion_success
+      target: scripts/edge_delegation_worker/local_model_bridge.py::run_chat_completion
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_local_model_bridge.py
+      kind: call_via
+      symbol: test_run_chat_completion_unreachable_host_raises_unavailable
+      target: scripts/edge_delegation_worker/local_model_bridge.py::run_chat_completion
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_single_cycle_model_failure_publishes_failed_and_nacks
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_single_cycle
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_single_cycle_returns_false_on_empty_queue
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_single_cycle
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_single_cycle_success_publishes_completed_and_acks
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_single_cycle
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_single_cycle_unusable_payload_publishes_failed_and_nacks
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_single_cycle
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_worker_loop_end_to_end_bounded
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_worker_loop
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_worker_loop_rejects_unsupported_renewal_mode
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_worker_loop
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/scripts/edge_delegation_worker/test_worker_cycle.py
+      kind: call_via
+      symbol: test_run_worker_loop_stops_on_terminated_heartbeat
+      target: scripts/edge_delegation_worker/worker_cycle.py::run_worker_loop
+      count: 1
+      reason: stubbed_test
+  omniclaude:
+    - path: plugins/onex/hooks/lib/route_via_events_wrapper.py
+      kind: http
+      symbol: _check_llm_health
+      target: http
+      count: 1
+      reason: read_only_address
+    - path: plugins/onex/skills/_bin/lab-onboarding.sh
+      kind: http
+      symbol: <script>
+      target: http
+      count: 2
+      reason: read_only_address
+    - path: scripts/cron-closeout.sh
+      kind: http
+      symbol: check_delegation_health
+      target: http
+      count: 2
+      reason: read_only_address
+    - path: scripts/cron-unstick-queue.sh
+      kind: cli_exec
+      symbol: <script>
+      target: claude
+      count: 1
+      reason: outside_product
+    - path: scripts/git-hooks/post-merge
+      kind: cli_exec
+      symbol: <script>
+      target: claude
+      count: 1
+      reason: outside_product
+    - path: scripts/tests/test-cron-contract-verify.sh
+      kind: cli_exec
+      symbol: test_dry_run_uses_full_runtime_verification
+      target: claude
+      count: 1
+      reason: stubbed_test
+    - path: tests/unit/skills/_lib/test_decision_store_semantic_check.py
+      kind: call_via
+      symbol: test_unconfigured_endpoint_degrades_to_no_shift
+      target: plugins/onex/skills/_lib/decision_store/semantic_check.py::semantic_check_async
+      count: 1
+      reason: stubbed_test

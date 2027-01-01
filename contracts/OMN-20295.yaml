@@ -7,6 +7,8 @@ summary: The direct-model-call gate (check-direct-model-call) already refuses a 
   where the detector lives, so an entry with no removal ticket or past its expiry is refused and a regression
   in either rule fails the test run. The refusal of an entry that names a Done ticket is not delivered
   here; it needs a ticket-state read the gate does not have.
+delivers:
+  - AC1
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -70,3 +72,13 @@ dod_evidence:
           -q --no-cov -k "without_a_ticket or with_no_ticket"
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac: [AC2]
+  - id: dod-omn20295-named-exemptions
+    description: With named exemptions in the policy a planted product call is still refused through the
+      command. This covers the detector half of AC1 only, not the hook or CI wiring of each repository.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/nodes/node_direct_model_call_check_compute/test_direct_model_call_named_exemptions.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core
+    binds_ac: [AC1]

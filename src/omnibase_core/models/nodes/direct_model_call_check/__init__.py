@@ -27,6 +27,9 @@ if TYPE_CHECKING:
     from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_comparison import (
         ModelDirectModelCallComparison,
     )
+    from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_exemption import (
+        ModelDirectModelCallExemption,
+    )
     from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_finding import (
         ModelDirectModelCallFinding,
     )
@@ -47,6 +50,7 @@ __all__ = [
     "ModelDirectModelCallCheckOutput",
     "ModelDirectModelCallCheckRequest",
     "ModelDirectModelCallComparison",
+    "ModelDirectModelCallExemption",
     "ModelDirectModelCallFinding",
     "ModelDirectModelCallPolicy",
     "ModelDirectModelCallScanInput",
@@ -83,6 +87,10 @@ _LAZY_IMPORTS: dict[str, tuple[str, str | None]] = {
     "ModelDirectModelCallComparison": (
         "omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_comparison",
         "ModelDirectModelCallComparison",
+    ),
+    "ModelDirectModelCallExemption": (
+        "omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_exemption",
+        "ModelDirectModelCallExemption",
     ),
     "ModelDirectModelCallFinding": (
         "omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_finding",
