@@ -811,3 +811,15 @@ def test_release_changelog_retains_version_0_47_103_in_root_readme() -> None:
         "- feat: add the relay_requires evaluator as a validator node (#2503)" in readme
     )
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_104_in_root_readme() -> None:
+    """Keep the 0.47.104 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.104 (2027-01-01)" in readme
+    assert "### Included Since v0.47.103" in readme
+    assert (
+        "- feat: the direct-model-call gate takes single named exemptions (#2510)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
