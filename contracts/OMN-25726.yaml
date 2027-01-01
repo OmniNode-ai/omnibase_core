@@ -8,7 +8,7 @@ summary: "The reusable zone-filter workflow first diffed a pull request's record
   changed in between and the classifier step could not start (Argument list too long). It now diffs the
   pull request's own head, and the list reaches the classifier in a file, so a long list is classified
   instead of being answered with the full matrix."
-delivers: [AC5]
+delivers: [AC4, AC5]
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
@@ -88,6 +88,32 @@ dod_evidence:
       - check_type: command
         check_value: "sh -c 'grep -q PR_HEAD_SHA .github/workflows/zone-filter.yml && ! git diff origin/dev...HEAD
           -- tests/ .github/ | grep -E \"^-[^-].*assert|^[+][^+].*(skip|xfail)\"'"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25726-ac4
+    description: "The live body of omnibase_core#2509 carries a line starting Lab: on a pull request that
+      is not closed, and the zone-filter test passes on the tree under check. It fails when the line is
+      gone or the workflow fix is reverted. It does not read the draft flag or the lane TERMINAL: the
+      next item reads the draft flag, and the TERMINAL is a ledger row that no hosted check reads."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC4
+    checks:
+      - check_type: command
+        check_value: "gh pr view omn-25726-zone-filter-file-list --repo OmniNode-ai/omnibase_core --json
+          number,state,body --jq 'select(.number == 2509 and .state != \"CLOSED\") | .body' | grep -E
+          '^Lab:' >/dev/null && uv run pytest tests/ci/test_zone_filter_oversized_diff_omn25726.py -q
+          --no-cov -o addopts='' -n 0"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25726-ac4-ready
+    description: "omnibase_core#2509 is not a draft. It fails while the pull request is a draft, so only
+      the local done gate runs it."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: "gh pr view 2509 --repo OmniNode-ai/omnibase_core --json isDraft --jq .isDraft |
+          grep -x false"
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn25726-ac5
     description: "The test runs the workflow's real Compute changed files, Stage classifier and Run zone-diff
