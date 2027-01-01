@@ -90,7 +90,9 @@ dod_evidence:
     description: "The inventory lists each ticket creation and closure path with its model and predicate,
       scans core source, scripts and workflows for unlisted paths, and flags the listed paths in other
       repositories that use no canonical predicate. Rows for other repositories are a reading at pinned
-      revisions, not a scan. Fails at the merge base, where no test of these names exists."
+      revisions, not a scan. The commit hook's files pattern is checked to match paths under the scanned
+      roots. At the merge base, with this test side laid over it, that check fails because the merge-base
+      pattern matches no path under .github/ or scripts/."
     source: manual
     checks:
       - check_type: test_passes

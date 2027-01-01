@@ -31,6 +31,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 SRC_ROOT = Path(__file__).resolve().parents[2] / "src" / "omnibase_core"
 
@@ -767,3 +768,27 @@ def test_is_done_that_discards_the_predicate_fails(tmp_path: Path) -> None:
         "is_done does not return is_ticket_complete: models/ticket/model_ticket_contract.py:ModelTicketContract"
         in problems
     )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/omnibase_core/nodes/node_other/handler.py",
+        "scripts/other.py",
+        ".github/workflows/other.yml",
+    ],
+)
+def test_every_path_listed_fails_at_commit_in_each_scanned_root(path: str) -> None:
+    """Each scanned root's paths match the ticket-model-inventory hook's files pattern."""
+    config = yaml.safe_load(
+        (SRC_ROOT.parents[1] / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    )
+    hooks = [
+        hook
+        for repo in config["repos"]
+        for hook in repo["hooks"]
+        if hook["id"] == "ticket-model-inventory"
+    ]
+    assert len(hooks) == 1
+    assert re.search(hooks[0]["files"], path) is not None
