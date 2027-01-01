@@ -129,8 +129,6 @@ def _run_diff_step(
     _git(repo, "checkout", "-q", "--detach", "dev")
     _git(repo, "merge", "-q", "--no-ff", "-m", "merge ref", pr_head)
 
-    github_output = tmp_path / "github_output"
-    github_output.write_text("")
     contexts = {
         "github.event_name": "pull_request",
         "github.event.pull_request.base.sha": old_base,
@@ -138,6 +136,13 @@ def _run_diff_step(
         "github.event.before": "",
         "github.sha": _git(repo, "rev-parse", "HEAD"),
     }
+    return _execute_diff_step(tmp_path, repo, contexts)
+
+
+def _execute_diff_step(tmp_path: Path, repo: Path, contexts: dict[str, str]) -> DiffRun:
+    """Run the real diff step from a given contexts dict in ``repo``."""
+    github_output = tmp_path / "github_output"
+    github_output.write_text("")
     step = _diff_step()
     env = {
         **scrub_git_location_env(BASE_ENV),
@@ -281,4 +286,54 @@ def test_a_very_long_list_with_one_code_file_gets_the_full_matrix(
         pr_files=[f"docs/{LONG_NAME}_{i}.md" for i in range(800)] + ["src/zz_code.py"],
         base_drift_files=["src/other.py"],
     )
+    assert _run_classify_step(tmp_path, result) == "false"
+
+
+def test_an_empty_list_gets_the_full_matrix(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    list_file = tmp_path / "zone-changed-files.txt"
+    list_file.write_text("")
+    run = DiffRun(outputs={"changed_files_path": str(list_file)}, listed="", repo=repo)
+    assert _run_classify_step(tmp_path, run) == "false"
+
+
+def _push_repo(tmp_path: Path) -> tuple[Path, str, str]:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "dev")
+    before = _commit_files(repo, ["README.md"], "first commit")
+    _commit_files(repo, ["src/app.py"], "add code")
+    last = _commit_files(repo, ["docs/guide.md"], "add docs")
+    return repo, before, last
+
+
+def test_a_push_lists_every_file_of_the_pushed_range(tmp_path: Path) -> None:
+    repo, before, last = _push_repo(tmp_path)
+    contexts = {
+        "github.event_name": "push",
+        "github.event.before": before,
+        "github.sha": last,
+        "github.event.pull_request.base.sha": "",
+        "github.event.pull_request.head.sha": "",
+    }
+    result = _execute_diff_step(tmp_path, repo, contexts)
+    assert result.listed == "docs/guide.md,src/app.py,"
+    assert _run_classify_step(tmp_path, result) == "false"
+
+
+@pytest.mark.parametrize("event_name", ["merge_group", "schedule", "workflow_dispatch"])
+def test_another_event_lists_nothing_and_gets_the_full_matrix(
+    tmp_path: Path, event_name: str
+) -> None:
+    repo, _before, last = _push_repo(tmp_path)
+    contexts = {
+        "github.event_name": event_name,
+        "github.event.before": "",
+        "github.sha": last,
+        "github.event.pull_request.base.sha": "",
+        "github.event.pull_request.head.sha": "",
+    }
+    result = _execute_diff_step(tmp_path, repo, contexts)
+    assert result.listed == ""
     assert _run_classify_step(tmp_path, result) == "false"
