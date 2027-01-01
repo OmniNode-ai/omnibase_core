@@ -70,3 +70,13 @@ dod_evidence:
           -q --no-cov -k "without_a_ticket or with_no_ticket"
         cwd: ${OMNI_HOME}/omnibase_core
     binds_ac: [AC2]
+  - id: dod-omn20295-named-exemptions
+    description: A named exemption covers only its one file, symbol, sink and count; a planted product
+      call still turns the command red, and a folder, glob or misplaced exemption is invalid. Neither
+      acceptance criterion is bound by this entry.
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/nodes/node_direct_model_call_check_compute/test_direct_model_call_named_exemptions.py
+          -q --no-cov
+        cwd: ${OMNI_HOME}/omnibase_core

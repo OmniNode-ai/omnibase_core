@@ -6,6 +6,10 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_exemption import (
+    ModelDirectModelCallExemption,
+)
+
 __all__ = ["ModelDirectModelCallPolicy"]
 
 
@@ -79,4 +83,11 @@ class ModelDirectModelCallPolicy(BaseModel):
     required_ticket_by_target: dict[str, str] = Field(
         default_factory=dict,
         description="Baseline entries for this target must name this ticket",
+    )
+    exemptions: dict[str, tuple[ModelDirectModelCallExemption, ...]] = Field(
+        default_factory=dict,
+        description=(
+            "Repository name -> single sites, each one file, symbol, sink and "
+            "count, that are not judged. Callers of a named site still are."
+        ),
     )

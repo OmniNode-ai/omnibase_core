@@ -4,7 +4,8 @@
 
 OMN-20295. A model call
 must sit inside the sanctioned delegation node packages named in
-``policy.yaml``. Everywhere else it is refused, whatever words it uses.
+``policy.yaml``. Everywhere else it is refused, whatever words it uses, unless
+``policy.yaml`` names that one file, symbol, sink and count as an exemption.
 
 The gates-and-delegation readiness audit of 2026-10-01 found
 that the earlier gates matched banned literals: a crush shell-out, or a direct
@@ -47,6 +48,8 @@ against a ``delegation_events`` run.
 
 from __future__ import annotations
 
+from collections import Counter
+
 from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_baseline_entry import (
     ModelDirectModelCallBaselineEntry,
 )
@@ -55,6 +58,9 @@ from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_
 )
 from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_check_output import (
     ModelDirectModelCallCheckOutput,
+)
+from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_finding import (
+    ModelDirectModelCallFinding,
 )
 from omnibase_core.models.nodes.direct_model_call_check.model_direct_model_call_scan_input import (
     ModelDirectModelCallScanInput,
@@ -84,13 +90,36 @@ class HandlerDirectModelCallCompute:
         Raises SyntaxError for a Python file that does not parse: the gate fails
         closed rather than skip it.
         """
-        findings = scan(
+        scanned = scan(
             request.policy,
             ModelDirectModelCallScanInput(repo=request.repo, files=request.files),
         )
+        # Named sites leave only after the call graph is built, so a caller of
+        # a named site in another file is still judged.
+        budget: Counter[tuple[str, str, str, str]] = Counter()
+        for exemption in request.policy.exemptions.get(request.repo, ()):
+            site = (
+                exemption.path,
+                exemption.kind.value,
+                exemption.symbol,
+                exemption.target,
+            )
+            budget[site] += exemption.count
+        judged: list[ModelDirectModelCallFinding] = []
+        for finding in scanned:
+            if budget[finding.key()] > 0:
+                budget[finding.key()] -= 1
+            else:
+                judged.append(finding)
+        findings = tuple(judged)
+        exempted = len(scanned) - len(findings)
         comparison = compare_with_baseline(findings, request.baseline, request.today)
         problems = entry_problems(request.policy, request.baseline)
         notes: list[str] = []
+        if exempted:
+            notes.append(
+                f"NOTE: {exempted} site(s) are named exemptions in policy.yaml."
+            )
         grown: list[ModelDirectModelCallBaselineEntry] = []
         if request.base_ref is not None:
             if request.base_baseline is not None:
