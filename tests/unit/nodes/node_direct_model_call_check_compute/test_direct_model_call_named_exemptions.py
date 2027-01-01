@@ -228,3 +228,43 @@ def test_planted_product_call_turns_the_cli_red(
         )
     assert main(["--repo", "omnimarket", "--repo-root", str(tmp_path)]) == 1
     assert "src/omnimarket/planted.py:5" in capsys.readouterr().out
+
+
+def _login_module(call: str) -> str:
+    return (
+        f"import subprocess\n\n\ndef check_login(prompt, extra) -> None:\n    {call}\n"
+    )
+
+
+@pytest.mark.unit
+def test_the_login_read_with_no_standard_input_passes() -> None:
+    source = _login_module(
+        'subprocess.run(["codex", "login", "status"], stdin=subprocess.DEVNULL, '
+        "capture_output=True, text=True, timeout=30, env=extra)"
+    )
+    assert _scan(_policy(), _file("scripts/login.py", source)) == ()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "call",
+    [
+        'subprocess.run(["codex", "login", "status", prompt], stdin=subprocess.DEVNULL)',
+        'subprocess.run(["codex", "login", "status", "say hi"], stdin=subprocess.DEVNULL)',
+        'subprocess.run(["codex", "login", "status", *extra], stdin=subprocess.DEVNULL)',
+        'subprocess.run(["codex", "exec", "say hi"], stdin=subprocess.DEVNULL)',
+        'subprocess.run(["codex", "login", "status"])',
+        'subprocess.run(["codex", "login", "status"], input=prompt)',
+        'subprocess.run(["codex", "login", "status"], stdin=subprocess.PIPE)',
+        'subprocess.run(["codex", "login", "status"], stdin=open("prompt.txt"))',
+        'subprocess.run(["codex", "login", "status"], stdin=subprocess.DEVNULL, **extra)',
+        'subprocess.Popen(["codex", "login", "status"], stdin=subprocess.DEVNULL)',
+        'subprocess.run(["codex", "login", "status"], stdin=subprocess.DEVNULL); '
+        'subprocess.run(["codex", "exec", "say hi"])',
+        'subprocess.run(["codex", "login", "status"], stdin=subprocess.DEVNULL, '
+        'env=subprocess.run(["codex", "exec", "say hi"]))',
+    ],
+)
+def test_the_login_read_with_a_prompt_file_or_input_is_refused(call: str) -> None:
+    findings = _scan(_policy(), _file("scripts/login.py", _login_module(call)))
+    assert [f.target for f in findings] == ["codex"]
