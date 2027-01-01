@@ -232,6 +232,9 @@ class HandlerDirectModelCallCompute:
                 ):
                     budget[(path, node.lineno, words[0])] += 1
         kept: list[ModelDirectModelCallFinding] = []
+        # Not testable: the CLI_EXEC condition below. The login call's own
+        # cli_exec finding sorts ahead of the other kinds that can carry the same
+        # target and uses the line's budget first. It stays as a guard.
         for finding in scanned:
             site = (finding.path, finding.line, finding.target)
             if finding.kind is EnumDirectModelCallKind.CLI_EXEC and budget[site] > 0:
