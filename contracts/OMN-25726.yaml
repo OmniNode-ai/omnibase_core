@@ -1,21 +1,21 @@
 ---
 schema_version: 1.0.0
 ticket_id: OMN-25726
-title: "The reusable zone-filter lists only a pull request's own files and gives the full matrix to a
-  list too long to classify"
-summary: "The reusable zone-filter workflow diffed a pull request's recorded base sha against the merge
-  commit the runner checks out, so a pull request whose base had moved listed every file the base changed
-  in between. Past 128 KiB the classifier step could not start (Argument list too long) and the required
-  Zone Filter check read red until the pull request was rebased. The step now diffs the pull request's
-  own head and answers a list too long to classify with the full matrix."
+title: "The reusable zone-filter lists only a pull request's own files and hands the list to the classifier
+  in a file"
+summary: "The reusable zone-filter workflow first diffed a pull request's recorded base sha against the
+  merge commit the runner checks out, so a pull request whose base had moved listed every file the base
+  changed in between and the classifier step could not start (Argument list too long). It now diffs the
+  pull request's own head, and the list reaches the classifier in a file, so a long list is classified
+  instead of being answered with the full matrix."
+delivers: [AC4, AC5]
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
 requirements:
   - id: req-omn25726-zone-filter-own-files
     statement: "The Zone Filter check does not go red because the pull request's base branch moved after
-      the pull request was opened; a list of changed files too long to hand to the classifier yields docs_only=false,
-      never a failed job."
+      the pull request was opened, and a long list of changed files is classified from a file."
     acceptance:
       - id: AC1
         statement: "AC1: the shared cause is named from the failure text read on at least three of PRs
@@ -36,6 +36,11 @@ requirements:
         statement: "AC4: the pull request is open and ready (not draft) with a line starting `Lab:` in
           its body, and the lane TERMINAL names its head -- falsifier: `onex scm pr-view` shows the pull
           request as a draft, or the body carries no line starting `Lab:`"
+      - id: AC5
+        statement: "AC5: the shared zone filter workflow hands the changed-file list to the classifier
+          in a file instead of an environment variable, so a list longer than one environment string still
+          gets a verdict -- falsifier: `uv run pytest tests/ci/test_zone_filter_oversized_diff_omn25726.py
+          -q` fails in the checkout of the change"
 evidence_requirements:
   - kind: tests
     description: The zone-filter tests pass on the fix and the new ones fail on the unfixed workflow.
@@ -85,15 +90,41 @@ dod_evidence:
           -- tests/ .github/ | grep -E \"^-[^-].*assert|^[+][^+].*(skip|xfail)\"'"
         cwd: ${OMNI_HOME}/omnibase_core
   - id: dod-omn25726-ac4
-    description: "The delivered change is present at the head: the regression test file exists and the
-      workflow carries the 100000-character cap. The pull request's ready state and Lab line are read
-      from the watcher by the lane TERMINAL, which a hosted runner cannot do."
+    description: "The live body of omnibase_core#2509 carries a line starting Lab: on a pull request that
+      is not closed, and the zone-filter test passes on the tree under check. It fails when the line is
+      gone or the workflow fix is reverted. It does not read the draft flag or the lane TERMINAL: the
+      next item reads the draft flag, and the TERMINAL is a ledger row that no hosted check reads."
     source: manual
     execution_scope: hosted_and_local
     binds_ac:
       - AC4
     checks:
       - check_type: command
-        check_value: "sh -c 'test -f tests/ci/test_zone_filter_oversized_diff_omn25726.py && grep -c 100000
-          .github/workflows/zone-filter.yml'"
+        check_value: "gh pr view omn-25726-zone-filter-file-list --repo OmniNode-ai/omnibase_core --json
+          number,state,body --jq 'select(.number == 2509 and .state != \"CLOSED\") | .body' | grep -E
+          '^Lab:' >/dev/null && uv run pytest tests/ci/test_zone_filter_oversized_diff_omn25726.py -q
+          --no-cov -o addopts='' -n 0"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25726-ac4-ready
+    description: "omnibase_core#2509 is not a draft. It fails while the pull request is a draft, so only
+      the local done gate runs it."
+    source: manual
+    execution_scope: local_done_gate
+    checks:
+      - check_type: command
+        check_value: "gh pr view 2509 --repo OmniNode-ai/omnibase_core --json isDraft --jq .isDraft |
+          grep -x false"
+        cwd: ${OMNI_HOME}/omnibase_core
+  - id: dod-omn25726-ac5
+    description: "The test runs the workflow's real Compute changed files, Stage classifier and Run zone-diff
+      filter steps on a list past one environment string; a docs-only list gets docs_only=true and a list
+      holding one code file gets docs_only=false."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC5
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/ci/test_zone_filter_oversized_diff_omn25726.py -q --no-cov -o
+          addopts='' -n 0"
         cwd: ${OMNI_HOME}/omnibase_core

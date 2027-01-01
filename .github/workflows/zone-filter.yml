@@ -83,6 +83,7 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          LIST="$RUNNER_TEMP/zone-changed-files.txt"
           # `pull_request`: the pull request's OWN files, the merge-base of the
           # base sha and the PR head against that head. The runner checks out
           # the merge commit of the PR into the CURRENT base tip, so diffing
@@ -99,25 +100,17 @@ jobs:
             git fetch --no-tags --depth=1 origin "$PR_BASE_SHA" || true
             git cat-file -e "${PR_HEAD_SHA}^{commit}" 2>/dev/null \
               || git fetch --no-tags origin "$PR_HEAD_SHA" || true
-            FILES=$(git diff --name-only "$PR_BASE_SHA"..."$PR_HEAD_SHA" | tr '\n' ',')
+            git diff --name-only "$PR_BASE_SHA"..."$PR_HEAD_SHA" | tr '\n' ',' > "$LIST"
           elif [ "$GH_EVENT_NAME" = "push" ] \
             && [ -n "$GH_BEFORE" ] \
             && [ "$GH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
             git fetch --no-tags --depth=1 origin "$GH_BEFORE" || true
-            FILES=$(git diff --name-only "$GH_BEFORE" "$GH_SHA" | tr '\n' ',')
+            git diff --name-only "$GH_BEFORE" "$GH_SHA" | tr '\n' ',' > "$LIST"
           else
-            FILES=""
+            : > "$LIST"
           fi
-          # The list reaches the classifier step as ONE environment string, which
-          # the kernel caps at 128 KiB. A list past that cannot be classified:
-          # give no list, which the classifier step answers with the
-          # conservative verdict, docs_only=false (full matrix), instead of
-          # failing the required check.
-          if [ "${#FILES}" -gt 100000 ]; then
-            echo "Zone filter: changed-file list is ${#FILES} characters, too long to classify — full matrix will run." >> "$GITHUB_STEP_SUMMARY"
-            FILES=""
-          fi
-          echo "changed_files=$FILES" >> "$GITHUB_OUTPUT"
+          # The list travels in a file because one environment string is capped by the kernel at 128 KiB.
+          echo "changed_files_path=$LIST" >> "$GITHUB_OUTPUT"
 
       - name: Stage classifier as standalone module
         # The on-disk omnibase_core/__init__.py calls importlib.metadata.version
@@ -143,20 +136,32 @@ jobs:
       - name: Run zone-diff filter
         id: zone
         env:
-          ZONE_DIFF_FILTER_FAKE_DIFF: ${{ steps.diff.outputs.changed_files }}
+          ZONE_CHANGED_FILES_PATH: ${{ steps.diff.outputs.changed_files_path }}
           PYTHONPATH: .zone-pkg
         run: |
           # No reliable diff (manual / schedule / merge_group without before
           # ref): force docs_only=false so the full matrix runs. The script
           # itself treats empty diff as docs-only, which is wrong for these
           # event types — we want the conservative answer here.
-          if [ -z "$ZONE_DIFF_FILTER_FAKE_DIFF" ]; then
+          # The list is read from its file inside the classifier's own process: only the
+          # start of a new program caps a string at 128 KiB.
+          if [ ! -s "$ZONE_CHANGED_FILES_PATH" ]; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "Zone filter: no reliable diff for this event — full matrix will run." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           set +e
-          python .zone-pkg/zone_diff_filter.py --check docs-only
+          python -P - <<'PY'
+          import os
+          import runpy
+          import sys
+          from pathlib import Path
+
+          listed = Path(os.environ["ZONE_CHANGED_FILES_PATH"])
+          os.environ["ZONE_DIFF_FILTER_FAKE_DIFF"] = listed.read_text(encoding="utf-8")
+          sys.argv = [".zone-pkg/zone_diff_filter.py", "--check", "docs-only"]
+          runpy.run_path(sys.argv[0], run_name="__main__")
+          PY
           RC=$?
           if [ $RC -eq 0 ]; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
