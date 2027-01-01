@@ -12,6 +12,10 @@ summary: "This contract carries the omnibase_core part of the ticket: an invento
 is_seam_ticket: false
 interface_change: false
 interfaces_touched: []
+delivers:
+  - AC1
+  - AC2
+  - AC3
 requirements:
   - id: req-omn22969-ticket-model-inventory
     statement: Every ticket model, DoD item model and completion predicate in core is listed by a scan,
@@ -79,6 +83,19 @@ dod_evidence:
           tests/unit/test_ticket_model_inventory.py::test_second_is_done_in_the_same_class_fails tests/unit/test_ticket_model_inventory.py::test_is_done_that_discards_the_predicate_fails
           tests/unit/test_ticket_model_inventory.py::test_differently_named_ticket_model_fails tests/unit/test_ticket_model_inventory.py::test_shared_is_done_passes_the_completion_scan
           -q --no-cov
+        cwd: "."
+    binds_ac:
+      - AC1
+  - id: dod-omn22969-path-inventory
+    description: "The inventory lists each ticket creation and closure path with its model and predicate,
+      scans core and scripts for unlisted paths, and flags the listed paths in other repositories that
+      use no canonical predicate. Rows for other repositories are a reading at pinned revisions, not a
+      scan. Fails at the merge base, where no test of these names exists."
+    source: manual
+    checks:
+      - check_type: test_passes
+        check_value: uv run --frozen pytest tests/unit/test_ticket_model_inventory.py -q --no-cov -k 'every_path_listed_for_creation
+          or every_path_listed_flags or every_path_listed_fails'
         cwd: "."
     binds_ac:
       - AC1
