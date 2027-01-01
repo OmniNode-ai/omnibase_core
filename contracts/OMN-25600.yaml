@@ -1,0 +1,32 @@
+---
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+schema_version: "1.0.0"
+ticket_id: OMN-25600
+title: "The evidence job gets a git with merge-tree --write-tree"
+summary: >-
+  The dod-verify job of receipt-gate.yml replaces a git older than 2.38 with a portable one before both
+  verdict steps, so a caller's bound check can run git merge-tree --write-tree. No check is removed, widened
+  or skipped. It delivers AC8 of the ticket only.
+delivers: [AC8]
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+evidence_requirements:
+  - kind: tests
+    description: The step's own script against an old git, and the git a later check resolves.
+    command: uv run pytest tests/ci/test_receipt_gate_git_merge_tree_omn25600.py -q
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn25600-evidence-job-git
+    description: A check run after the step resolves a git that has merge-tree --write-tree.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac: [AC8]
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_receipt_gate_git_merge_tree_omn25600.py -q -n 0 -p no:randomly
+        cwd: .
