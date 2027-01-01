@@ -201,7 +201,6 @@ def test_policy_exemptions_are_pinned() -> None:
         "omnimarket": {
             "outside_product": 5,
             "read_only_address": 2,
-            "delegation": 1,
             "stubbed_test": 15,
         },
         "omnibase_infra": {
@@ -211,7 +210,6 @@ def test_policy_exemptions_are_pinned() -> None:
             "stubbed_test": 17,
         },
         "omniclaude": {
-            "delegation": 2,
             "outside_product": 2,
             "read_only_address": 5,
             "stubbed_test": 2,
@@ -254,6 +252,7 @@ def test_the_login_read_with_no_standard_input_passes() -> None:
     "call",
     [
         'subprocess.run(["codex", "login", "status", prompt], stdin=subprocess.DEVNULL)',
+        'subprocess.run(["codex", "login", "status"], prompt, stdin=subprocess.DEVNULL)',
         'subprocess.run(["codex", "login", "status", "say hi"], stdin=subprocess.DEVNULL)',
         'subprocess.run(["codex", "login", "status", *extra], stdin=subprocess.DEVNULL)',
         'subprocess.run(["codex", "exec", "say hi"], stdin=subprocess.DEVNULL)',

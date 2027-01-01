@@ -197,12 +197,6 @@ exemptions:
       target: http
       count: 1
       reason: outside_product
-    - path: src/omnimarket/delegation/rung_eval/runner.py
-      kind: http
-      symbol: OpenAIChatTransport.complete
-      target: http
-      count: 1
-      reason: delegation
     - path: src/omnimarket/nodes/node_environment_health_scanner/handlers/handler_environment_health_scanner.py
       kind: call_via
       symbol: NodeEnvironmentHealthScanner.handle
@@ -475,18 +469,6 @@ exemptions:
       target: claude
       count: 1
       reason: stubbed_test
-    - path: src/omniclaude/nodes/node_local_llm_inference_effect/backends/backend_vllm.py
-      kind: http
-      symbol: VllmInferenceBackend.chat_completion_sync
-      target: http
-      count: 1
-      reason: delegation
-    - path: src/omniclaude/nodes/node_local_llm_inference_effect/backends/backend_vllm.py
-      kind: http
-      symbol: VllmInferenceBackend.infer
-      target: http
-      count: 1
-      reason: delegation
     - path: tests/unit/skills/_lib/test_decision_store_semantic_check.py
       kind: call_via
       symbol: test_unconfigured_endpoint_degrades_to_no_shift
