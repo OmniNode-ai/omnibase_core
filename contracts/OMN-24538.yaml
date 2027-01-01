@@ -149,6 +149,28 @@ dod_evidence:
       - check_type: test_passes
         check_value: "uv run pytest tests/unit/validation/test_checker_node_no_caller.py -q --no-cov"
         cwd: .
+  - id: dod-omn24538-ac1-shapes
+    description: "A get or-ed with a literal, a keyword, pop or setdefault default, a conditional literal
+      fallback, an empty constructor default and a negative number returned from an except are refused."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_required_input_fallback.py -q --no-cov"
+        cwd: .
+  - id: dod-omn24538-ac2-named-test
+    description: "A named test that is only a name prefix, a comment, a string or in a file that does
+      not parse is refused."
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC2
+    checks:
+      - check_type: test_passes
+        check_value: "uv run pytest tests/unit/validation/test_checker_unread_outcome_declared.py -q --no-cov"
+        cwd: .
   - id: dod-omn24538-integration-proof
     description: "Run the three checker test files on a lab host at the pushed head. Hosted CI cannot
       reach the lab, so only the local Done gate runs this unbound check."
