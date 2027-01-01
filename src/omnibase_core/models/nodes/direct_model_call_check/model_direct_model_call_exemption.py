@@ -39,13 +39,11 @@ class ModelDirectModelCallExemption(BaseModel):
                 {"path": self.path},
             )
         parts = self.path.split("/")
-        if (
-            self.reason is EnumDirectModelCallExemptionReason.STUBBED_TEST
-            and "tests" not in parts[:-1]
-        ):
+        stubbed = self.reason is EnumDirectModelCallExemptionReason.STUBBED_TEST
+        if stubbed != ("tests" in parts[:-1]):
             raise PydanticCustomError(
                 "exemption_path",
-                "{path}: stubbed_test names a file under tests/",
+                "{path}: a file under tests/ takes stubbed_test, and no other file does",
                 {"path": self.path},
             )
         if (

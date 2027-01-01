@@ -172,6 +172,10 @@ def test_an_exemption_applies_to_its_own_repository_only() -> None:
         {"path": "plugins/onex/x.py", "reason": "outside_product"},
         {"count": 0},
         {"reason": "because"},
+        {"reason": "read_only_address"},
+        {"reason": "delegation"},
+        {"path": "src/omnimarket/tests/test_x.py", "reason": "read_only_address"},
+        {"path": "scripts/tests/test-x.sh", "reason": "outside_product"},
     ],
 )
 def test_a_wide_or_misplaced_exemption_is_invalid(changes: dict[str, object]) -> None:
@@ -203,7 +207,7 @@ def test_policy_exemptions_are_pinned() -> None:
         "omnibase_infra": {
             "delegation": 3,
             "outside_product": 2,
-            "read_only_address": 8,
+            "read_only_address": 7,
             "stubbed_test": 17,
         },
         "omniclaude": {

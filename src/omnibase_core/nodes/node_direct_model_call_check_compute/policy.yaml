@@ -160,6 +160,7 @@ required_ticket_by_target:
 #   stubbed_test       a test whose endpoint is a local stub, a fake transport,
 #                      unset or deliberately unreachable. A test that reaches a
 #                      real model is never named here.
+#                      Under tests/ it is the only reason admitted.
 #   outside_product    a benchmark, experiment or operator script. Never a file
 #                      under src/ or plugins/.
 #   delegation         code that is itself part of delegation.
@@ -359,12 +360,6 @@ exemptions:
       target: scripts/ci/c13_customer_local_probe.py::main
       count: 3
       reason: stubbed_test
-    - path: tests/integration/adapters/llm/test_adapter_documentation_generation_integration.py
-      kind: http
-      symbol: <module>
-      target: http
-      count: 1
-      reason: read_only_address
     - path: tests/unit/runtime/test_dogfood_delegation_fault_provider_omn18931.py
       kind: http
       symbol: test_fault_provider_serves_the_declared_http_status
