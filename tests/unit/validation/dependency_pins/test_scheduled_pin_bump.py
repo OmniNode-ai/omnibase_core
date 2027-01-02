@@ -68,7 +68,7 @@ PRECOMMIT = """repos:
 """
 WORKFLOW = (
     "jobs:\n  pins:\n    uses: OmniNode-ai/omnibase_core/.github/workflows/"
-    "dependency-pins.yml@{tag}\n    with:\n      omnibase-core-ref: " + OLD_TAG + "\n"
+    "dependency-pins.yml@{tag}\n    with:\n      omnibase-core-ref: {tag}\n"
 )
 
 
@@ -168,7 +168,8 @@ def test_two_releases_behind_is_due_and_the_bump_branch_validates(
     assert (root / ".pre-commit-config.yaml").read_text("utf-8").count(NEW_TAG) == 2
     workflow = (root / ".github" / "workflows" / "ci.yml").read_text("utf-8")
     assert f"dependency-pins.yml@{NEW_TAG}" in workflow
-    assert f"omnibase-core-ref: {OLD_TAG}" in workflow
+    assert f"omnibase-core-ref: {NEW_TAG}" in workflow
+    assert OLD_TAG not in workflow
     # the workflow's `uv lock` step moves the locked version to the newest release
     (root / "uv.lock").write_text(_lock(str(NEWEST)), "utf-8")
     code = check_run(

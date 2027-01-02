@@ -88,14 +88,25 @@ def _rewrite_hook_revs(
 
 
 def _rewrite_companion(path: Path, source_url: str, dependency_tag: str) -> bool:
-    """Move each core dev tag that follows the core repository name in ``path``."""
+    """Move the core dev tags that ``path`` cites.
+
+    Both the tag that follows the core repository name and the
+    ``omnibase-core-ref`` workflow input that names the validator's ref move. An
+    input value that is not a whole dev merge tag is left alone.
+    """
     if not path.is_file():
         return False
     repo = source_url.rsplit("/", 1)[-1]
     tag = dev_tag_pattern().strip("^$")
     reference = re.compile(r"(" + re.escape(repo) + r"[^\s\"'@]*@)(" + tag + r")")
+    ref_input = re.compile(
+        r"^([ \t]*" + re.escape(f"{_DISTRIBUTION}-ref") + r":[ \t]+([\"']?))"
+        r"(?:" + tag + r")(?=\2(?:[ \t]|\r?$))",
+        re.MULTILINE,
+    )
     text = path.read_bytes().decode("utf-8")
     updated = reference.sub(lambda m: m.group(1) + dependency_tag, text)
+    updated = ref_input.sub(lambda m: m.group(1) + dependency_tag, updated)
     if updated == text:
         return False
     path.write_bytes(updated.encode("utf-8"))

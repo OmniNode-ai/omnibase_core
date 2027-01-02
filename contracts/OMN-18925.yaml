@@ -8,13 +8,14 @@ summary: >-
   ModelInferenceIntent.max_tokens is optional and stays off the wire when unset. timeout_seconds has no
   fixed upper bound and stays a finite number of at least one second. ModelInferenceResponseData gains
   the optional field streamed_nothing. A producer that uses any of the three needs readers built on this
-  version first. The other criteria of the ticket are not proved by this change.
+  version first. A later change delivers AC75: the dependency pin bump moves the omnibase-core-ref workflow
+  input together with the pin. The other criteria of the ticket are not proved here.
 is_seam_ticket: false
 interface_change: true
 interfaces_touched:
   - public_api
 delivers:
-  - AC59
+  - AC75
 requirements:
   - id: req-omn18925-inference-wire
     statement: The inference wire holds no required output limit and no fixed call time ceiling, and a
@@ -26,6 +27,14 @@ requirements:
           one second, and a successful inference response can say that no token arrived in parts from
           the model it names -- falsifier: uv run pytest tests/unit/models/delegation/wire/test_omn18925_intent_limits_and_silent_model.py
           -q in omnibase_core fails at the merge base and passes on the change'
+  - id: req-omn18925-pin-bump-ref-input
+    statement: The dependency pin bump leaves a companion workflow with one core tag, the pinned one.
+    acceptance:
+      - id: AC75
+        statement: 'AC75: isolated: the dependency pin bump of omnibase_core moves the omnibase-core-ref
+          workflow input of a declared companion file to the new dev tag together with the pin, and leaves
+          a value that is not a whole dev merge tag as it is -- falsifier: uv run pytest tests/unit/handlers/test_handler_dependency_pin_bump.py
+          -q fails at the merge base and passes on the change'
 evidence_requirements:
   - kind: tests
     description: The wire tests for the three fields pass at the pushed head.
@@ -45,5 +54,17 @@ dod_evidence:
     checks:
       - check_type: test_passes
         check_value: uv run pytest tests/unit/models/delegation/wire/test_omn18925_intent_limits_and_silent_model.py
+          -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .
+  - id: dod-omn18925-pin-bump-moves-core-ref-input
+    description: The dependency pin bump moves the omnibase-core-ref workflow input with the pin. These
+      tests fail at the merge base and pass on the change.
+    source: manual
+    execution_scope: hosted_and_local
+    binds_ac:
+      - AC75
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/unit/handlers/test_handler_dependency_pin_bump.py tests/unit/validation/dependency_pins/test_scheduled_pin_bump.py
           -q -n 0 --no-cov -p no:cacheprovider
         cwd: .
