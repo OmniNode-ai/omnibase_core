@@ -19,6 +19,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import ready_name
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -138,7 +140,7 @@ def test_inputs_job_name_and_required_context_are_unchanged() -> None:
     job = _job()
     step = next(s for s in job["steps"] if ACTION in s.get("uses", ""))
 
-    assert job["name"] == CONTEXT
+    assert ready_name(job["name"]) == CONTEXT
     assert step["with"] == {
         "checks": "boundary-parity",
         "warn-only": "false",

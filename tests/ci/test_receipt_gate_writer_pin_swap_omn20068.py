@@ -323,7 +323,7 @@ def test_pin_verdict_step_runs_in_the_precommit_suite_job() -> None:
     root = Path(__file__).resolve().parents[2]
     workflow = yaml.safe_load((root / ".github/workflows/ci.yml").read_text())
     job = workflow["jobs"]["precommit-suite"]
-    assert "if" not in job and "needs" not in job
+    assert job["if"] == "${{ !github.event.pull_request.draft }}" and "needs" not in job
     assert job.get("continue-on-error") is not True
     marker = "tests/ci/test_receipt_gate_writer_pin_only_in_job_omn17427.py"
     steps = [step for step in job["steps"] if marker in str(step.get("run", ""))]

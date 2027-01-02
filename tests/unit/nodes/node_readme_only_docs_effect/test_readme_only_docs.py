@@ -20,6 +20,7 @@ from omnibase_core.nodes.node_git_file_listing_effect.runtime_readme_only_docs i
     main,
 )
 from omnibase_core.validators.no_unguarded_git_subprocess import scrub_git_location_env
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF
 
 
 def git(root: Path, *args: str) -> str:
@@ -265,7 +266,7 @@ def test_core_ci_and_exported_hook_share_the_node() -> None:
     ci = yaml.safe_load((root / ".github/workflows/ci.yml").read_text())
     caller = ci["jobs"]["kb-doc-gate"]
     assert caller["uses"] == "./.github/workflows/kb-doc-gate-reusable.yml"
-    assert "if" not in caller and "needs" not in caller
+    assert caller["if"] == DRAFT_IF and "needs" not in caller
     workflow = yaml.safe_load(
         (root / ".github/workflows/kb-doc-gate-reusable.yml").read_text()
     )

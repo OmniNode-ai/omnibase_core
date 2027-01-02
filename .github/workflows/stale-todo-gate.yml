@@ -20,6 +20,7 @@ name: Stale TODO Gate
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, dev]
 
 # OMN-19639: cancel only superseded pull request runs.
@@ -30,7 +31,8 @@ concurrency:
 
 jobs:
   stale-todo-gate:
-    name: Stale TODO Gate
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Stale TODO Gate (draft, not run)' || 'Stale TODO Gate' }}
     runs-on: ubuntu-latest
 
     steps:

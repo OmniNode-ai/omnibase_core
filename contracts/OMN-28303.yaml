@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 OmniNode.ai Inc.
+# SPDX-License-Identifier: MIT
+---
+schema_version: "1.0.0"
+ticket_id: OMN-28303
+title: "A draft pull request runs one failing check and nothing else"
+summary: Every pull request job is skipped on a draft except CI Summary, whose first step refuses it.
+  A required job takes another check name while skipped, so no required context reads passed. The required-check
+  skip guard and advisory-job gate callers pin an omniclaude tag that reads that name. The CI Summary
+  sweep drops a skip left by a run that a newer completed run of the same workflow replaced. The omnibase_spi
+  and RSD criteria are delivered by their own pull requests.
+delivers:
+  - AC1
+is_seam_ticket: false
+interface_change: false
+interfaces_touched: []
+requirements:
+  - id: req-omn28303-draft-runs-nothing
+    statement: A draft pull request runs one failing check and no other job.
+    acceptance:
+      - id: AC1
+        statement: "AC1: the required-check skip guard callers of omnibase_core pin an omniclaude ref
+          that contains 85ea76c8f, and a draft pull request runs one failing check and no other job --
+          falsifier: `uv run pytest tests/ci/test_draft_runs_nothing_omn26815.py -q` in omnibase_core
+          fails at the merge base and passes on the change"
+evidence_requirements:
+  - kind: tests
+    description: The draft rule is held over every workflow of the repository.
+    command: uv run pytest tests/ci/test_draft_runs_nothing_omn26815.py -q -n 0 --no-cov -p no:cacheprovider
+emergency_bypass:
+  enabled: false
+  justification: ""
+  follow_up_ticket_id: ""
+dod_evidence:
+  - id: dod-omn28303-ac1-draft-rule
+    description: Every pull request job is skipped on a draft except the refusing CI Summary, no required
+      name is reported by a draft run, and the job-name gates are pinned to a tag that reads the draft
+      name.
+    source: manual
+    binds_ac:
+      - AC1
+    checks:
+      - check_type: test_passes
+        check_value: uv run pytest tests/ci/test_draft_runs_nothing_omn26815.py -q -n 0 --no-cov -p no:cacheprovider
+        cwd: .

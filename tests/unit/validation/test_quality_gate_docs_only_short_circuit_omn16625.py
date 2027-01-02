@@ -46,6 +46,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF, without_draft
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -161,7 +163,7 @@ class TestZoneFilterIsDetachedAndAlwaysTrue:
 
     def test_zone_filter_if_is_provably_always_true(self) -> None:
         job = _ci_job("zone-filter")
-        assert str(job["if"]).strip() == "always()"
+        assert without_draft(str(job["if"])) == "always()"
 
     def test_zone_filter_no_longer_depends_on_quality_gate_result(self) -> None:
         """RED-before control: the pre-OMN-16625 shape gated zone-filter's
@@ -183,7 +185,7 @@ class TestDocsOnlyGatedLeaves:
     @pytest.mark.parametrize("job_id", _DOCS_ONLY_GATED_LEAVES)
     def test_leaf_if_gates_on_docs_only(self, job_id: str) -> None:
         job = _ci_job(job_id)
-        condition = str(job["if"]).strip()
+        condition = without_draft(str(job["if"]))
         assert condition == DOCS_ONLY_IF, f"{job_id}: if={condition!r}"
 
     @pytest.mark.parametrize("job_id", _DOCS_ONLY_GATED_LEAVES)
@@ -222,7 +224,7 @@ class TestStrictSpecRequiredLeavesStayUnconditional:
         phrase ("the length validator") -- doc-content-scan is its current
         stand-in until OMN-16589's kb-doc-gate lands."""
         job = _ci_job("doc-content-scan")
-        assert "if" not in job
+        assert job["if"] == DRAFT_IF
         assert "needs" not in job or not job["needs"]
 
 
@@ -231,7 +233,7 @@ class TestQualityGateAggregatorReDerivesDocsOnly:
         """quality-gate must never itself be a skip-vector -- it always
         runs and always produces a real success/failure, mirroring
         tests-gate."""
-        assert str(_ci_job("quality-gate")["if"]).strip() == "always()"
+        assert without_draft(str(_ci_job("quality-gate")["if"])) == "always()"
 
     def test_quality_gate_needs_zone_filter(self) -> None:
         needs = _ci_job("quality-gate")["needs"]
@@ -305,7 +307,7 @@ class TestDeliberatelyUntouchedJobs:
     """Boundary validation remains unconditional after OCC retirement."""
 
     def test_boundary_validation_has_no_if_at_all(self) -> None:
-        assert "if" not in _ci_job("boundary-validation")
+        assert _ci_job("boundary-validation")["if"] == DRAFT_IF
 
 
 class TestRequiredChecksManifestOverrides:

@@ -20,6 +20,7 @@ on:
   push:
     branches: [main, develop, dev, "hotfix/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
 
 # OMN-19639: cancel only superseded pull request runs.
@@ -35,7 +36,8 @@ env:
 
 jobs:
   onex-compliance:
-    name: ONEX Architecture Compliance
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'ONEX Architecture Compliance (draft, not run)' || 'ONEX Architecture Compliance' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -65,7 +67,8 @@ jobs:
           find . -name "protocol_*.py" | sort
 
   legacy-compatibility-check:
-    name: Legacy Compatibility Check
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Legacy Compatibility Check (draft, not run)' || 'Legacy Compatibility Check' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -92,9 +95,10 @@ jobs:
           echo "Legacy compatibility check completed"
 
   ecosystem-validation:
-    name: Ecosystem Integration Validation
+    name: ${{ github.event.pull_request.draft && 'Ecosystem Integration Validation (draft, not run)' || 'Ecosystem Integration Validation' }}
     runs-on: ubuntu-latest
-    if: github.repository_owner == 'OmniNode-ai' || github.repository_owner == 'jonahgabriel'
+    if: >-
+      ${{ !github.event.pull_request.draft && (github.repository_owner == 'OmniNode-ai' || github.repository_owner == 'jonahgabriel') }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -120,7 +124,8 @@ jobs:
           echo "Ecosystem integration validation completed"
 
   forbidden-pattern-scan:
-    name: Decommissioned Pattern Scanner (OMN-4801)
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Decommissioned Pattern Scanner (OMN-4801) (draft, not run)' || 'Decommissioned Pattern Scanner (OMN-4801)' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -134,7 +139,8 @@ jobs:
           bash scripts/check_forbidden_patterns.sh
 
   ci-naming-convention:
-    name: CI Naming Convention
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'CI Naming Convention (draft, not run)' || 'CI Naming Convention' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

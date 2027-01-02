@@ -42,6 +42,7 @@ on:
   push:
     branches: [main, dev, "hotfix/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, dev]
   merge_group:
   workflow_dispatch:
@@ -57,7 +58,8 @@ permissions:
 
 jobs:
   precommit-parity-gate:
-    name: Precommit Parity Gate
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Precommit Parity Gate (draft, not run)' || 'Precommit Parity Gate' }}
     # OMN-14668: canonical OMNI_RUNNER_SELECTOR_V1 form for the byte-match parity
     # gate is HOSTED-PINNED — `runs-on: ubuntu-latest`, unconditionally, for every
     # event. It deliberately opts OUT of the trusted-self-hosted vs public-fork

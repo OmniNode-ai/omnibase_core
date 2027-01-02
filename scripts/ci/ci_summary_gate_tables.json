@@ -33,5 +33,22 @@
     "Canonical File Shape (OMN-20304)",
     "Shape-Gate Independence (OMN-20298)",
     "Hardcoded Model Config Ratchet (OMN-19252)"
+  ],
+  "gate_jobs": [
+    "Quality Gate",
+    "Tests Gate",
+    "Cross-repo boundary validation",
+    "Runner Route (OMN-18031) / route",
+    "Skip Count Ratchet (OMN-18776)",
+    "Pydantic extra=\"forbid\" Baseline One-way (OMN-19677) / anti-growth-baseline",
+    "Wheel Content Parity (OMN-18865)",
+    "Propagate Config Dry-run (OMN-20074)"
+  ],
+  "strict_success_jobs": [
+    "Propagate Config Dry-run (OMN-20074)",
+    "Pydantic extra=\"forbid\" Baseline One-way (OMN-19677) / anti-growth-baseline",
+    "Runner Route (OMN-18031) / route",
+    "Skip Count Ratchet (OMN-18776)",
+    "Wheel Content Parity (OMN-18865)"
   ]
 }

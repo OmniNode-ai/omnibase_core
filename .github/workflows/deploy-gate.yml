@@ -13,6 +13,7 @@ name: Deploy Gate
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, develop, dev]
   merge_group:
     branches: [main, develop, dev]
@@ -23,6 +24,7 @@ concurrency:
 
 jobs:
   deploy-gate:
+    if: ${{ !github.event.pull_request.draft }}
     uses: OmniNode-ai/omniclaude/.github/workflows/deploy-gate-reusable.yml@dev-20261024032229-7063070cf578  # Dev-merge tag (OMN-21495).
     with:
       # OMN-20074: read the cited ticket's contract from this repository's

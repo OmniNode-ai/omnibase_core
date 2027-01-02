@@ -861,3 +861,14 @@ gates:
     skip_semantics: never
     rationale: "Live required status check on omnibase_core dev branch protection (OMN-14705/OMN-14644
       Phase 3 product-readiness shadow subcheck; no needs:, no if: -- unconditional)."
+
+  - name: "Skip Count Ratchet (OMN-18776)"
+    mode: REQUIRED
+    branch: dev
+    producer_kind: local
+    workflow: ci.yml
+    job_path: ["skip-count-ratchet"]
+    skip_semantics: never
+    rationale: "Live required status check on omnibase_core dev branch protection (settings read 2026-12-27T01:33:56Z).
+      Without this row the draft rule test did not hold the name, and a draft run reported it skipped,
+      which GitHub counts as passed (OMN-28303)."

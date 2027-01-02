@@ -77,34 +77,36 @@ NO_DEV_WORKFLOW_EXECUTION_CONTRACT = "cc8d80029ade3512b57b1d5f28a86923defe1570e5
 # of the contract. Updating a digest requires auditing the readable workflow
 # diff first; this deliberately avoids another partial execution-surface list.
 AUDITED_GUARD_JOB_EXECUTION_CONTRACTS = {
+    # OMN-28303: rotated for the draft term on each job's `if:` and the draft name of
+    # a required job, the only differences from the previously audited definitions.
     # OMN-21495: the job itself is unchanged; its checkout sha is now an audited
     # rotation of actions/checkout@v7, so the digest is taken after that rotation.
     "exports-validation": (
-        "9584ebba03a5bf10f65e9c54b6ad588bc6f9d995ad85603e4240a6e4e7d54d02"  # pragma: allowlist secret
+        "166b3344d901f3d525867918abf3c8231d8fbafd75bf42dd73531b184f29dfaf"  # pragma: allowlist secret
     ),
     "mypy-validation-scripts": (
-        "a8a30228ed2b06149242a67caeb9c49c63140e14bd2d86f80fd489392cb4a078"  # pragma: allowlist secret
+        "1300edc880d91d97dd314db784dca20ec0cb66a04f1ed8e5c27a5c460d0f78b1"  # pragma: allowlist secret
     ),
     "core-infra-boundary": (
-        "23b45c0e594f999c07292c3869e154c80f5ce3e4f0919b2b970b6e06ff89aad1"  # pragma: allowlist secret
+        "96c5e0ccd489b2b1932d85b3d79f1adda674194bb45a91bd1d64df349cf62af1"  # pragma: allowlist secret
     ),
     "check-deterministic-skills": (
-        "aceebe7c38a09381f57b9a44c4dc27da79415d7ab055bc3086d75a438f8dfc91"  # pragma: allowlist secret
+        "c42320421938ffeb0b0e783102f206f73257d36dee68ed0e93f2e7cf4aa21e4f"  # pragma: allowlist secret
     ),
     "node-purity-check": (
-        "b902c3194c2ca145f2d6923133225d0edebb620b2bf4c22591c54f69bfadffc0"  # pragma: allowlist secret
+        "c3b54822ad85f153530b984f1c9bffe4ce3dd4a02b31b130df10b1da9746c908"  # pragma: allowlist secret
     ),
     "enum-governance": (
-        "363ee00898d0dfb3fd9132a82e2d4bdbca0630fd09e9678d337f9d67d3d261ce"  # pragma: allowlist secret
+        "e5ac49b24175e2a8e171af3c65cdabc94a405087371fad61163048996810b2e8"  # pragma: allowlist secret
     ),
     "contract-config-compliance": (
-        "1dd26bca0447a775efecf060fa19475a3f0460b119645f613acca06a62e3dace"  # pragma: allowlist secret
+        "ce65f139536591f8b110762eabb6568cbc529c3e089a9f21dd6552493694af37"  # pragma: allowlist secret
     ),
     "breaking-schema-change": (
-        "abaea4c9ac26a27bf9f7bfb5cf2d8dbef6b69074049a4f583b58d8d4266eefb5"  # pragma: allowlist secret
+        "016a9f36ce4574d8ea03a265995deffcd5039914ea78998be2e11e3e5cf6c0f4"  # pragma: allowlist secret
     ),
     "no-env-fallbacks": (
-        "f375149d84d5e75d1b13b68b69e26bb640ae457ab440a18ea7dad1fac86dd53b"  # pragma: allowlist secret
+        "9176d9a38ac6952ba0d0f4d9f82c780ff557e6af2add94f7711d579b3b14206f"  # pragma: allowlist secret
     ),
     # OMN-19252: + --exclude-files for config/hardcoded_model_config_baseline.yaml
     # (sha1 line keys are 40-hex digests; Hex High Entropy fires on every one).
@@ -113,44 +115,44 @@ AUDITED_GUARD_JOB_EXECUTION_CONTRACTS = {
     # OMN-19612: the hook runs under `xargs -n 100 -P "$(nproc)"`, so a full-tree
     # scan no longer holds the quality gate (and the 40 test shards) for minutes.
     "detect-secrets": (
-        "cf522174264302fe394de6ecc14f7419ba11c819b5458b3f708b2bc759326b51"  # pragma: allowlist secret
+        "416df36875acdfb802123da309af2b4cdf54f611626bb9fe9d46c1df24ad1a6b"  # pragma: allowlist secret
     ),
     "sdk-boundary-check": (
-        "02ad44a4f74a9a2313756d099e534c59934bdb5940d3cfd8d8f73167d6bbf8f0"  # pragma: allowlist secret
+        "5e5f3d4d9009ef350d09a190d49a84ed4221afc3a9acd6f01452583c8f6e6b74"  # pragma: allowlist secret
     ),
     "demo-path-topic-coherence": (
-        "25addc4ad03359f8996e5f90beb4236daae629e94eb800ddecc5d1176a888ace"  # pragma: allowlist secret
+        "1dc06079077c7408b0c55d771f7b741993aa7b74257c5124a4fd4df77611e3ba"  # pragma: allowlist secret
     ),
     "dispatch-surface-test-required": (
-        "563a6fc095f128bb8ee8b8d59fa7a89e63d429cb1f4f46b9824e40049765dcb0"  # pragma: allowlist secret
+        "82934a45b58d01f7815e1b04a38d384e54f7a3ec0d950f295f4797d00af64d2c"  # pragma: allowlist secret
     ),
     "naming-conventions": (
-        "2c972017a9bb2833bcf13ca1877cb8bb2e33458c8639005f492fec38b7b15dc6"  # pragma: allowlist secret
+        "253efcec0b5b036dcac2ce5f5ee25e9d12f4219e29e69df54b631662ba416c07"  # pragma: allowlist secret
     ),
     "pydantic-patterns": (
-        "c98b5bdf17eacffed87b44c3e8a51c3ad5a4ee6fa8834e88ddd69a17981155ba"  # pragma: allowlist secret
+        "caad18f6722e9a3725868739425cbd9705edd3fd21d9ffabac6adc17dcf49a9e"  # pragma: allowlist secret
     ),
     # OMN-19614: pull_request scans only the PR diff via ci_scan_scope.py.
     "aislop-patterns": (
-        "6bd298b635bbe81ae7fe7f820e6d70b8270af7d45f5ed3818ede216479a46520"  # pragma: allowlist secret
+        "6d934728fcb7f2eea94ff55d6e51847fc821e4030a9044f19ef248bd10583cd8"  # pragma: allowlist secret
     ),
     "doc-content-scan": (
-        "3c61e9801828d7fdb8459369d48e6cdafaf53b0c75983b05eab92f71d09ea582"  # pragma: allowlist secret
+        "f784799a5fa22c6624f797f094e6206ea678e8a5b538bc6a8efd0ff9d86c960f"  # pragma: allowlist secret
     ),
     "spdx-headers": (
-        "91812237db3a07694e7b091886cc60d69aa5782f6063b52357de7567608231dc"  # pragma: allowlist secret
+        "3d5d976af6df1b50ba028fc8516668457a1f3af2acd4eb1392bbc6c06b0e87db"  # pragma: allowlist secret
     ),
     "typed-bootstrap-environment-boundary": (
-        "d92635c4b916ca7b2af96cc0d84363047f841bacf3f0edef3bd8910ba113d9f4"  # pragma: allowlist secret
+        "3e8b5c47b8b32ae2a9ec06c30bd99edbdb3634d2eda4d452fa26ad5686ff4da7"  # pragma: allowlist secret
     ),
     "duplicate-registry-ids": (
-        "fc1fe6cea70c9fa210e47c5a548ce48ef11cb239258618b694dc6b646cf93be0"  # pragma: allowlist secret
+        "2281d824eca60335f6e7ef15b2b58e1164d0d4da4f0a20a4fb6b483fea494e24"  # pragma: allowlist secret
     ),
     "no-noncanonical-lifecycle-classes": (
-        "bbd7ba51c778860cb05269ea6db57c93033dcf880b6c6e62c384ec3856420014"  # pragma: allowlist secret
+        "97c532351c96dd8ede258c9e5617f60d527158153ba073f825ad68d569169dd2"  # pragma: allowlist secret
     ),
     "pull-request-workflow-ratchet": (
-        "4d611eada35d5980b09f5e5f36653f9dba75fc13f555fa6e5b6ed71300844bb9"  # pragma: allowlist secret
+        "dfff8e820605f234cc896904fdf6726543f96e9007219ee1b27b073f57829a47"  # pragma: allowlist secret
     ),
 }
 

@@ -45,12 +45,17 @@ _SELF_REPO_USES_RE = re.compile(
 _LOCAL_USES_RE = re.compile(r"^\./\.github/workflows/(?P<path>[^@]+)$")
 
 
+# OMN-26815: a draft pull request skips every job. A required job takes another
+# check name while skipped, so the skipped run never reports the required one.
+_DRAFT_NAME = (
+    r"^\$\{\{ github\.event\.pull_request\.draft && '[^']*' \|\| '([^']*)' \}\}$"
+)
+# The draft term alone, or before one group or a tail with no top-level ``||``.
+_DRAFT_TERM = r"^\$\{\{ !github\.event\.pull_request\.draft(?: && (\([^()]*\)|(?:(?!\|\|).)*))? \}\}$"
+
+
 class UnresolvedContext(Exception):
     """Raised when a required context cannot be mapped to any local job."""
-
-
-class UnclassifiableCondition(Exception):
-    """Raised internally when `classify()` cannot symbolically evaluate an if:."""
 
 
 @dataclass
@@ -60,11 +65,17 @@ class ParsedJob:
 
     @property
     def name(self) -> str:
-        return str(self.raw.get("name") or self.job_id)
+        # The name the job reports on a pull request that is not a draft.
+        return re.sub(_DRAFT_NAME, r"\1", str(self.raw.get("name") or self.job_id))
 
     @property
     def if_expr(self) -> str | None:
         expr = self.raw.get("if")
+        # OMN-26815: the draft term is dropped only where a skipped draft run
+        # cannot report the required context: a draft-named job, or a reusable
+        # caller, which then never creates its ``caller / job`` context.
+        if self.uses or re.match(_DRAFT_NAME, str(self.raw.get("name"))):
+            expr = re.sub(_DRAFT_TERM, r"\1", str(expr or "").strip()) or None
         return str(expr) if expr is not None else None
 
     @property
@@ -98,8 +109,6 @@ class ParsedWorkflow:
         # resolution history; guard both spellings defensively.
         raw_any: dict[Any, Any] = self.raw
         on_val = raw_any.get("on", raw_any.get(True))
-        if on_val is None:
-            return {}
         if isinstance(on_val, str):
             return {on_val: {}}
         if isinstance(on_val, list):
@@ -160,13 +169,8 @@ def resolve_uses_ref(
     """Resolve a job's `uses:` reference to a locally-parseable ParsedWorkflow,
     or None if the reference points outside this repo (cross-repo reusable —
     e.g. omniclaude's reject-deploy-gate-skip.yml)."""
-    local_match = _LOCAL_USES_RE.match(uses_ref)
-    if local_match:
-        return workflows.get(Path(local_match.group("path")).name)
-    self_repo_match = _SELF_REPO_USES_RE.match(uses_ref)
-    if self_repo_match:
-        return workflows.get(Path(self_repo_match.group("path")).name)
-    return None
+    match = _LOCAL_USES_RE.match(uses_ref) or _SELF_REPO_USES_RE.match(uses_ref)
+    return workflows.get(Path(match.group("path")).name) if match else None
 
 
 def resolve_context_to_job(
@@ -257,7 +261,7 @@ def _safe_eval_event_name_expr(expr: str, event_name: str) -> bool:
                 return all(values)
             if isinstance(node.op, ast.Or):
                 return any(values)
-            raise UnclassifiableCondition(expr)
+            raise ValueError(expr)
         if isinstance(node, ast.Compare):
             left = evaluate(node.left)
             for op, comparator in zip(node.ops, node.comparators, strict=True):
@@ -267,18 +271,18 @@ def _safe_eval_event_name_expr(expr: str, event_name: str) -> bool:
                 elif isinstance(op, ast.NotEq):
                     ok = left != right
                 else:
-                    raise UnclassifiableCondition(expr)
+                    raise ValueError(expr)
                 if not ok:
                     return False
                 left = right
             return True
         if isinstance(node, ast.Name):
             if node.id != "__EVENT_NAME__":
-                raise UnclassifiableCondition(expr)
+                raise ValueError(expr)
             return event_name
         if isinstance(node, ast.Constant):
             return node.value
-        raise UnclassifiableCondition(expr)
+        raise ValueError(expr)
 
     return bool(evaluate(tree))
 
@@ -327,12 +331,11 @@ def classify(if_expr: str | None, declared_events: tuple[str, ...]) -> str:
         .replace("||", " or ")
         .replace("github.event_name", "__EVENT_NAME__")
     )
-    py_expr = re.sub(r"(?<![=!<>])==(?!=)", "==", py_expr)
 
     for event in events_to_check:
         try:
             result = _safe_eval_event_name_expr(py_expr, event)
-        except (SyntaxError, UnclassifiableCondition, ValueError):
+        except (SyntaxError, ValueError):
             return UNGUARDED_CONDITIONAL
         if not result:
             return UNGUARDED_CONDITIONAL

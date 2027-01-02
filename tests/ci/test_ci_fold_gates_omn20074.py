@@ -91,7 +91,9 @@ _EXTERNAL_GREEN: list[dict[str, object]] = [
 def test_handshake_policy_gate_runs_from_ci_yml_on_merge_group_only() -> None:
     job = _ci_jobs()["handshake-policy-gate"]
     assert job["uses"] == "./.github/workflows/handshake-policy-gate.yml"
-    assert job["if"] == "github.event_name == 'merge_group'"
+    assert job["if"] == (
+        "${{ !github.event.pull_request.draft && github.event_name == 'merge_group' }}"
+    )
     assert job["permissions"] == {"contents": "read", "actions": "read"}
     assert job["secrets"] == {
         "ONEXBOT_APP_ID": "${{ secrets.ONEXBOT_APP_ID }}",
@@ -136,7 +138,9 @@ def test_dry_run_job_keeps_the_original_steps_and_token_scope() -> None:
     job = _ci_jobs()["propagate-dry-run"]
     assert job["name"] == DRY_RUN_NAME
     assert "needs" not in job, "no occ-preflight dependency"
-    assert "if" not in job, "unconditional: path filtering happens in the steps"
+    assert job["if"] == "${{ !github.event.pull_request.draft }}", (
+        "only a draft skips it: path filtering happens in the steps"
+    )
     steps = _dry_run_steps()
     mint = next(s for s in steps if s.get("id") == "app-token")
     execute = next(s for s in steps if s.get("name") == "Execute dry-run")

@@ -130,7 +130,7 @@ name: Auto-Merge
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, converted_to_draft]
   pull_request_review:
     types: [submitted, dismissed]
   check_suite:
@@ -165,6 +165,7 @@ jobs:
   # a merge.
   # advisory-automation: OMN-20074 resolves the pull request and author before arming
   pre-check:
+    if: ${{ !github.event.pull_request.draft }}
     name: Resolve PR (fanout guard)
     runs-on: ubuntu-latest
     outputs:
@@ -305,7 +306,8 @@ jobs:
   auto-merge:
     name: Enable Auto-Merge
     needs: [pre-check]
-    if: needs.pre-check.outputs.skip != 'true' && needs.pre-check.outputs.actor == 'jonahgabriel'
+    if: >-
+      ${{ !github.event.pull_request.draft && needs.pre-check.outputs.skip != 'true' && needs.pre-check.outputs.actor == 'jonahgabriel' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

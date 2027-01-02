@@ -29,7 +29,7 @@ name: Dep Provenance Gate
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, dev]
   merge_group:
 
@@ -44,7 +44,8 @@ permissions:
 
 jobs:
   dep-provenance-gate:
-    name: Dep Provenance Gate
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'Dep Provenance Gate (draft, not run)' || 'Dep Provenance Gate' }}
     runs-on: ubuntu-latest
     steps:
       - name: Skip on merge_group

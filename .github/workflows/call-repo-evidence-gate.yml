@@ -61,7 +61,7 @@ on:
   pull_request:
     # OMN-26715: no branches filter -- CI Summary asserts repo-evidence / dod-verify
     # on every pull request, so a PR into an integration branch must produce it too.
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -73,6 +73,7 @@ permissions:
 
 jobs:
   repo-evidence:
+    if: ${{ !github.event.pull_request.draft }}
     uses: OmniNode-ai/omnibase_core/.github/workflows/receipt-gate.yml@dev-20261222152851-d4d06ca2bb3f # omnibase_core dev-merge tag (OMN-21859); moves with verifier-tag, which needs its start budget (OMN-28220).
     with:
       evidence-source: caller

@@ -29,6 +29,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF
+
 pytestmark = [pytest.mark.unit, pytest.mark.timeout(180)]
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,7 +131,7 @@ def test_workflow_keeps_context_triggers_and_runner() -> None:
     assert job["permissions"] == {"contents": "read"}
     # OMN-20074 retired the occ-preflight caller job, so pr-title waits on nothing.
     assert "needs" not in _caller()
-    assert "if" not in _caller()
+    assert _caller()["if"] == DRAFT_IF
     assert "needs" not in job
     assert "occ-preflight" not in _workflow()["jobs"]
     assert _workflow()[True]["pull_request"]["types"] == [
@@ -137,6 +139,8 @@ def test_workflow_keeps_context_triggers_and_runner() -> None:
         "edited",
         "synchronize",
         "reopened",
+        "ready_for_review",
+        "converted_to_draft",
     ]
 
 

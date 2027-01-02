@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +38,7 @@ def test_caller_workflow_shape() -> None:
         "reopened",
         "edited",
         "ready_for_review",
+        "converted_to_draft",
     ], "caller must cover the declared PR activity types"
     assert data["permissions"] == {"contents": "read", "pull-requests": "read"}, (
         "caller permissions must be exactly contents: read and pull-requests: read"
@@ -57,7 +60,8 @@ def test_caller_workflow_shape() -> None:
     assert "verifier-version" not in job["with"], (
         "verifier-version is the reusable's warned fallback, not a caller input"
     )
-    for key in ("steps", "secrets", "if", "name", "permissions"):
+    assert job["if"] == DRAFT_IF, "the draft rule is the one condition allowed"
+    for key in ("steps", "secrets", "name", "permissions"):
         assert key not in job, f"caller job must not declare {key}"
     assert "secrets: inherit" not in text, "caller must not inherit secrets"
 

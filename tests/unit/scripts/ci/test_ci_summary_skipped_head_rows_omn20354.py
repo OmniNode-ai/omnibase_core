@@ -22,6 +22,7 @@ import pytest
 import yaml
 
 from scripts.ci import ci_summary_gate as gate
+from tests.ci.test_draft_runs_nothing_omn26815 import DRAFT_IF
 
 pytestmark = pytest.mark.unit
 
@@ -74,7 +75,9 @@ def _skippable_jobs(jobs: dict[str, Any]) -> set[str]:
             condition = str(job.get("if", "")).strip()
             needs = job.get("needs", [])
             needs = [needs] if isinstance(needs, str) else needs
-            if condition in {"always()", "${{ always() }}"}:
+            # OMN-28303: the draft rule is true where there is no pull request,
+            # which is every event that lands a row on the branch head.
+            if condition in {"always()", "${{ always() }}", DRAFT_IF}:
                 continue
             if condition or skippable.intersection(needs):
                 found.add(key)

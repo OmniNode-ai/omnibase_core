@@ -28,7 +28,7 @@ name: URL Authority Gate
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, dev]
   merge_group:
 
@@ -43,7 +43,8 @@ permissions:
 
 jobs:
   url-authority-gate:
-    name: URL Authority Gate
+    if: ${{ !github.event.pull_request.draft }}
+    name: ${{ github.event.pull_request.draft && 'URL Authority Gate (draft, not run)' || 'URL Authority Gate' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

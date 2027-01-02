@@ -17,6 +17,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.ci.test_draft_runs_nothing_omn26815 import ready_name
+
 pytestmark = pytest.mark.unit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -82,7 +84,7 @@ def test_required_context_is_byte_identical_for_a_caller() -> None:
     caller = yaml.safe_load(
         (WORKFLOWS_DIR / "security-scan.yml").read_text(encoding="utf-8")
     )
-    assert caller["jobs"]["codeql"]["name"] == _CALLER_JOB_NAME
+    assert ready_name(caller["jobs"]["codeql"]["name"]) == _CALLER_JOB_NAME
     assert f"{_CALLER_JOB_NAME} / {resolved}" == _REQUIRED_CONTEXT
 
 
@@ -133,7 +135,7 @@ def test_security_scan_calls_the_in_repo_reusable() -> None:
 
 def test_security_scan_keeps_its_inputs_permissions_and_context_name() -> None:
     job = _security_scan_codeql()
-    assert job["name"] == _CALLER_JOB_NAME
+    assert ready_name(job["name"]) == _CALLER_JOB_NAME
     assert job["with"] == {"language": "python", "query_suite": "security-and-quality"}
     assert job["permissions"] == {
         "actions": "read",
@@ -143,7 +145,7 @@ def test_security_scan_keeps_its_inputs_permissions_and_context_name() -> None:
     resolved = _load()["jobs"]["analyze"]["name"].replace(
         "${{ inputs.language }}", "python"
     )
-    assert f"{job['name']} / {resolved}" == _REQUIRED_CONTEXT
+    assert f"{ready_name(job['name'])} / {resolved}" == _REQUIRED_CONTEXT
 
 
 def test_security_scan_references_onex_change_control_nowhere() -> None:
