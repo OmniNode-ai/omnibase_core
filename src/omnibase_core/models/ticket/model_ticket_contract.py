@@ -107,6 +107,7 @@ STANDARD_FORM_TICKET_ID_RULE = "TICKET_STANDARD_FORM_TICKET_ID_PATTERN"
 STANDARD_FORM_DOD_MISSING_RULE = "TICKET_STANDARD_FORM_DOD_EVIDENCE_MISSING"
 STANDARD_FORM_FALSIFIER_RULE = "TICKET_STANDARD_FORM_CRITERION_FALSIFIER_MISSING"
 STANDARD_FORM_TITLE_RULE = "TICKET_STANDARD_FORM_TITLE_EMPTY"
+STANDARD_FORM_CRITERION_ID_RULE = "TICKET_STANDARD_FORM_CRITERION_ID_FORM"
 TICKET_ID_RE = re.compile(r"^OMN-\d+$")
 
 
@@ -484,8 +485,9 @@ class ModelTicketContract(ModelTicketStandardFormFields):
 
         Required at 1.1.0: business_brief, parent_ticket_id, parent_ac_label,
         repository, a ``falsifier`` and an explicit ``integrated`` on every
-        criterion, a ticket id matching ``OMN-<digits>``, a non-empty title and
-        at least one dod_evidence item. A contract whose proof_class is not
+        criterion, a criterion id in the ``AC<n>`` or ``DOD<n>`` label form, a
+        ticket id matching ``OMN-<digits>``, a non-empty title and at least one
+        dod_evidence item. A contract whose proof_class is not
         ``code-only`` also needs an ``integrated`` criterion bound, through
         ``binds_ac``, to a dod_evidence item with an integration check.
         1.0.0 contracts are not judged by any of this.
@@ -525,6 +527,11 @@ class ModelTicketContract(ModelTicketStandardFormFields):
             for criterion in requirement.acceptance
         ]
         for criterion in criteria:
+            if not BINDS_AC_LABEL_RE.fullmatch(criterion.id):
+                violations.append(
+                    f"{STANDARD_FORM_CRITERION_ID_RULE}: criterion {criterion.id!r} "
+                    "id must be an AC<n> or DOD<n> label"
+                )
             if not criterion.falsifier:
                 violations.append(
                     f"{STANDARD_FORM_FALSIFIER_RULE}: criterion {criterion.id!r} "
@@ -1002,6 +1009,7 @@ class ModelTicketContract(ModelTicketStandardFormFields):
 TicketContract = ModelTicketContract
 
 __all__ = [
+    "STANDARD_FORM_CRITERION_ID_RULE",
     "STANDARD_FORM_DOD_MISSING_RULE",
     "STANDARD_FORM_FALSIFIER_RULE",
     "STANDARD_FORM_FIELD_MISSING_RULE",

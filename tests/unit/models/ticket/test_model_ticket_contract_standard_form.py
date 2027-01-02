@@ -26,6 +26,7 @@ DOD_MISSING = "TICKET_STANDARD_FORM_DOD_EVIDENCE_MISSING"
 FALSIFIER_MISSING = "TICKET_STANDARD_FORM_CRITERION_FALSIFIER_MISSING"
 INTEGRATION_RULE = "DOD_EVIDENCE_INTEGRATION_ITEM_MISSING"
 TITLE_EMPTY = "TICKET_STANDARD_FORM_TITLE_EMPTY"
+CRITERION_ID_FORM = "TICKET_STANDARD_FORM_CRITERION_ID_FORM"
 
 _STANDARD_FORM: dict = {
     "schema_version": "1.1.0",
@@ -551,3 +552,36 @@ def test_dev_lane_fixture_validates_through_yaml_entry_point() -> None:
     )
     assert str(contract.schema_version) == "1.1.0"
     assert contract.business_brief is not None
+
+
+def _with_criterion_id(criterion_id: str) -> dict:
+    """The standard form with its first (unit) criterion renamed and unbound."""
+    data = standard_form_data()
+    data["requirements"][0]["acceptance"][0]["id"] = criterion_id
+    del data["dod_evidence"][0]["binds_ac"]
+    return data
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("criterion_id", ["banana", "REQ1-first", "AC", "AC1a"])
+def test_section_1a_kept_refuses_criterion_id_outside_label_form(
+    criterion_id: str,
+) -> None:
+    with pytest.raises(ValidationError, match=CRITERION_ID_FORM) as excinfo:
+        ModelTicketContract.model_validate(_with_criterion_id(criterion_id))
+    assert repr(criterion_id) in str(excinfo.value)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("criterion_id", ["AC9", "DOD2", "ac-3"])
+def test_section_1a_kept_accepts_criterion_label_ids(criterion_id: str) -> None:
+    contract = ModelTicketContract.model_validate(_with_criterion_id(criterion_id))
+    assert contract.requirements[0].acceptance[0].id == criterion_id
+
+
+@pytest.mark.unit
+def test_section_1a_kept_leaves_1_0_0_criterion_ids_alone() -> None:
+    data = _with_criterion_id("banana")
+    data["schema_version"] = "1.0.0"
+    contract = ModelTicketContract.model_validate(data)
+    assert contract.requirements[0].acceptance[0].id == "banana"
