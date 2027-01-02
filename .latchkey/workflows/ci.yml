@@ -1,0 +1,861 @@
+---
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  merge_group:
+    branches: [main, dev]
+
+latchkey:
+  schema: 1
+
+env:
+  UV_VERSION: "0.8.3"
+  UV_PYTHON: "3.12"
+  PYTEST_XDIST_WORKERS: "1"
+
+jobs:
+  # Code Quality, then the strict mypy pass over the validation scripts.
+  lint:
+    name: Code Quality
+    runs-on: medium
+    timeout-minutes: 20
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Restore the uv download cache
+        uses: latchkey/cache-restore@1.1.0
+        with:
+          key: uv-cache
+          version: py3.12-uv0.8.3
+          into: "~"
+          hash-files: uv.lock
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+      # Right after a good install, so a failed one never saves a partial cache.
+      - name: Save the uv download cache
+        uses: latchkey/cache-save@1.1.0
+        with:
+          key: uv-cache
+          version: py3.12-uv0.8.3
+          from: "~"
+          path: .cache/uv
+          hash-files: uv.lock
+      - name: Evidence verifier model invariants
+        run: |
+          uv run --frozen pytest \
+            tests/unit/models/evidence_bundle/test_evidence_verifier_result.py \
+            -q -n 0 --reruns 0
+      - name: Check ruff formatting
+        run: uv run --frozen ruff format --check src/ tests/
+      - name: Check ruff linting (includes import sorting)
+        run: uv run --frozen ruff check src/ tests/
+      - name: Run mypy type checking (strict)
+        run: uv run --frozen mypy src/omnibase_core
+      - name: Mypy Validation Scripts
+        if: always()
+        run: |
+          uv run mypy --strict \
+            scripts/validation/validate-no-direct-io.py \
+            scripts/validation/validate-all-exports.py \
+            scripts/validation/validate-no-infra-imports.py \
+            scripts/check_transport_imports.py
+          case "${LATCHKEY_CI_EVENT_CLASS:-}" in
+            pr_update) target="${LATCHKEY_CI_BASE_REF:-}" ;;
+            branch_push) target="${LATCHKEY_CI_REF:-}" ;;
+            *)
+              echo "Transport import check: not run for this event, as in the GitHub file."
+              exit 0
+              ;;
+          esac
+          case "$target" in
+            refs/heads/main | refs/heads/develop)
+              uv run python scripts/check_transport_imports.py --verbose
+              ;;
+            *)
+              uv run python scripts/check_transport_imports.py --changed-files --verbose
+              ;;
+          esac
+
+  pyright:
+    name: Pyright Type Checking
+    runs-on: medium
+    timeout-minutes: 30
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Fetch the full history and tags
+        run: |
+          git fetch --quiet --no-auto-maintenance --unshallow --tags origin \
+            '+refs/heads/*:refs/remotes/origin/*'
+          if [ -s "$(git rev-parse --git-path shallow)" ]; then
+            git fetch --quiet --no-auto-maintenance --unshallow origin "$(git rev-parse HEAD)"
+          fi
+      - name: Install dependencies
+        run: uv sync --all-extras
+      - name: Install Pyright node runtime dependency
+        run: |
+          set +o pipefail
+          if ldconfig -p 2>/dev/null | grep -q 'libatomic.so.1'; then
+            exit 0
+          fi
+          if command -v sudo >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y libatomic1
+            exit 0
+          fi
+          echo "libatomic1 is not visible and cannot be installed by this runner; continuing"
+      - name: Run pyright type checking
+        run: |
+          uv run python -m \
+            omnibase_core.nodes.node_finding_baseline_check_effect.runtime_legacy_ratchet_check \
+            --hook pyright-type-check --baseline .onex_ratchets/pyright-type-check.yaml \
+            --dir src/omnibase_core
+      - name: Staged-file refusal and baseline regressions
+        run: |
+          uv run pytest tests/unit/handlers/test_core_legacy_ratchets.py \
+            tests/unit/handlers/test_baselined_finding_hooks.py \
+            tests/unit/validation/test_validate_union_usage_whole_tree.py \
+            --no-cov -o addopts='' -q
+      - name: Refuse new and stale legacy findings per file
+        run: |
+          for hook in substrate-silent-except-pass substrate-env-silent-fallback \
+            substrate-identity-field-optionality substrate-loose-typing-internal \
+            substrate-protocol-kwargs-object validate-stubbed-functionality \
+            validate-model-dump-json-mode validate-union-usage; do
+            uv run python -m \
+              omnibase_core.nodes.node_finding_baseline_check_effect.runtime_legacy_ratchet_check \
+              --hook "$hook" --baseline ".onex_ratchets/$hook.yaml" --dir src/omnibase_core \
+              || exit "$?"
+          done
+
+  precommit-suite:
+    name: Pre-commit Suite
+    runs-on: medium
+    timeout-minutes: 45
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Fetch the full history and tags
+        run: |
+          git fetch --quiet --no-auto-maintenance --unshallow --tags origin \
+            '+refs/heads/*:refs/remotes/origin/*'
+          if [ -s "$(git rev-parse --git-path shallow)" ]; then
+            git fetch --quiet --no-auto-maintenance --unshallow origin "$(git rev-parse HEAD)"
+          fi
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Run the pre-commit suite
+        run: |
+          set -euo pipefail
+          skip_file=.github/precommit-suite-skip.yaml
+          SKIP="$(uv run python -c "import sys, yaml; print(','.join(yaml.safe_load(open(sys.argv[1]))))" "$skip_file")"
+          if [ -z "$SKIP" ]; then
+            echo "$skip_file resolved to no hook ids; refusing to guess a scope"
+            exit 1
+          fi
+          export SKIP
+          echo "skipping: $SKIP"
+          uv run pre-commit run --all-files --show-diff-on-failure
+      - name: Writer pin-only verdict tests
+        run: |
+          uv run --frozen pytest tests/ci/test_receipt_gate_writer_pin_only_in_job_omn17427.py \
+            tests/ci/test_receipt_gate_writer_pin_swap_omn20068.py \
+            tests/ci/test_receipt_gate_writer_hook_rev_swap_omn22478.py \
+            -q -n 0 --no-cov
+
+  # Repository scans that read the tree at the commit and nothing else. Each
+  # step is one GitHub job of the CI file, under that job's name, and every one
+  # runs whatever the steps before it ended as.
+  scans-tree:
+    name: Repository scans (tree)
+    runs-on: small
+    timeout-minutes: 60
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv and detect-secrets
+        run: pip install "uv==$UV_VERSION" detect-secrets==1.5.0
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+      - name: Detect Secrets
+        if: always()
+        run: |
+          python3 scripts/ci/ci_scan_scope.py \
+            --event "${LATCHKEY_CI_EVENT_CLASS:-}" \
+            --pr-head-sha "" \
+            --nul \
+            --out "$RUNNER_TEMP/detect-secrets-files"
+          xargs -0 -r -n 100 -P "$(nproc)" detect-secrets-hook \
+            --no-verify \
+            --baseline .secrets.baseline \
+            --exclude-files 'uv\.lock' \
+            --exclude-files '\.venv/' \
+            --exclude-files 'tests/fixtures/' \
+            --exclude-files '\.git/' \
+            --exclude-files '\.secrets\.baseline' \
+            --exclude-files '\.github/workflows/.*\.yml' \
+            --exclude-files 'url_authority_baseline\.json' \
+            --exclude-files 'canonical_inference_baseline\.json' \
+            --exclude-files 'extra_forbid_baseline\.yaml' \
+            --exclude-files 'hardcoded_model_config_baseline\.yaml' \
+            < "$RUNNER_TEMP/detect-secrets-files"
+      - name: Exports Validation
+        if: always()
+        run: python3 scripts/validation/validate-all-exports.py
+      - name: Core-Infra Boundary
+        if: always()
+        run: |
+          chmod +x ./scripts/validate-no-transport-imports.sh
+          ./scripts/validate-no-transport-imports.sh
+      - name: Naming Conventions
+        if: always()
+        run: python3 scripts/validate_class_naming.py
+      - name: Pydantic Patterns
+        if: always()
+        run: |
+          set +o pipefail
+          files=$(git ls-files 'src/**/*.py' \
+            | grep -vE '^(tests/|archived/|archive/|scripts/validation/)' || true)
+          if [ -z "$files" ]; then
+            echo "No src/ Python files to validate."
+            exit 0
+          fi
+          python3 scripts/validation/validate-pydantic-patterns.py $files
+      - name: Node Purity Check
+        if: always()
+        run: python3 scripts/check_node_purity.py --verbose
+      - name: Documentation Validation
+        if: always()
+        run: |
+          uv run python -m \
+            omnibase_core.nodes.node_markdown_links_check_compute.runtime_markdown_links_check \
+            --verbose
+      - name: Enum Governance Check
+        if: always()
+        run: .venv/bin/python -m omnibase_core.validation.checker_enum_governance src/omnibase_core/
+      - name: Contract-Config Compliance
+        if: always()
+        run: |
+          .venv/bin/python -m omnibase_core.validators.contract_config_compliance \
+            src/omnibase_core/ scripts/
+      - name: Breaking-Schema-Change
+        if: always()
+        run: .venv/bin/python -m omnibase_core.validators.breaking_schema_change src/omnibase_core/
+      - name: Reject localhost and env fallbacks
+        if: always()
+        run: |
+          set +o pipefail
+          git ls-files '*.py' '*.sh' '*.bash' | xargs env -u PYTHONPATH uv run python -m \
+            omnibase_core.nodes.node_no_env_fallbacks_check_compute.runtime_no_env_fallbacks_check \
+            --report-json no-env-fallbacks-report.json
+      - name: SDK Boundary Guard
+        if: always()
+        run: uv run pytest tests/unit/test_no_internal_deps.py -v
+      - name: Contract Compliance
+        if: always()
+        run: |
+          if ! ONEX_CLI_SHOW_ALL_COMMANDS=1 uv run python -m omnibase_core.cli.cli_commands \
+            compliance check --help >/dev/null 2>&1; then
+            echo "The compliance check command is not available yet: skipped, as on GitHub."
+            exit 0
+          fi
+          mkdir -p .onex_state/compliance
+          ONEX_CLI_SHOW_ALL_COMMANDS=1 uv run python -m omnibase_core.cli.cli_commands \
+            compliance check --repo-root . --output .onex_state/compliance/report.yaml
+      - name: Demo-Path Topic Coherence
+        if: always()
+        run: |
+          .venv/bin/python -m \
+            omnibase_core.nodes.node_demo_path_topic_coherence_check_compute.runtime_demo_path_topic_coherence_check \
+            src/
+      - name: AI Slop Patterns
+        if: always()
+        run: |
+          set +o pipefail
+          python3 scripts/ci/ci_scan_scope.py \
+            --event "${LATCHKEY_CI_EVENT_CLASS:-}" \
+            --pr-head-sha "" \
+            --out "$RUNNER_TEMP/aislop-files"
+          files=$(grep -E '\.(py|md)$' "$RUNNER_TEMP/aislop-files" \
+            | grep -vE '^(CHANGELOG\.md|docs/|tests/fixtures/validation/)' || true)
+          if [ -z "$files" ]; then
+            echo "No Python/Markdown files to scan."
+            exit 0
+          fi
+          .venv/bin/python -m omnibase_core.nodes.node_ai_slop_check_compute.runtime_ai_slop_check \
+            --strict $files
+      - name: Doc-Content Scan
+        if: always()
+        run: |
+          set +o pipefail
+          files=$(git ls-files '*.md' '*.mdx' '*.rst' '*.txt' '*.adoc' \
+            | grep -vE '^(tests/|archived/|archive/)' || true)
+          if [ -z "$files" ]; then
+            echo "No documentation files to scan."
+            exit 0
+          fi
+          .venv/bin/python -m omnibase_core.validation.doc_content_scan.runtime_doc_content_scan \
+            $files
+      - name: SPDX Headers
+        if: always()
+        run: |
+          set +o pipefail
+          files=$(git ls-files \
+            'src/**/*.py' 'src/**/*.sh' 'src/**/*.bash' \
+            'src/**/*.yml' 'src/**/*.yaml' 'src/**/*.toml' \
+            'tests/**/*.py' 'tests/**/*.sh' 'tests/**/*.bash' \
+            'tests/**/*.yml' 'tests/**/*.yaml' 'tests/**/*.toml' \
+            'scripts/**/*.py' 'scripts/**/*.sh' 'scripts/**/*.bash' \
+            'scripts/**/*.yml' 'scripts/**/*.yaml' 'scripts/**/*.toml' \
+            'examples/**/*.py' 'examples/**/*.sh' 'examples/**/*.bash' \
+            'examples/**/*.yml' 'examples/**/*.yaml' 'examples/**/*.toml' \
+            | grep -vE '^(archived/|archive/)' || true)
+          if [ -z "$files" ]; then
+            echo "No SPDX-eligible files to validate."
+            exit 0
+          fi
+          .venv/bin/python -m omnibase_core.nodes.node_spdx_headers_check_compute.runtime_spdx_headers_check \
+            --report-json spdx-headers-report.json $files
+      - name: Typed Bootstrap Environment Boundary
+        if: always()
+        run: .venv/bin/python -m omnibase_core.validators.no_new_os_environ --all --inventory
+      - name: Non-Canonical Lifecycle-Class Ratchet
+        if: always()
+        run: |
+          .venv/bin/python -m omnibase_core.validators.no_noncanonical_lifecycle_classes \
+            --check-stale src/omnibase_core
+      - name: Pull-Request Workflow Ratchet
+        if: always()
+        run: |
+          .venv/bin/python -m \
+            omnibase_core.nodes.node_pull_request_workflow_ratchet_check_compute.runtime_pull_request_workflow_ratchet_check \
+            --repo-root .
+
+  # Validators that run their own unit tests and then scan the tree. One step
+  # for each GitHub job, under that job's name.
+  scans-validators:
+    name: Repository scans (validators)
+    runs-on: small
+    timeout-minutes: 60
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+      - name: Duplicate Registry Ids
+        if: always()
+        run: |
+          uv run pytest tests/unit/validation/test_validator_duplicate_config_ids.py -v
+          uv run python -m \
+            omnibase_core.nodes.node_duplicate_config_ids_check_compute.runtime_duplicate_config_ids_check \
+            --manifest .duplicate-id-registries.yaml --repo-root .
+      - name: Hardcoded Topic Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/nodes/node_hardcoded_topic_check_compute/ -v
+          uv run python -m \
+            omnibase_core.nodes.node_hardcoded_topic_check_compute.runtime_hardcoded_topic_check \
+            --report-only src/omnibase_core/
+      - name: Shape-Gate Independence
+        if: always()
+        run: |
+          uv run pytest tests/unit/validators/test_shape_gate_independence.py -v
+          uv run python -m \
+            omnibase_core.nodes.node_shape_gate_independence_check_effect.runtime_shape_gate_independence
+      - name: Backend Secret Discipline
+        if: always()
+        run: |
+          uv run pytest tests/unit/validators/test_backend_secret_discipline.py -v
+          uv run python -m \
+            omnibase_core.nodes.node_source_file_gather_effect.runtime_shared_token_policy
+          uv run python -m omnibase_core.validators.backend_secret_discipline src/
+      - name: Runtime Identity Validator
+        if: always()
+        run: |
+          uv run pytest \
+            tests/unit/models/dispatch/test_model_skill_result_runtime_identity.py \
+            tests/unit/models/runtime/test_model_runtime_identity.py \
+            tests/unit/validation/test_receipt_runtime_identity_gate.py \
+            tests/unit/validation/test_probe_target_assertion.py \
+            -v
+          uv run python -m \
+            omnibase_core.nodes.node_receipt_runtime_identity_check_compute.runtime_receipt_runtime_identity_check \
+            --receipts-dir .
+      - name: Compose Drift
+        if: always()
+        run: |
+          uv run pytest \
+            tests/unit/validation/test_validator_banned_compose_vars.py \
+            tests/integration/test_validator_banned_compose_vars_integration.py \
+            -v
+          cat > "$RUNNER_TEMP/synthetic_kernel.py" <<'EOF'
+          _DEPRECATED_TOPIC_ENV_VARS: tuple[str, ...] = (
+              "ONEX_INPUT_TOPIC",
+              "ONEX_OUTPUT_TOPIC",
+          )
+          EOF
+          uv run python -m \
+            omnibase_core.nodes.node_banned_compose_vars_check_compute.runtime_banned_compose_vars_check \
+            --kernel-source "$RUNNER_TEMP/synthetic_kernel.py" \
+            .
+      - name: Bypass-Token Blocklist
+        if: always()
+        run: |
+          uv run pytest tests/validators/test_bypass_token_blocklist.py -v
+          if [ -d "contracts/" ]; then
+            uv run python -m omnibase_core.validators.bypass_token_blocklist --scan-tree contracts/
+          else
+            echo "No contracts/ directory found: scan skipped."
+          fi
+      - name: command-category Event Model Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/validators/test_command_category_requires_event_model.py -v
+          uv run python -m omnibase_core.validators.command_category_requires_event_model \
+            src/omnibase_core
+      - name: dispatched contract operation Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/validators/test_dispatched_contract_operation.py -v
+          uv run python -m omnibase_core.validators.dispatched_contract_operation src/omnibase_core
+      - name: generated-node model-class-existence Validator
+        if: always()
+        run: |
+          uv run pytest \
+            tests/unit/validators/test_generated_node_model_class_exists.py \
+            tests/unit/validation/test_validator_contract_linter.py -v
+          uv run python -m omnibase_core.validators.generated_node_model_class_exists \
+            src/omnibase_core
+      - name: Gitignore Baseline Validator
+        if: always()
+        run: |
+          uv run pytest tests/validation/test_gitignore_baseline.py -v
+          uv run python -m omnibase_core.validators.gitignore_baseline .
+      - name: No Direct Kafka Producer Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/nodes/node_no_direct_kafka_producer_check_compute/ -v
+          env -u PYTHONPATH uv run python -m \
+            omnibase_core.nodes.node_no_direct_kafka_producer_check_compute.runtime_no_direct_kafka_producer_check \
+            --root src
+      - name: No Except Swallow
+        if: always()
+        run: |
+          uv run pytest tests/unit/validation/test_checker_except_swallow.py -v
+          uv run pre-commit run no-except-swallow --all-files
+      - name: No Hardcoded IP Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/nodes/node_no_hardcoded_ip_check_compute/ -v
+          env -u PYTHONPATH uv run python -m \
+            omnibase_core.nodes.node_no_hardcoded_ip_check_compute.runtime_no_hardcoded_ip_check \
+            --root src scripts
+      - name: No Import None Fallback
+        if: always()
+        run: |
+          uv run pytest tests/unit/validation/test_checker_import_none_fallback.py -v
+          uv run pre-commit run no-import-none-fallback --all-files
+      - name: No IO Outside Effects Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/nodes/node_no_io_outside_effects_check_compute/ -v
+          env -u PYTHONPATH uv run python -m \
+            omnibase_core.nodes.node_no_io_outside_effects_check_compute.runtime_no_io_outside_effects_check \
+            --root src
+      - name: No None Guard Publish
+        if: always()
+        run: |
+          uv run pytest tests/unit/validation/test_checker_none_guard_publish.py -v
+          uv run pre-commit run no-none-guard-publish --all-files
+      - name: No Raw Sqlite3 Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/nodes/node_no_raw_sqlite3_check_compute/ -v
+          env -u PYTHONPATH uv run python -m \
+            omnibase_core.nodes.node_no_raw_sqlite3_check_compute.runtime_no_raw_sqlite3_check \
+            --root src
+      - name: operation_match Operation Field Validator
+        if: always()
+        run: |
+          uv run pytest tests/unit/validators/test_operation_match_requires_operation.py -v
+          uv run python -m omnibase_core.validators.operation_match_requires_operation \
+            src/omnibase_core
+      # Last, because it sets a global git identity, as the GitHub job does.
+      - name: no-unguarded-git-subprocess
+        if: always()
+        run: |
+          git config --global user.email "ci@example.invalid"
+          git config --global user.name "core CI"
+          uv run pytest tests/unit/validators/test_no_unguarded_git_subprocess.py -v
+          uv run pytest tests/unit/test_git_env_isolation.py -v
+          uv run python -m omnibase_core.validators.no_unguarded_git_subprocess tests/
+
+  # Validators that compare the commit with a base. On a pull request or a
+  # merge group the base is the branch it targets; on a branch push it is dev,
+  # the branch an agent's pull request targets.
+  scans-base:
+    name: Repository scans (against the base)
+    runs-on: small
+    timeout-minutes: 60
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Fetch the full history and tags
+        run: |
+          git fetch --quiet --no-auto-maintenance --unshallow --tags origin \
+            '+refs/heads/*:refs/remotes/origin/*'
+          if [ -s "$(git rev-parse --git-path shallow)" ]; then
+            git fetch --quiet --no-auto-maintenance --unshallow origin "$(git rev-parse HEAD)"
+          fi
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+      - name: Resolve the base branch and commit
+        run: |
+          case "${LATCHKEY_CI_EVENT_CLASS:-}" in
+            pr_update | merge_group) branch="${LATCHKEY_CI_BASE_REF#refs/heads/}" ;;
+            *) branch=dev ;;
+          esac
+          sha="${LATCHKEY_CI_BASE_SHA:-}"
+          if [ -z "$sha" ]; then
+            sha="$(git rev-parse --verify "refs/remotes/origin/$branch^{commit}")"
+          fi
+          printf 'BASE_BRANCH=%s\nBASE_SHA=%s\n' "$branch" "$sha" > "$RUNNER_TEMP/base.env"
+          cat "$RUNNER_TEMP/base.env"
+      - name: Import Layering Oracle
+        if: always()
+        run: |
+          set +o pipefail
+          . "$RUNNER_TEMP/base.env"
+          uv run lint-imports
+          uv run python -m \
+            omnibase_core.nodes.node_dependency_direction_check_effect.runtime_dependency_direction_check \
+            --repo omnibase_core --report-json dependency-direction-report.json \
+            --ratchet-base-ref "$BASE_SHA"
+          git ls-files 'src/omnibase_core/handlers/handler_*_cli.py' \
+            'src/omnibase_core/validation/checker_*.py' \
+            'src/omnibase_core/validation/validator_*.py' 'src/omnibase_core/validators/*.py' \
+            | xargs uv run python -m omnibase_core.validation.validator_checker_rule_data \
+              --baseline .onex_ratchets/checker_rule_data_baseline.txt --base-ref "$BASE_SHA"
+          uv run python -m omnibase_core.validation.validator_public_runner_placement \
+            --repo omnibase_core --visibility public
+          uv run python -m \
+            omnibase_core.nodes.node_merge_queue_parity_check_effect.runtime_merge_queue_parity_check \
+            --report-json merge-queue-parity-report.json --ratchet-base-ref "$BASE_SHA"
+          uv run python scripts/ci/check_import_ratchet.py
+          uv run python scripts/ci/check_async_fixture_decorators.py
+          uv run python scripts/ci/rsd_provenance_stamp.py
+          git fetch --no-tags --prune origin +refs/heads/dev:refs/remotes/origin/dev || true
+          uv run python scripts/ci/verify_flip_bundle.py
+      - name: Hardcoded Model Config Ratchet
+        if: always()
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/base.env"
+          args=(--all --baseline config/hardcoded_model_config_baseline.yaml)
+          if [ -n "$BASE_SHA" ]; then
+            args+=(--base "$BASE_SHA")
+          fi
+          uv run python -m \
+            omnibase_core.validation.hardcoded_model_config.runtime_hardcoded_model_config \
+            "${args[@]}"
+      - name: CI Inherits From Core
+        if: always()
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/base.env"
+          uv run pytest tests/unit/handlers/test_handler_ci_inheritance.py \
+            tests/unit/handlers/test_handler_ci_inheritance_cli.py \
+            tests/unit/handlers/test_handler_ci_repository_jobs.py \
+            tests/unit/handlers/test_handler_ci_inheritance_baseline.py \
+            tests/unit/handlers/test_handler_validator_triggered_emit.py -v
+          baseline=.onex_ratchets/ci_inheritance_baseline.yaml
+          base_dir="$RUNNER_TEMP/ci-inheritance-base"
+          mkdir -p "$base_dir/archive"
+          git archive "$BASE_SHA" .github/workflows | tar -x -C "$base_dir/archive"
+          mv "$base_dir/archive/.github/workflows" "$base_dir/workflows"
+          if git cat-file -e "$BASE_SHA:$baseline" 2>/dev/null; then
+            git show "$BASE_SHA:$baseline" > "$base_dir/ci_inheritance_baseline.yaml"
+          fi
+          env -u PYTHONPATH uv run python -m \
+            omnibase_core.nodes.node_ci_inheritance_check_compute.runtime_ci_inheritance_check \
+            --base-dir "$base_dir/workflows" --head-dir .github/workflows \
+            --baseline "$baseline" \
+            --base-baseline "$base_dir/ci_inheritance_baseline.yaml"
+      - name: Release Identity Validator
+        if: always()
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/base.env"
+          uv run pytest tests/unit/nodes/node_release_identity_check_compute -v
+          git fetch --quiet origin "$BASE_BRANCH" || true
+          uv run python -m \
+            omnibase_core.nodes.node_release_identity_check_compute.runtime_release_identity_check \
+            --base "origin/$BASE_BRANCH" --require-version-source vcs
+      - name: Required Context Producer Validator
+        if: always()
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/base.env"
+          uv run pytest tests/unit/nodes/node_required_context_producer_check_compute -n 0 -q
+          git fetch --quiet origin "$BASE_BRANCH" || true
+          uv run python -m \
+            omnibase_core.nodes.node_required_context_producer_check_compute.runtime_required_context_producer_check \
+            --base "origin/$BASE_BRANCH"
+      - name: Unfinished Work Marker Validator
+        if: always()
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/base.env"
+          uv run pytest tests/unit/validation/todo_marker/ -v
+          if [ "${LATCHKEY_CI_EVENT_CLASS:-}" = pr_update ]; then
+            BASE_COMMIT="$BASE_SHA"
+          else
+            BASE_COMMIT="$(git merge-base HEAD origin/dev 2>/dev/null || git rev-parse HEAD~1)"
+          fi
+          echo "Diffing changed files against base: $BASE_COMMIT"
+          CHANGED="$(git diff --name-only --diff-filter=ACMR "$BASE_COMMIT"...HEAD \
+            | grep -E '\.(py|md|yaml|yml|json|sh|toml|txt|rst|cfg|ini)$' \
+            | grep -Ev '^(tests/|docs/|\.secrets\.baseline$|archived/|archive/)' \
+            || true)"
+          if [ -z "$CHANGED" ]; then
+            echo "No in-scope changed text files: nothing to scan."
+            exit 0
+          fi
+          EXISTING=""
+          while IFS= read -r f; do
+            [ -f "$f" ] && EXISTING="$EXISTING $f"
+          done <<< "$CHANGED"
+          if [ -z "${EXISTING// /}" ]; then
+            echo "No existing in-scope changed files: nothing to scan."
+            exit 0
+          fi
+          uv run python -m omnibase_core.validation.todo_marker.runtime_todo_marker $EXISTING
+      - name: Pydantic extra forbid Ratchet
+        if: always()
+        run: |
+          . "$RUNNER_TEMP/base.env"
+          uv run python -m omnibase_core.validators.pydantic_extra_forbid \
+            --check-stale \
+            --enforce-modified "origin/$BASE_BRANCH" \
+            src/omnibase_core
+      - name: Dispatch-Surface Test Required
+        if: always()
+        run: |
+          . "$RUNNER_TEMP/base.env"
+          .venv/bin/python -m omnibase_core.validators.dispatch_surface_test_required \
+            --base "origin/$BASE_BRANCH"
+      # Its two controls plant files in the index and take them out again.
+      - name: Canonical File Shape
+        if: always()
+        run: |
+          set -u
+          . "$RUNNER_TEMP/base.env"
+          check=omnibase_core.nodes.node_canonical_file_shape_check_compute.runtime_canonical_file_shape_check
+          uv run pytest tests/unit/nodes/node_canonical_file_shape_check_compute \
+            tests/unit/validation/test_checker_canonical_file_shape.py -v
+          mkdir -p scripts tests
+          printf 'print("planted")\n' > scripts/zz_canary_planted.py
+          git add scripts/zz_canary_planted.py
+          if uv run python -m "$check"; then
+            echo "POSITIVE CONTROL FAILED: planted scripts/zz_canary_planted.py was accepted"
+            exit 1
+          fi
+          echo "positive control: planted bad sample refused"
+          git rm -q --cached scripts/zz_canary_planted.py
+          rm scripts/zz_canary_planted.py
+          printf 'def test_canary() -> None:\n    assert True\n' > tests/zz_canary_clean.py
+          git add tests/zz_canary_clean.py
+          uv run python -m "$check"
+          echo "positive control: clean sample accepted"
+          git rm -q --cached tests/zz_canary_clean.py
+          rm tests/zz_canary_clean.py
+          base="$(git merge-base "$BASE_SHA" HEAD)"
+          uv run python -m "$check" --base "$base" --head HEAD
+          planted=src/omnibase_core/nodes/node_zz_canary_planted_compute
+          mkdir -p "$planted"
+          printf 'name: node_zz_canary_planted_compute\n' > "$planted/contract.yaml"
+          printf 'class NodeZzCanaryPlantedCompute:\n    pass\n' > "$planted/handler.py"
+          git add "$planted"
+          if uv run python -m "$check" --rules node-home; then
+            echo "POSITIVE CONTROL FAILED: planted $planted was accepted"
+            exit 1
+          fi
+          echo "positive control: planted node refused"
+          git rm -q -r --cached "$planted"
+          rm -r "$planted"
+          uv run python -m "$check" --rules node-home
+          echo "positive control: clean tree accepted"
+          uv run python -m "$check" --rules node-home --base "$base"
+      # Last, because its install removes the development packages.
+      - name: Dependency Pins
+        if: always()
+        run: |
+          git config --global http.version HTTP/1.1
+          for attempt in 1 2 3; do
+            if uv sync --locked --no-dev; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "uv sync failed after $attempt attempts"
+              exit 1
+            fi
+            sleep $((10 * attempt))
+          done
+          uv run --no-sync python -m \
+            omnibase_core.nodes.node_dependency_pins_check_effect.runtime_dependency_pins_check \
+            "$PWD" --repo "${LATCHKEY_CI_REPOSITORY#*/}" --hook-history "$PWD" \
+            --report-json "$RUNNER_TEMP/dependency-pins-report.json"
+
+  # The integration tests less the one file that reads GitHub's API with a
+  # token. Four splits, as on GitHub.
+  tests-integration:
+    name: Integration Tests (Split ${{ matrix.split }}/4)
+    runs-on: small
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        split: [1, 2, 3, 4]
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Restore the uv download cache
+        uses: latchkey/cache-restore@1.1.0
+        with:
+          key: uv-cache
+          version: py3.12-uv0.8.3
+          into: "~"
+          hash-files: uv.lock
+      - name: Install dependencies
+        run: uv sync --all-extras
+      - name: Run integration tests (split ${{ matrix.split }}/4)
+        run: |
+          workers="$PYTEST_XDIST_WORKERS"
+          if [ "${LATCHKEY_CI_EVENT_CLASS:-}" = merge_group ]; then
+            workers=2
+          fi
+          uv run pytest tests/integration/ \
+            --ignore=tests/integration/ci/test_workflow_uses_refs_resolve_live.py \
+            --splits 4 --group ${{ matrix.split }} \
+            -n "$workers" --timeout=120 --tb=short
+
+  # The unit suite in the forty splits the GitHub file uses, with the GitHub
+  # file's own seventy-minute job time.
+  test-parallel:
+    name: Tests (Split ${{ matrix.split }}/40)
+    runs-on: small
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        split:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+          - 10
+          - 11
+          - 12
+          - 13
+          - 14
+          - 15
+          - 16
+          - 17
+          - 18
+          - 19
+          - 20
+          - 21
+          - 22
+          - 23
+          - 24
+          - 25
+          - 26
+          - 27
+          - 28
+          - 29
+          - 30
+          - 31
+          - 32
+          - 33
+          - 34
+          - 35
+          - 36
+          - 37
+          - 38
+          - 39
+          - 40
+    steps:
+      - name: Set up Python
+        uses: latchkey/setup-python@1.0.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install "uv==$UV_VERSION"
+      - name: Restore the uv download cache
+        uses: latchkey/cache-restore@1.1.0
+        with:
+          key: uv-cache
+          version: py3.12-uv0.8.3
+          into: "~"
+          hash-files: uv.lock
+      - name: Install dependencies
+        run: uv sync --all-extras
+      - name: Install pinned yamlfmt
+        run: |
+          archive=yamlfmt_0.21.0_Linux_x86_64.tar.gz
+          digest=1f300d9257b232bb3b541d7fb1b0e6b3c121bcbab381c86cd38cb8722be8a566
+          curl -fsSL --retry 8 --retry-delay 10 --retry-max-time 180 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/google/yamlfmt/releases/download/v0.21.0/$archive"
+          echo "$digest  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C /home/runner/.latchkey/venv/bin yamlfmt
+          yamlfmt -version
+      - name: Run pytest (full suite)
+        run: |
+          workers="$PYTEST_XDIST_WORKERS"
+          if [ "${LATCHKEY_CI_EVENT_CLASS:-}" = merge_group ]; then
+            workers=2
+          fi
+          uv run pytest tests/ \
+            --ignore=tests/integration \
+            --splits 40 \
+            --group ${{ matrix.split }} \
+            --splitting-algorithm least_duration \
+            --durations-path config/test_durations.json \
+            -n "$workers" \
+            --timeout=60 \
+            --timeout-method=signal \
+            --tb=short
