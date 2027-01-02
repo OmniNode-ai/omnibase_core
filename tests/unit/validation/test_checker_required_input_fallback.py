@@ -63,6 +63,17 @@ _VIOLATIONS: dict[str, list[int]] = {
     "violation_except_returns_none": [5],
     "violation_bare_except_returns_none": [5],
     "violation_except_returns_empty_list": [5],
+    "violation_get_or_literal_default": [2],
+    "violation_get_keyword_default": [2],
+    "violation_pop_default": [2],
+    "violation_setdefault_default": [2],
+    "violation_or_empty_constructor": [2],
+    "violation_or_empty_container": [2],
+    "violation_conditional_default": [2],
+    "violation_conditional_not_none_default": [2],
+    "violation_conditional_is_none_default": [2],
+    "violation_except_returns_empty_constructor": [5],
+    "violation_except_returns_negative_number": [5],
 }
 _PRIMARY = "violation_get_default_lane"
 _CONTROL = "clean_get_no_default"
@@ -74,6 +85,10 @@ _ADMITTED = [
     "clean_optional_input_defaulted",
     "clean_or_non_literal",
     "clean_raises_typed_error",
+    "clean_conditional_computed_default",
+    "clean_conditional_on_other_value",
+    "clean_get_or_computed",
+    "clean_or_constructor_with_arguments",
 ]
 
 
@@ -196,6 +211,7 @@ def test_required_input_fallback_every_parameter_key_is_exercised_by_the_table()
         "contract_file",
         "get_methods",
         "getattr_names",
+        "empty_values",
         "comment_prefix",
         "annotation_marker",
         "reason",

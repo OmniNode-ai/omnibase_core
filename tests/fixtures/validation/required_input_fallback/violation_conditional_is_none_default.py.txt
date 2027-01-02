@@ -1,0 +1,2 @@
+def route(request):
+    return "dev" if request.lane is None else request.lane
