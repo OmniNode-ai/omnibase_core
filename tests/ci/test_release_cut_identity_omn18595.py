@@ -823,3 +823,15 @@ def test_release_changelog_retains_version_0_47_104_in_root_readme() -> None:
         in readme
     )
     assert not (REPO_ROOT / "CHANGELOG.md").exists()
+
+
+def test_release_changelog_retains_version_0_47_105_in_root_readme() -> None:
+    """Keep the 0.47.105 cut's public notes in root README, not a changelog."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## v0.47.105 (2027-01-02)" in readme
+    assert "### Included Since v0.47.104" in readme
+    assert (
+        "- fix: refuse a 1.1.0 criterion id outside the AC/DOD label form (#2507)"
+        in readme
+    )
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
